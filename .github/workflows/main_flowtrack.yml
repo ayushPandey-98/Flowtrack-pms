@@ -23,8 +23,8 @@ jobs:
       - name: Install and build frontend
         run: |
           cd client
-          npm install
-          VITE_APP_API=http://flowtrack-encjc3bcbbfrcvg5.southindia-01.azurewebsites.net npm run build
+          npm install --legacy-peer-deps
+          VITE_API_URL=http://flowtrack-encjc3bcbbfrcvg5.southindia-01.azurewebsites.net npm run build
 
       - name: Install backend dependencies
         run: |

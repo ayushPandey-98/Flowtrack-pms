@@ -3,7 +3,7 @@ export { projectAPI } from "./projectApi.js";
 
 // ✅ Create axios instance
 export const API = axios.create({
-  baseURL: `${import.meta.env.VITE_APP_API}/api`, // Backend server port
+  baseURL: `${import.meta.env.VITE_API_URL}/api`, // Backend server port
 });
 
 // ✅ Request Interceptor - Add token to all requests
