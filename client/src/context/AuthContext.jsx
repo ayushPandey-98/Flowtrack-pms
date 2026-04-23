@@ -77,7 +77,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       if (token) {
-        socketRef.current = io("http://localhost:5000", {
+        socketRef.current = io(`${import.meta.env.VITE_APP_API}`, {
           auth: { token },
         });
         console.log("🔌 Socket: Connected once on valid token");

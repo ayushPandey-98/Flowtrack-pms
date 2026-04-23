@@ -780,7 +780,7 @@ export default function Login() {
                     );
 
                     window.location.href =
-                      "http://localhost:5000/api/auth/azure";
+                      `${import.meta.env.VITE_APP_API}/api/auth/azure`;
                   }}
                   className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 font-bold text-sm flex items-center justify-center gap-3 hover:bg-slate-50 transition"
                 >
