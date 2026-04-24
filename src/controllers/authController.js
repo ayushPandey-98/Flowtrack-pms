@@ -54,15 +54,17 @@ export const register = async (req, res) => {
       autoApproved: isAutoApproved,
     });
   } catch (error) {
-    console.error("Registration error:", error);  // Server log
+    console.error("Registration error:", error); // Server log
     let errorMsg = "Registration failed. Please try again.";
-    
+
     if (error.code === 11000) {
       errorMsg = "User with this email or name already exists.";
-    } else if (error.name === 'ValidationError') {
-      errorMsg = `Validation error: ${Object.values(error.errors).map(e => e.message).join(', ')}`;
+    } else if (error.name === "ValidationError") {
+      errorMsg = `Validation error: ${Object.values(error.errors)
+        .map((e) => e.message)
+        .join(", ")}`;
     }
-    
+
     res.status(500).json({ message: errorMsg });
   }
 };
@@ -606,7 +608,7 @@ export const azureCallback = async (req, res) => {
 
     // Find or create user
     let user = await User.findOne({
-      email: profileEmail
+      email: profileEmail,
     });
 
     if (!user) {
@@ -682,7 +684,10 @@ export const azureCallback = async (req, res) => {
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
     const userObj = user.toObject();
     delete userObj.password;
-    console.log('🔗 Backend redirect to:', `${frontendUrl}/auth-success?token=${token.substring(0,20)}...`);
+    console.log(
+      "🔗 Backend redirect to:",
+      `${frontendUrl}/auth-success?token=${token.substring(0, 20)}...`,
+    );
     const frontendDashboardUrl = `${frontendUrl}/auth-success?token=${token}&user=${encodeURIComponent(JSON.stringify(userObj))}`;
     res.redirect(frontendDashboardUrl);
     // console.log("🔗 Final redirect (unified):", frontendDashboardUrl);

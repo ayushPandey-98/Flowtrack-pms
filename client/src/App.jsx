@@ -22,13 +22,13 @@ import { NotificationProvider } from "./context/NotificationContext";
 
 // ✅ AuthSuccess - UX countdown (AuthContext handles login)
 function AuthSuccess() {
-  const [countdown, setCountdown] = useState(6);
+  const [countdown, setCountdown] = useState(3);
   const { user, loading } = useAuth();
 
   useEffect(() => {
     if (loading) return;
 
-    console.log("🎬 AuthSuccess - user ready:", user?.name, user?.role);
+    console.log("🎬AuthSuccess - user ready:", user?.name, user?.role);
 
     if (!user) {
       console.log("❌ AuthSuccess no user - to login");
@@ -95,7 +95,7 @@ function AuthSuccess() {
           <div className="mt-6 h-2 rounded-full bg-slate-100 overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-blue-600 to-indigo-700 transition-all duration-1000"
-              style={{ width: `${((6 - countdown) / 6) * 100}%` }}
+              style={{ width: `${((3 - countdown) / 3) * 100}%` }}
             />
           </div>
 
