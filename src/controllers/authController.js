@@ -2,6 +2,9 @@ import User from "../models/userModel.js";
 import jwt from "jsonwebtoken";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
+
+import MicrosoftLoginLog from "../models/microsoftLoginLog.js";
+import { getDeviceInfo, logMicrosoftLogin } from "../utils/loginTracking.js";
 import {
   isTrustedDomain,
   getAutoApprovalDetails,
@@ -335,10 +338,6 @@ export const updateUser = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
-// Microsoft Login Log APIs (Admin only)
-import MicrosoftLoginLog from "../models/microsoftLoginLog.js";
-import { getDeviceInfo, logMicrosoftLogin } from "../utils/loginTracking.js";
 
 // GET all Microsoft login logs
 export const getMicrosoftLoginLogs = async (req, res) => {

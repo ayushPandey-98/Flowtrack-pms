@@ -772,16 +772,20 @@ export default function Login() {
                 <button
                   type="button"
                   disabled={loading || msLoading}
-                  onClick={() => {
-                    setMsLoading(true);
-                    localStorage.setItem(
-                      "ms_login_start",
-                      Date.now().toString(),
-                    );
+             onClick={() => {
+  setMsLoading(true);
 
-                    window.location.href =
-                      `${import.meta.env.VITE_API_URL}/api/auth/azure`;
-                  }}
+  localStorage.setItem(
+    "ms_login_start",
+    Date.now().toString()
+  );
+
+  const apiBase =
+    import.meta.env.VITE_API_URL ||
+    window.location.origin;
+
+  window.location.href = `${apiBase}/api/auth/azure`;
+}}
                   className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 font-bold text-sm flex items-center justify-center gap-3 hover:bg-slate-50 transition"
                 >
                   <div
@@ -806,29 +810,6 @@ export default function Login() {
               >
                 {isLogin ? "Sign up" : "Sign in"}
               </button>
-            </p>
-
-            {/* Demo */}
-            <div className="mt-5 pt-4 border-t border-slate-100 lg:hidden">
-              <p className="text-center text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
-                Demo · password: password123
-              </p>
-
-              <div className="flex flex-wrap justify-center gap-2">
-                {demos.map((d, i) => (
-                  <span
-                    key={i}
-                    className={`text-[10px] font-semibold px-2.5 py-1 rounded-xl ${d.pill}`}
-                  >
-                    {d.role}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Bottom */}
-            <p className="text-center text-[10px] text-slate-400 mt-5">
-              Protected by FlowTrack • Secure Login
             </p>
           </div>
         </div>
