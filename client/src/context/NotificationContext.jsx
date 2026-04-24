@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import { notificationAPI } from "../services/notificationApi.js";
-import io from "socket.io-client";
+import { io } from "socket.io-client";
 
 
 const NotificationContext = createContext(null);
