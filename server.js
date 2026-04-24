@@ -217,7 +217,7 @@
 // });
 
 
- import express from "express";
+import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
@@ -354,7 +354,6 @@ app.get("/api", (req, res) => {
 app.get(/.*/, (req, res) => {
   res.sendFile(path.join(__dirname, "client", "dist", "index.html"));
 });
-
 /* =========================================================
    ✅ SOCKET.IO INITIALIZATION
 ========================================================= */

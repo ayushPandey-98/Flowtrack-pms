@@ -460,75 +460,122 @@ import axios from "axios";
 
 let msalApp = null;
 
+// const initMsal = () => {
+//  if (process.env.AZURE_AD_DISABLED === "true") {
+//     console.warn("Azure AD disabled - skipping MSAL init");
+//     return null;
+//   }
+
+//   if (!msalApp) {
+//     try {
+//       const msalConfig = {
+//         auth: {
+//           clientId: process.env.AZURE_AD_CLIENT_ID,
+//           authority: `https://login.microsoftonline.com/${process.env.AZURE_AD_TENANT_ID}`,
+//           clientSecret: process.env.AZURE_AD_CLIENT_SECRET,
+//         },
+//       };
+//       msalApp = new ConfidentialClientApplication(msalConfig);
+//       console.log("✅ MSAL initialized");
+//     } catch (error) {
+//       console.error("❌ MSAL init failed:", error.message);
+//       msalApp = null;
+//     }
+//   }
+//   return msalApp;
+// };
+
+
 const initMsal = () => {
-  if (process.env.AZURE_AD_DISABLED) {
-    console.warn("Azure AD disabled - skipping MSAL init");
+  try {
+    return new ConfidentialClientApplication({
+      auth: {
+        clientId: process.env.AZURE_AD_CLIENT_ID,
+        authority: `https://login.microsoftonline.com/${process.env.AZURE_AD_TENANT_ID}`,
+        clientSecret: process.env.AZURE_AD_CLIENT_SECRET,
+      },
+    });
+  } catch (error) {
+    console.error("MSAL Init Error:", error);
     return null;
   }
-
-  if (!msalApp) {
-    try {
-      const msalConfig = {
-        auth: {
-          clientId: process.env.AZURE_AD_CLIENT_ID,
-          authority: `https://login.microsoftonline.com/${process.env.AZURE_AD_TENANT_ID}`,
-          clientSecret: process.env.AZURE_AD_CLIENT_SECRET,
-        },
-      };
-      msalApp = new ConfidentialClientApplication(msalConfig);
-      console.log("✅ MSAL initialized");
-    } catch (error) {
-      console.error("❌ MSAL init failed:", error.message);
-      msalApp = null;
-    }
-  }
-  return msalApp;
 };
-
 const SCOPES = ["https://graph.microsoft.com/User.Read"];
 
+// export const azureAuth = async (req, res) => {
+//   // console.log("🔵 AzureAuth HIT", { query: req.query });
+
+//   // Track button click / redirect start
+//   const deviceInfo = getDeviceInfo(req);
+//   logMicrosoftLogin("unknown", "redirect_start", req, {
+//     ip: deviceInfo.ip,
+//   });
+
+//   const app = initMsal();
+//   if (!app) {
+//     logMicrosoftLogin("unknown", "redirect_start", req, {
+//       status: "failed",
+//       error: "MSAL disabled",
+//       ip: deviceInfo.ip,
+//     });
+//     console.log("❌ AzureAuth: MSAL disabled");
+//     return res.status(503).json({
+//       error: "Azure AD not configured. Use email/password login or setup .env",
+//     });
+//   }
+
+//   try {
+//     const authUrl = await app.getAuthCodeUrl({
+//       scopes: SCOPES,
+//       redirectUri: process.env.AZURE_AD_REDIRECT_URI,
+//       state: req.query.state || "",
+//     });
+//     // console.log("🔵 AzureAuth: Redirecting to MS:", authUrl);
+//     res.redirect(authUrl);
+//   } catch (error) {
+//     logMicrosoftLogin("unknown", "redirect_start", req, {
+//       status: "failed",
+//       error: error.message,
+//       errorCode: "auth_url_failed",
+//       ip: deviceInfo.ip,
+//     });
+//     console.error("❌ AzureAuth error:", error.message);
+//     res.status(500).json({ error: "Auth URL generation failed" });
+//   }
+// };
+
 export const azureAuth = async (req, res) => {
-  // console.log("🔵 AzureAuth HIT", { query: req.query });
-
-  // Track button click / redirect start
-  const deviceInfo = getDeviceInfo(req);
-  logMicrosoftLogin("unknown", "redirect_start", req, {
-    ip: deviceInfo.ip,
-  });
-
-  const app = initMsal();
-  if (!app) {
-    logMicrosoftLogin("unknown", "redirect_start", req, {
-      status: "failed",
-      error: "MSAL disabled",
-      ip: deviceInfo.ip,
-    });
-    console.log("❌ AzureAuth: MSAL disabled");
-    return res.status(503).json({
-      error: "Azure AD not configured. Use email/password login or setup .env",
-    });
-  }
-
   try {
+    console.log("🔵 /api/auth/azure route hit");
+
+    const app = initMsal();
+
+    if (!app) {
+      console.log("❌ MSAL not initialized");
+
+      return res.status(500).json({
+        message: "Microsoft login configuration failed",
+      });
+    }
+
     const authUrl = await app.getAuthCodeUrl({
-      scopes: SCOPES,
+      scopes: ["https://graph.microsoft.com/User.Read"],
       redirectUri: process.env.AZURE_AD_REDIRECT_URI,
-      state: req.query.state || "",
     });
-    // console.log("🔵 AzureAuth: Redirecting to MS:", authUrl);
-    res.redirect(authUrl);
+
+    console.log("✅ Redirect URL Generated");
+    console.log(authUrl);
+
+    return res.redirect(authUrl);
   } catch (error) {
-    logMicrosoftLogin("unknown", "redirect_start", req, {
-      status: "failed",
+    console.error("❌ AzureAuth Error:", error);
+
+    return res.status(500).json({
+      message: "Azure login failed",
       error: error.message,
-      errorCode: "auth_url_failed",
-      ip: deviceInfo.ip,
     });
-    console.error("❌ AzureAuth error:", error.message);
-    res.status(500).json({ error: "Auth URL generation failed" });
   }
 };
-
 export const azureCallback = async (req, res) => {
   const startTime = Date.now();
   const deviceInfo = getDeviceInfo(req);
