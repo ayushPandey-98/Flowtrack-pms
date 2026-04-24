@@ -662,7 +662,7 @@ export const azureCallback = async (req, res) => {
         sessionDuration: Date.now() - startTime,
       });
       // Redirect to frontend waiting page
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:8000";
+      const frontendUrl = process.env.CLIENT_URL || "http://localhost:8000";
       const redirectUrl = `${frontendUrl}/waiting-approval?status=${user.approvalStatus}&email=${encodeURIComponent(profileEmail)}`;
       return res.redirect(redirectUrl);
     }
@@ -681,7 +681,7 @@ export const azureCallback = async (req, res) => {
     });
 
     // Redirect to frontend with token - UNIFIED /auth-success
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+    const frontendUrl = process.env.CLIENT_URL || "http://localhost:5173";
     const userObj = user.toObject();
     delete userObj.password;
     console.log(

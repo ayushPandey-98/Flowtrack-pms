@@ -13,50 +13,50 @@ export default defineConfig({
       devOptions: {
         enabled: true,
       },
-includeAssets: [
-  "favicon.ico",
-  "robots.txt",
-  "pwa-192x192.png",
-  "pwa-512x512.png"
-],
+      includeAssets: [
+        "favicon.ico",
+        "robots.txt",
+        "pwa-192x192.png",
+        "pwa-512x512.png",
+      ],
 
-manifest: {
-  name: "FlowTrack",
-  short_name: "FlowTrack",
-  description: "Complete PMS for project tracking, sprints, tasks & teams",
-  theme_color: "#3B82F6",
-  background_color: "#F8FAFC",
-  display: "standalone",
+      manifest: {
+        name: "FlowTrack",
+        short_name: "FlowTrack",
+        description:
+          "Complete PMS for project tracking, sprints, tasks & teams",
+        theme_color: "#3B82F6",
+        background_color: "#F8FAFC",
+        display: "standalone",
 
-  icons: [
-    {
-      src: "/pwa-192x192.png",
-      sizes: "192x192",
-      type: "image/png"
-    },
-    {
-      src: "/pwa-512x512.png",
-      sizes: "512x512",
-      type: "image/png"
-    },
-    {
-      src: "/pwa-512x512.png",
-      sizes: "512x512",
-      type: "image/png",
-      purpose: "maskable"
-    }
-  ]
-},
+        icons: [
+          {
+            src: "/pwa-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
+          },
+          {
+            src: "/pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+          },
+          {
+            src: "/pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,ico,woff2}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
             // Cache API requests with NetworkFirst
-            urlPattern: ({ request }) =>
+            urlPattern: ({ request, url }) =>
               request.destination === "image" ||
-              (request.url.pathname.startsWith("/api/") &&
-                request.method === "GET"),
+              (url.pathname.startsWith("/api/") && request.method === "GET"),
             handler: "NetworkFirst",
             options: {
               cacheName: "api-cache",
