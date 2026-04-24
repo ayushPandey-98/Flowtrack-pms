@@ -24,7 +24,7 @@ jobs:
         run: |
           cd client
           npm install --legacy-peer-deps
-          VITE_API_URL=http://flowtrack-encjc3bcbbfrcvg5.southindia-01.azurewebsites.net npm run build
+          VITE_API_URL=https://flowtrack-encjc3bcbbfrcvg5.southindia-01.azurewebsites.net npm run build
 
       - name: Install backend dependencies
         run: |
