@@ -443,7 +443,7 @@ export default function AdminDashboard() {
     { id: "bugs", label: "Bug Reports", Ic: Icon.Bug },
     { id: "sprints", label: "Sprints", Ic: Icon.Sprints },
     { id: "notifications", label: "Notifications", Ic: Icon.Activity },
-    { id: "employees", label: "Employees", Ic: Icon.Employees },
+    { id: "employees", label: "Users", Ic: Icon.Employees },
     { id: "settings", label: "Settings", Ic: Icon.Settings },
   ];
 
@@ -1580,55 +1580,28 @@ export default function AdminDashboard() {
       </div>
     </div>
 
-    {/* Preferences */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden lg:col-span-2">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          System Preferences
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Manage your portal settings
-        </p>
-      </div>
+   
 
-      <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { label: "Theme", value: "Light Mode" },
-          { label: "Notifications", value: "Email + Bell Alerts" },
-          { label: "Language", value: "English" },
-        ].map((row, i) => (
-          <div
-            key={i}
-            className="rounded-xl border border-slate-200 p-4 bg-slate-50"
-          >
-            <p className="text-[11px] text-slate-500 uppercase font-semibold">
-              {row.label}
-            </p>
-            <p className="text-sm font-bold text-slate-800 mt-1">
-              {row.value}
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
+{/* Secure Logout Section */}
+<div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
+  <div>
+    <p className="text-sm font-bold text-slate-800">
+      Secure Session Control
+    </p>
 
-    {/* Danger Zone */}
-    <div className="lg:col-span-2 bg-red-50 border border-red-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <p className="text-sm font-bold text-red-700">Danger Zone</p>
-        <p className="text-xs text-red-500 mt-1">
-          Securely sign out from admin portal.
-        </p>
-      </div>
+    <p className="text-xs text-slate-500 mt-1">
+      Safely sign out from the admin portal and end your active session.
+    </p>
+  </div>
 
-      <button
-        onClick={handleLogout}
-        className="flex items-center justify-center gap-2 bg-red-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-red-700 transition"
-      >
-        <Icon.Logout />
-        Sign Out
-      </button>
-    </div>
+  <button
+    onClick={handleLogout}
+    className="flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-black transition"
+  >
+    <Icon.Logout />
+    Sign Out
+  </button>
+</div>
   </div>
 )}
         </main>

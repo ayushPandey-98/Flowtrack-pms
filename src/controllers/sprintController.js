@@ -70,14 +70,18 @@ export const createSprint = async (req, res) => {
 
     // 🔔 NOTIFY team about new sprint (PM/ADMIN + project team)
     try {
-      const { default: createNotification, getNotificationTargets } = await import('../utils/createNotification.js');
+      const { default: createNotification } = await import('../utils/createNotification.js');
+      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
       const targetUserIds = await getNotificationTargets(sprint.projectId._id, null, 'sprintCreated');
       await createNotification({
         title: `New Sprint Created: ${sprint.name}`,
         message: `${req.user.name} created sprint "${sprint.name}" in project "${sprint.projectId.name}"`,
         type: "sprintCreated",
+        activityType: "create",
         targetUserIds,
         projectId: sprint.projectId._id,
+        sprintId: sprint._id,
+        performedBy: req.user.id,
         metadata: { startDate: sprint.startDate, endDate: sprint.endDate }
       });
     } catch (notifError) {
@@ -335,6 +339,11 @@ export const updateSprint = async (req, res) => {
       }
     }
 
+    // Capture old values BEFORE updating
+    const oldStatus = sprint.status;
+    const oldName = sprint.name;
+    const oldGoal = sprint.goal;
+
     // Update fields
     if (name) sprint.name = name;
     if (startDate) sprint.startDate = new Date(startDate);
@@ -357,22 +366,26 @@ export const updateSprint = async (req, res) => {
     try {
       const project = await Project.findById(sprint.projectId).select('name teamMembers projectLead createdBy');
       
-      const { default: createNotification, getNotificationTargets } = await import('../utils/createNotification.js');
+      const { default: createNotification } = await import('../utils/createNotification.js');
+      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
       const targetUserIds = await getNotificationTargets(project._id, null, 'sprintUpdated');
       
       // Detect changes for specific messages
       const changes = [];
-      if (req.body.status && req.body.status !== sprint.status) changes.push(`status to "${req.body.status}"`);
-      if (req.body.name && req.body.name !== sprint.name) changes.push(`name to "${req.body.name}"`);
+      if (req.body.status && req.body.status !== oldStatus) changes.push(`status to "${req.body.status}"`);
+      if (req.body.name && req.body.name !== oldName) changes.push(`name to "${req.body.name}"`);
       if (req.body.startDate || req.body.endDate) changes.push('dates');
-      if ('goal' in req.body && req.body.goal !== sprint.goal) changes.push('goal');
+      if ('goal' in req.body && req.body.goal !== oldGoal) changes.push('goal');
       
       await createNotification({
         title: `Sprint Updated: ${sprint.name}`,
         message: `${req.user.name} updated sprint "${sprint.name}" ${changes.length ? `(${changes.join(', ')})` : ''} in "${project.name}"`,
         type: 'sprintUpdated',
+        activityType: 'update',
         targetUserIds,
         projectId: project._id,
+        sprintId: sprint._id,
+        performedBy: req.user.id,
         metadata: { changes, oldStatus: sprint.status, newStatus: req.body.status }
       });
     } catch (notifError) {
@@ -426,14 +439,17 @@ export const deleteSprint = async (req, res) => {
     try {
       const project = await Project.findById(sprint.projectId).select('name teamMembers projectLead createdBy');
       
-      const { default: createNotification, getNotificationTargets } = await import('../utils/createNotification.js');
+      const { default: createNotification } = await import('../utils/createNotification.js');
+      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
       const targetUserIds = await getNotificationTargets(project._id, null, 'sprintDeleted');
       await createNotification({
         title: `Sprint Deleted: ${sprint.name}`,
         message: `${req.user.name} deleted sprint "${sprint.name}" from project "${project.name}"`,
         type: 'sprintDeleted',
+        activityType: 'delete',
         targetUserIds,
         projectId: project._id,
+        performedBy: req.user.id,
         metadata: { deletedBy: req.user.name, sprintId: sprint._id }
       });
     } catch (notifError) {
@@ -441,12 +457,6 @@ export const deleteSprint = async (req, res) => {
     }
 
     await Sprint.findByIdAndDelete(id);
-
-    res.status(200).json({
-      success: true,
-      message: "Sprint deleted successfully",
-      sprint,
-    });
 
     res.status(200).json({
       success: true,

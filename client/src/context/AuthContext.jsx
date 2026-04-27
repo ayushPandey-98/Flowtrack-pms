@@ -18,6 +18,7 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true); // Start true, set false after sync restore
   const [error, setError] = useState(null);
+  const [socket, setSocket] = useState(null);
   const socketRef = useRef(null);
 
   // 🔐 Parse MS login params + Sync init
@@ -71,23 +72,29 @@ export const AuthProvider = ({ children }) => {
 
   // Socket connection - only when token changes
   useEffect(() => {
-    if (!token || !socketRef.current?.connected) {
+    if (!token) {
       if (socketRef.current) {
         socketRef.current.disconnect();
+        socketRef.current = null;
       }
+      setSocket(null);
+      return;
+    }
 
-      if (token) {
-        socketRef.current = io(`${import.meta.env.VITE_API_URL}`, {
-          auth: { token },
-        });
-        console.log("🔌 Socket: Connected once on valid token");
-      }
+    if (!socketRef.current?.connected) {
+      socketRef.current = io(`${import.meta.env.VITE_API_URL}`, {
+        auth: { token },
+      });
+      setSocket(socketRef.current);
+      console.log("🔌 Socket: Connected once on valid token");
     }
 
     return () => {
       if (socketRef.current) {
         socketRef.current.disconnect();
+        socketRef.current = null;
       }
+      setSocket(null);
     };
   }, [token]);
 
@@ -170,15 +177,16 @@ export const AuthProvider = ({ children }) => {
       user,
       token,
       loading,
+      authLoading: loading,
       error,
       login,
       logout,
       setAuthError,
       isAuthenticated,
       hasRole,
-      socket: null, // Fixed: No ref access during render
+      socket,
     }),
-    [user, token, loading, error, isAuthenticated, hasRole],
+    [user, token, loading, error, isAuthenticated, hasRole, socket],
   );
 
   // 🆕 Sync restore + set loading false (runs once)

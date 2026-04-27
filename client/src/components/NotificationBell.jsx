@@ -13,6 +13,7 @@ const NotificationBell = () => {
     markAsRead,
     clearAll,
     fetchUnreadCount,
+    fetchNotifications,
   } = useNotifications();
 
   // Close dropdown on outside click
@@ -204,6 +205,52 @@ const NotificationBell = () => {
 
                     {/* Content */}
                     <div className="flex-1 min-w-0">
+                      {/* Activity Badge */}
+                      {notification.activityType && (
+                        <span
+                          className={`inline-block px-2 py-0.5 text-xs font-medium rounded-full mb-1 ${
+                            notification.activityType === "create"
+                              ? "bg-green-100 text-green-700"
+                              : notification.activityType === "update"
+                                ? "bg-blue-100 text-blue-700"
+                                : notification.activityType === "delete"
+                                  ? "bg-red-100 text-red-700"
+                                  : notification.activityType ===
+                                      "status_change"
+                                    ? "bg-purple-100 text-purple-700"
+                                    : notification.activityType === "assign"
+                                      ? "bg-indigo-100 text-indigo-700"
+                                      : notification.activityType === "remove"
+                                        ? "bg-orange-100 text-orange-700"
+                                        : notification.activityType ===
+                                            "comment"
+                                          ? "bg-teal-100 text-teal-700"
+                                          : notification.activityType ===
+                                              "deadline"
+                                            ? "bg-yellow-100 text-yellow-700"
+                                            : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {notification.activityType === "create"
+                            ? "Created"
+                            : notification.activityType === "update"
+                              ? "Updated"
+                              : notification.activityType === "delete"
+                                ? "Deleted"
+                                : notification.activityType === "status_change"
+                                  ? "Status"
+                                  : notification.activityType === "assign"
+                                    ? "Assigned"
+                                    : notification.activityType === "remove"
+                                      ? "Removed"
+                                      : notification.activityType === "comment"
+                                        ? "Comment"
+                                        : notification.activityType ===
+                                            "deadline"
+                                          ? "Deadline"
+                                          : notification.activityType}
+                        </span>
+                      )}
                       <p
                         className={`text-sm font-medium mb-1 ${!notification.isRead ? "text-slate-900" : "text-slate-700"}`}
                       >
@@ -266,6 +313,7 @@ const NotificationBell = () => {
                 <button
                   onClick={() => {
                     fetchUnreadCount();
+                    fetchNotifications();
                     toast.info("Notifications refreshed");
                   }}
                   className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"

@@ -1056,7 +1056,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 {tasks.length} task{tasks.length !== 1 ? "s" : ""} in this
                 project
               </p>
-              {/* {isLead && (
+              {isLead && (
   <button
     onClick={() => {
       setActiveTab("tasks");
@@ -1068,7 +1068,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     <Icon.Plus />
     Add Task
   </button>
-)} */}
+)}
             </div>
 
             {/* Task table */}
@@ -1477,14 +1477,27 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-800">
+                <div className="flex items-center justify-between ">
+                  <h3 className="text-sm font-bold text-slate-800 ">
                     Project Sprints
-                  </h3>
-
-                  <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-400 pl-5">
                     {sprints.length} total
                   </span>
+                  </h3>
+              {isLead && (
+  <button
+    onClick={() => {
+      setActiveTab("sprints");
+      setShowAddTask((v) => !v);
+      setTaskError("");
+    }}
+    className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+  >
+    <Icon.Plus />
+    Add Sprint
+  </button>
+)}
+                
                 </div>
 
                 {sprints.map((sprint) => {
@@ -1804,66 +1817,66 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                 )
                               : "Recent"}
                           </td>
-                      {isLead && (
-  <td className="px-6 py-4">
-    <button
-      onClick={() => {
-        toast.custom((t) => (
-          <div className="w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
-            {/* Header */}
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                <Icon.Alert />
-              </div>
+                          {isLead && (
+                            <td className="px-6 py-4">
+                              <button
+                                onClick={() => {
+                                  toast.custom((t) => (
+                                    <div className="w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
+                                      {/* Header */}
+                                      <div className="flex items-start gap-3">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                                          <Icon.Alert />
+                                        </div>
 
-              <div className="flex-1">
-                <h3 className="text-sm font-bold text-slate-800">
-                  Remove Member
-                </h3>
+                                        <div className="flex-1">
+                                          <h3 className="text-sm font-bold text-slate-800">
+                                            Remove Member
+                                          </h3>
 
-                <p className="mt-1 text-xs leading-5 text-slate-500">
-                  Remove{" "}
-                  <span className="font-semibold text-slate-700">
-                    {member.name}
-                  </span>{" "}
-                  from this project?
-                </p>
+                                          <p className="mt-1 text-xs leading-5 text-slate-500">
+                                            Remove{" "}
+                                            <span className="font-semibold text-slate-700">
+                                              {member.name}
+                                            </span>{" "}
+                                            from this project?
+                                          </p>
 
-                <p className="mt-1 text-[11px] text-slate-400">
-                  They can be added again later.
-                </p>
-              </div>
-            </div>
+                                          <p className="mt-1 text-[11px] text-slate-400">
+                                            They can be added again later.
+                                          </p>
+                                        </div>
+                                      </div>
 
-            {/* Actions */}
-            <div className="mt-4 flex items-center justify-end gap-2">
-              <button
-                onClick={() => toast.dismiss(t)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
+                                      {/* Actions */}
+                                      <div className="mt-4 flex items-center justify-end gap-2">
+                                        <button
+                                          onClick={() => toast.dismiss(t)}
+                                          className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                                        >
+                                          Cancel
+                                        </button>
 
-              <button
-                onClick={() => {
-                  toast.dismiss(t);
-                  toggleTeamMember(member._id);
-                }}
-                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        ));
-      }}
-      className="rounded-lg p-1.5 text-red-500 transition hover:bg-red-50"
-      title="Remove from project"
-    >
-      <Icon.X />
-    </button>
-  </td>
-)}
+                                        <button
+                                          onClick={() => {
+                                            toast.dismiss(t);
+                                            toggleTeamMember(member._id);
+                                          }}
+                                          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
+                                        >
+                                          Remove
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ));
+                                }}
+                                className="rounded-lg p-1.5 text-red-500 transition hover:bg-red-50"
+                                title="Remove from project"
+                              >
+                                <Icon.X />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -2332,71 +2345,71 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                 </span>
                               </div>
                             </div>
-<button
-  onClick={() => {
-    toast.custom((t) => (
-      <div className="w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-            <Icon.Alert />
-          </div>
+                            <button
+                              onClick={() => {
+                                toast.custom((t) => (
+                                  <div className="w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
+                                    {/* Header */}
+                                    <div className="flex items-start gap-3">
+                                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                                        <Icon.Alert />
+                                      </div>
 
-          <div className="flex-1">
-            <h3 className="text-sm font-bold text-slate-800">
-              Remove Member
-            </h3>
+                                      <div className="flex-1">
+                                        <h3 className="text-sm font-bold text-slate-800">
+                                          Remove Member
+                                        </h3>
 
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Remove{" "}
-              <span className="font-semibold text-slate-700">
-                {member.name}
-              </span>{" "}
-              from this project?
-            </p>
+                                        <p className="mt-1 text-xs leading-5 text-slate-500">
+                                          Remove{" "}
+                                          <span className="font-semibold text-slate-700">
+                                            {member.name}
+                                          </span>{" "}
+                                          from this project?
+                                        </p>
 
-            <p className="mt-1 text-[11px] text-slate-400">
-              They can be added again later.
-            </p>
-          </div>
-        </div>
+                                        <p className="mt-1 text-[11px] text-slate-400">
+                                          They can be added again later.
+                                        </p>
+                                      </div>
+                                    </div>
 
-        {/* Actions */}
-        <div className="mt-4 flex items-center justify-end gap-2">
-          <button
-            onClick={() => toast.dismiss(t)}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
-          >
-            Cancel
-          </button>
+                                    {/* Actions */}
+                                    <div className="mt-4 flex items-center justify-end gap-2">
+                                      <button
+                                        onClick={() => toast.dismiss(t)}
+                                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                                      >
+                                        Cancel
+                                      </button>
 
-          <button
-            onClick={() => {
-              toast.dismiss(t);
-              toggleTeamMember(member._id);
-            }}
-            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
-          >
-            Remove
-          </button>
-        </div>
-      </div>
-    ));
-  }}
-  disabled={teamUpdating[member._id]}
-  className="ml-auto rounded-full bg-red-100 p-1.5 text-red-600 transition hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-50"
-  title={
-    teamUpdating[member._id]
-      ? "Updating..."
-      : "Remove from project"
-  }
->
-  {teamUpdating[member._id] ? (
-    <div className="mx-auto h-3 w-3 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
-  ) : (
-    <Icon.X />
-  )}
-</button>
+                                      <button
+                                        onClick={() => {
+                                          toast.dismiss(t);
+                                          toggleTeamMember(member._id);
+                                        }}
+                                        className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
+                                      >
+                                        Remove
+                                      </button>
+                                    </div>
+                                  </div>
+                                ));
+                              }}
+                              disabled={teamUpdating[member._id]}
+                              className="ml-auto rounded-full bg-red-100 p-1.5 text-red-600 transition hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+                              title={
+                                teamUpdating[member._id]
+                                  ? "Updating..."
+                                  : "Remove from project"
+                              }
+                            >
+                              {teamUpdating[member._id] ? (
+                                <div className="mx-auto h-3 w-3 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
+                              ) : (
+                                <Icon.X />
+                              )}
+                            </button>
                           </div>
                         ))}
                       </div>
@@ -2405,19 +2418,18 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
                   {/* Available Users */}
                   <div>
-<h4 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-    <Icon.Users />
-  </span>
-
-  Add New Members (
-  {
-    projectUsers.filter(
-      (u) => !selectedUsers.includes(u._id)
-    ).length
-  }
-  )
-</h4>
+                    <h4 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                        <Icon.Users />
+                      </span>
+                      Add New Members (
+                      {
+                        projectUsers.filter(
+                          (u) => !selectedUsers.includes(u._id),
+                        ).length
+                      }
+                      )
+                    </h4>
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
                       {projectUsers
                         .filter((u) => !selectedUsers.includes(u._id))

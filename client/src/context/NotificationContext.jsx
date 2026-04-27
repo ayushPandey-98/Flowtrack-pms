@@ -7,14 +7,10 @@ import {
 } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import { notificationAPI } from "../services/notificationApi.js";
-import { io } from "socket.io-client";
-
-
 const NotificationContext = createContext(null);
 
 export const NotificationProvider = ({ children }) => {
-  // 🔥 FIXED: authLoading added
-  const { isAuthenticated, authLoading, socket } = useAuth();
+  const { isAuthenticated, loading: authLoading, socket } = useAuth();
 
 
   const [notifications, setNotifications] = useState([]);
@@ -74,15 +70,6 @@ export const NotificationProvider = ({ children }) => {
     },
     [isAuthenticated, authLoading],
   );
-
-  /* ---------------------------------- */
-  /* Refresh list if unread exists      */
-  /* ---------------------------------- */
-  const refreshNotifications = useCallback(() => {
-    if (unreadCount > 0 && notifications.length === 0) {
-      fetchNotifications();
-    }
-  }, [unreadCount, notifications.length, fetchNotifications]);
 
   /* ---------------------------------- */
   /* Mark as read                       */
@@ -176,13 +163,11 @@ export const NotificationProvider = ({ children }) => {
 
     const interval = setInterval(async () => {
       await fetchUnreadCount();
-      if (unreadCount > 0) {
-        await fetchNotifications({ unreadOnly: true });
-      }
+      await fetchNotifications({ unreadOnly: true });
     }, 30000); // 30 seconds
 
     return () => clearInterval(interval);
-  }, [isAuthenticated, authLoading, initialized, fetchUnreadCount, fetchNotifications, unreadCount]);
+  }, [isAuthenticated, authLoading, initialized, fetchUnreadCount, fetchNotifications]);
 
   /* ---------------------------------- */
   /* WebSocket real-time notifications  */

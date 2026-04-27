@@ -144,8 +144,10 @@ export const createProject = async (req, res) => {
       title: `New Project Created: ${project.name}`,
       message: `${req.user.name} created project "${project.name}"`,
       type: "projectCreated",
+      activityType: "create",
       targetUserIds,
       projectId: project._id,
+      performedBy: req.user.id,
       metadata: {
         status: project.status,
         priority: project.priority,
@@ -288,8 +290,10 @@ export const updateProject = async (req, res) => {
       title: `Project Updated: ${project.name}`,
       message: `${req.user.name} updated project "${project.name}"`,
       type: "projectUpdated",
+      activityType: "update",
       targetUserIds,
       projectId: project._id,
+      performedBy: req.user.id,
       metadata: {
         updater: req.user.name,
         changes: Object.keys(updateData).join(", "),
@@ -412,9 +416,11 @@ export const updateTeamMembers = async (req, res) => {
     await createNotification({
       title: `Team Update: ${project.name}`,
       message: `${req.user.name} ${action === "add" ? "added" : "removed"} ${user.name} ${action === "add" ? "to" : "from"} "${project.name}" team`,
-      type: action === "add" ? "teamAdded" : "teamRemoved",
+      type: action === "add" ? "teamMemberAdded" : "teamMemberRemoved",
+      activityType: action === "add" ? "assign" : "remove",
       targetUserIds,
       projectId: project._id,
+      performedBy: req.user.id,
       metadata: {
         action,
         userId: userId.toString(),
@@ -525,8 +531,10 @@ export const deleteProject = async (req, res) => {
         title: `Project Deleted: ${project.name}`,
         message: `${req.user.name} deleted project "${project.name}"`,
         type: "projectDeleted",
+        activityType: "delete",
         targetUserIds,
         projectId: project._id,
+        performedBy: req.user.id,
         metadata: { deletedBy: req.user.name, cascade: true },
       });
     } catch (notifError) {

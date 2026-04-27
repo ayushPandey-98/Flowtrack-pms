@@ -1684,6 +1684,9 @@ export default function QADashboard() {
                         <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
                           Status
                         </th>
+                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
+                          Action
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1785,7 +1788,7 @@ export default function QADashboard() {
                                 className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center mx-auto"
                                 title="View Task Details"
                               >
-                                👁️
+                                <Icon.Eye className="w-4 h-4" />
                               </button>
                             </td>
                           </tr>
@@ -1823,143 +1826,145 @@ export default function QADashboard() {
           />
 
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}
-       {activeTab === "settings" && (
-  <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
-    {/* Profile Card */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Profile Information
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Your QA account details
-        </p>
-      </div>
+          {activeTab === "settings" && (
+            <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Profile Card */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Profile Information
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Your QA account details
+                  </p>
+                </div>
 
-      <div className="p-5 space-y-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold">
-            {user?.name?.charAt(0)?.toUpperCase()}
-          </div>
+                <div className="p-5 space-y-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold">
+                      {user?.name?.charAt(0)?.toUpperCase()}
+                    </div>
 
-          <div>
-            <p className="text-sm font-bold text-slate-900">{user?.name}</p>
-            <p className="text-xs text-slate-500">{user?.email}</p>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {user?.name}
+                      </p>
+                      <p className="text-xs text-slate-500">{user?.email}</p>
 
-            <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 border border-violet-200 font-semibold">
-              QA ENGINEER
-            </span>
-          </div>
-        </div>
+                      <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 border border-violet-200 font-semibold">
+                        QA ENGINEER
+                      </span>
+                    </div>
+                  </div>
 
-        <div className="space-y-3 pt-2">
-          {[
-            { label: "Full Name", value: user?.name },
-            { label: "Email", value: user?.email },
-            { label: "Role", value: "QA Engineer" },
-            { label: "Status", value: "Active" },
-          ].map((row, i) => (
-            <div
-              key={i}
-              className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
-            >
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                {row.label}
-              </span>
+                  <div className="space-y-3 pt-2">
+                    {[
+                      { label: "Full Name", value: user?.name },
+                      { label: "Email", value: user?.email },
+                      { label: "Role", value: "QA Engineer" },
+                      { label: "Status", value: "Active" },
+                    ].map((row, i) => (
+                      <div
+                        key={i}
+                        className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
+                      >
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                          {row.label}
+                        </span>
 
-              <span className="text-xs font-medium text-slate-800">
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    {/* Permissions Card */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          QA Permissions
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Access rights for testing workflow
-        </p>
-      </div>
-
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {permissions.map((p, i) => (
-          <div
-            key={i}
-            className={`rounded-xl border p-3 transition ${
-              p.allowed
-                ? "bg-emerald-50 border-emerald-100"
-                : "bg-slate-50 border-slate-200 opacity-70"
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                  p.allowed
-                    ? "bg-emerald-500 text-white"
-                    : "bg-slate-300 text-white"
-                }`}
-              >
-                {p.allowed ? <Icon.Check /> : <Icon.X />}
+                        <span className="text-xs font-medium text-slate-800">
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <p className="text-xs font-semibold text-slate-800">
-                  {p.label}
-                </p>
+              {/* Permissions Card */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    QA Permissions
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Access rights for testing workflow
+                  </p>
+                </div>
 
-                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                  {p.desc}
-                </p>
+                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {permissions.map((p, i) => (
+                    <div
+                      key={i}
+                      className={`rounded-xl border p-3 transition ${
+                        p.allowed
+                          ? "bg-emerald-50 border-emerald-100"
+                          : "bg-slate-50 border-slate-200 opacity-70"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                            p.allowed
+                              ? "bg-emerald-500 text-white"
+                              : "bg-slate-300 text-white"
+                          }`}
+                        >
+                          {p.allowed ? <Icon.Check /> : <Icon.X />}
+                        </div>
+
+                        <div>
+                          <p className="text-xs font-semibold text-slate-800">
+                            {p.label}
+                          </p>
+
+                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            {p.desc}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Access Card */}
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    QA Access Points
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Main tools available in dashboard
+                  </p>
+                </div>
+
+                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {[
+                    "View Assigned Projects",
+                    "Verify Tasks",
+                    "Report Bugs",
+                    "Update QA Status",
+                    "Add Comments",
+                    "Track Sprint Testing",
+                  ].map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center text-[10px] font-bold">
+                        ✓
+                      </span>
+
+                      <span className="text-xs font-medium text-slate-700">
+                        {item}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    {/* Quick Access Card */}
-    <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          QA Access Points
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Main tools available in dashboard
-        </p>
-      </div>
-
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        {[
-          "View Assigned Projects",
-          "Verify Tasks",
-          "Report Bugs",
-          "Update QA Status",
-          "Add Comments",
-          "Track Sprint Testing",
-        ].map((item, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
-          >
-            <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center text-[10px] font-bold">
-              ✓
-            </span>
-
-            <span className="text-xs font-medium text-slate-700">
-              {item}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-)}
+          )}
         </main>
       </div>
 

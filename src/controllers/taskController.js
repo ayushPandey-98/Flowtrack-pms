@@ -78,10 +78,12 @@ export const createTask = async (req, res) => {
     await createNotification({
       title: `New Task Created: ${task.title}`,
       message: `${req.user.name} created "${task.title}" in "${task.projectId.name}"`,
-      type: "taskAssigned",
+      type: "taskCreated",
+      activityType: "create",
       targetUserIds,
       taskId: task._id,
       projectId: task.projectId._id,
+      performedBy: req.user.id,
       metadata: {
         priority: task.priority,
         dueDate: task.dueDate,
@@ -265,6 +267,11 @@ export const updateTask = async (req, res) => {
       status,
     } = req.body;
 
+    // Capture old values BEFORE applying updates
+    const oldStatus = task.status;
+    const oldDueDate = task.dueDate?.toISOString();
+    const oldAssignees = [...task.assignees.map(a => a.toString())];
+
     if (title !== undefined) task.title = title;
     if (description !== undefined) task.description = description;
     if (projectId) task.projectId = projectId;
@@ -272,10 +279,6 @@ export const updateTask = async (req, res) => {
     if (priority) task.priority = priority;
     if (dueDate) task.dueDate = new Date(dueDate);
     if (status) task.status = status;
-
-    const oldStatus = task.status;
-    const oldDueDate = task.dueDate?.toISOString();
-    const oldAssignees = [...task.assignees.map(a => a.toString())];
 
     await task.save();
 
@@ -300,9 +303,11 @@ export const updateTask = async (req, res) => {
           title: `Task Status Updated: ${task.title}`,
           message: `${updaterName} changed status to "${req.body.status}" in "${projectName}"`,
           type: "taskStatusChanged",
+          activityType: "status_change",
           targetUserIds,
           taskId: task._id,
           projectId: task.projectId._id,
+          performedBy: req.user.id,
           metadata: { oldStatus, newStatus: req.body.status },
         });
       }
@@ -318,9 +323,11 @@ export const updateTask = async (req, res) => {
             title: `Task Assigned to You: ${task.title}`,
             message: `${updaterName} assigned you "${task.title}" in "${projectName}"`,
             type: "taskAssigned",
+            activityType: "assign",
             targetUserIds: assigneeTargets,
             taskId: task._id,
             projectId: task.projectId._id,
+            performedBy: req.user.id,
             metadata: { priority: task.priority, status: task.status },
           });
         }
@@ -333,9 +340,11 @@ export const updateTask = async (req, res) => {
           title: `Task Deadline Changed: ${task.title}`,
           message: `${updaterName} updated deadline for "${task.title}" in "${projectName}"`,
           type: "taskDeadlineUpdated",
+          activityType: "deadline",
           targetUserIds: deadlineTargets,
           taskId: task._id,
           projectId: task.projectId._id,
+          performedBy: req.user.id,
           metadata: { oldDueDate, newDueDate: req.body.dueDate },
         });
       }
@@ -347,9 +356,11 @@ export const updateTask = async (req, res) => {
           title: `Task Updated: ${task.title}`,
           message: `${updaterName} updated "${task.title}" in "${projectName}"`,
           type: "taskUpdated",
+          activityType: "update",
           targetUserIds: updateTargets,
           taskId: task._id,
           projectId: task.projectId._id,
+          performedBy: req.user.id,
           metadata: {
             updatedBy: updaterName,
             changes: Object.keys(req.body).join(", "),
@@ -410,9 +421,11 @@ export const addComment = async (req, res) => {
         title: `New Comment on ${task.title}`,
         message: `${commenterName} commented on your task "${task.title}"`,
         type: "taskCommentAdded",
+        activityType: "comment",
         targetUserIds,
         taskId: task._id,
         projectId: task.projectId,
+        performedBy: req.user.id,
         metadata: { 
           commenter: commenterName,
           commentPreview: text.substring(0, 100),
@@ -480,9 +493,11 @@ export const deleteTask = async (req, res) => {
       title: `Task Deleted: ${task.title}`,
       message: `${req.user.name} deleted task "${task.title}" from project "${project.name}"`,
       type: "taskDeleted",
+      activityType: "delete",
       targetUserIds: Array.from(targetUserIds).filter(Boolean),
       taskId: task._id,
       projectId: project._id,
+      performedBy: req.user.id,
       metadata: { deletedBy: req.user.name },
     });
 

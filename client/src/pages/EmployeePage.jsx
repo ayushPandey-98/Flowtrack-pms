@@ -1028,7 +1028,7 @@ export default function EmployeesPage() {
                     <option value="DEVELOPER">Developer</option>
                     <option value="QA">QA Engineer</option>
                     <option value="BUSINESS_USER">Business Client</option>
-                    <option value="BUSINESS_USER">Admin</option>
+                    <option value="ADMIN">Admin</option>
                   </select>
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                     <Icon.ChevronDown />

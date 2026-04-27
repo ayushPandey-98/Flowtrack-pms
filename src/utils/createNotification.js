@@ -3,127 +3,273 @@ import User from "../models/userModel.js";
 import getNotificationTargets from "./notificationTargets.js";
 
 /**
- * Universal notification creator with role or user targeting
- * @param {Object} options
- * @param {string} options.title - Notification title
- * @param {string} options.message - Notification body 
- * @param {string} options.type - Notification type enum
- * @param {string[]} [options.roleTargets] - ["ADMIN", "PM", ...] (legacy role targeting)
- * @param {mongoose.Types.ObjectId[]} [options.targetUserIds] - Specific user IDs (takes precedence over roleTargets)
- * @param {mongoose.Types.ObjectId} [options.taskId] - Related task
- * @param {mongoose.Types.ObjectId} [options.projectId] - Related project
- * @param {Object} [options.metadata] - Extra data
+ * =====================================================
+ * Universal Notification Creator
+ * =====================================================
+ * Supports:
+ * ✅ Specific users
+ * ✅ Role based users
+ * ✅ Project scoped users
+ * ✅ Real-time Socket.IO push
  */
-export const createNotification = async (options) => {
+
+export const createNotification = async (options = {}) => {
+  let userIds = [];
+
   try {
-    const { title, message, type, roleTargets, targetUserIds, taskId, projectId, metadata = {} } = options;
+    const {
+      title,
+      message,
+      type,
+      activityType = "create",
 
-    // Validate required fields
+      roleTargets = [],
+      targetUserIds = [],
+
+      taskId = null,
+      projectId = null,
+      sprintId = null,
+      bugId = null,
+
+      performedBy = null,
+      metadata = {},
+    } = options;
+
+    // =====================================================
+    // Validation
+    // =====================================================
     if (!title || !message || !type) {
-      throw new Error('Missing required fields: title, message, type');
-    }
-    if (!targetUserIds && (!Array.isArray(roleTargets) || roleTargets.length === 0)) {
-      throw new Error('Either targetUserIds or roleTargets required');
+      throw new Error(
+        "Missing required fields: title, message, type"
+      );
     }
 
-    let userIds = [];
-    let userRolesMap = new Map(); // Store roles for each user
+    if (
+      (!Array.isArray(targetUserIds) ||
+        targetUserIds.length === 0) &&
+      (!Array.isArray(roleTargets) ||
+        roleTargets.length === 0)
+    ) {
+      throw new Error(
+        "Either targetUserIds or roleTargets required"
+      );
+    }
 
-    if (targetUserIds && targetUserIds.length > 0) {
-      // 🎯 Target specific users - FETCH ACTUAL ROLES
-      const users = await User.find({ 
+    const userRolesMap = new Map();
+
+    // =====================================================
+    // Specific Users
+    // =====================================================
+    if (
+      Array.isArray(targetUserIds) &&
+      targetUserIds.length > 0
+    ) {
+      const users = await User.find({
         _id: { $in: targetUserIds },
-        $or: [{status: { $ne: "Pending" }}, {approvalStatus: 'Approved'}] // Fix field mismatch
-      }).select('_id role');
-      
-      userIds = users.map(u => u._id);
-      users.forEach(user => {
-        userRolesMap.set(user._id.toString(), [user.role]); // Store actual role
+        approvalStatus: "Approved",
+      }).select("_id role");
+
+      userIds = users.map((u) => u._id);
+
+      users.forEach((user) => {
+        userRolesMap.set(user._id.toString(), [user.role]);
       });
-      
-      console.log(`🎯 Targeted ${userIds.length} users → roles stored`);
-    } else if (roleTargets && roleTargets.length > 0) {
-      // Legacy: role targeting
-      const users = await User.find({ 
-        role: { $in: roleTargets },
-        $or: [{status: { $ne: "Pending" }}, {approvalStatus: 'Approved'}]
-      }).select('_id role');
-      
-      userIds = users.map(u => u._id);
-      roleTargets.forEach(role => userRolesMap.set(`role_${role}`, [role]));
-      
-      console.log(`👥 Role targeting ${roleTargets.join(', ')} → ${userIds.length} users`);
+
+      console.log(
+        `🎯 Specific targets → ${userIds.length} users`
+      );
     }
 
+    // =====================================================
+    // Role Based Users
+    // =====================================================
+    else if (
+      Array.isArray(roleTargets) &&
+      roleTargets.length > 0
+    ) {
+      const users = await User.find({
+        role: { $in: roleTargets },
+        approvalStatus: "Approved",
+      }).select("_id role");
+
+      userIds = users.map((u) => u._id);
+
+      users.forEach((user) => {
+        userRolesMap.set(user._id.toString(), [user.role]);
+      });
+
+      console.log(
+        `👥 Role targets (${roleTargets.join(
+          ", "
+        )}) → ${userIds.length} users`
+      );
+    }
+
+    // =====================================================
+    // No Users Found
+    // =====================================================
     if (userIds.length === 0) {
-      console.log(`ℹ️ No active users found${targetUserIds ? ' in targets' : ` for roles: ${roleTargets?.join(', ')}`}`);
+      console.log("ℹ️ No notification users found");
       return;
     }
 
-    // Create notifications in bulk
-    const notifications = userIds.map(userId => {
-      const userRoles = userRolesMap.get(userId.toString()) || roleTargets || ['USER'];
-      
-      return {
-        userId,
-        title,
-        message,
-        type,
-        roleTargets: userRoles, // ✅ ACTUAL ROLES (not ['TARGETED'])
-        taskId: taskId || null,
-        projectId: projectId || null,
-        metadata: {
-          ...metadata,
-          originalTargets: targetUserIds || roleTargets
-        },
-        isRead: false
-      };
+    // =====================================================
+    // Prepare Notifications
+    // =====================================================
+    const notifications = userIds.map((userId) => ({
+      userId,
+      title,
+      message,
+      type,
+      activityType,
+
+      roleTargets:
+        userRolesMap.get(userId.toString()) || ["USER"],
+
+      taskId,
+      projectId,
+      sprintId,
+      bugId,
+
+      performedBy,
+
+      metadata: {
+        ...metadata,
+        generatedAt: new Date(),
+      },
+
+      isRead: false,
+    }));
+
+    // =====================================================
+    // Save Notifications
+    // =====================================================
+    await Notification.insertMany(notifications, {
+      ordered: false,
     });
 
-    await Notification.insertMany(notifications, { ordered: false });
-    
-    // 🔌 Real-time push to online users
+    // =====================================================
+    // Real-time Push
+    // =====================================================
     if (global.io) {
-      notifications.forEach(notification => {
-        global.io.to(`user_${notification.userId}`).emit('newNotification', notification);
+      notifications.forEach((notification) => {
+        global.io
+          .to(`user_${notification.userId.toString()}`)
+          .emit("newNotification", notification);
       });
-      console.log(`🚀 Pushed ${notifications.length} real-time notifications`);
+
+      console.log(
+        `🚀 Real-time pushed ${notifications.length}`
+      );
     }
-    
-    // console.log(`🔔 Created ${notifications.length} notifications${targetUserIds ? ` for ${userIds.length} targeted users` : ` for roles: ${roleTargets.join(', ')}`}`);
+
+    console.log(
+      `🔔 Created ${notifications.length} notifications`
+    );
   } catch (error) {
-    console.error('❌ Notification creation FAILED:', {
-      title, 
-      type, 
-      targetCount: userIds?.length || 0,
-      error: error.message,
-      stack: error.stack
-    });
-    throw error; // 🚨 Surface errors to controllers
+    console.error(
+      "❌ Notification creation failed:",
+      error.message
+    );
   }
 };
 
-// Role-specific presets
+/**
+ * =====================================================
+ * Get Dynamic Project Targets
+ * =====================================================
+ */
+export const getNotificationTargetsHelper = async (
+  projectId,
+  taskId = null,
+  eventType = "general"
+) => {
+  return await getNotificationTargets(
+    projectId,
+    taskId,
+    eventType
+  );
+};
+
+/**
+ * =====================================================
+ * Ready-made Presets
+ * =====================================================
+ */
+
 export const notify = {
-  // ADMIN only
-  adminOnly: (title, message, opts = {}) => 
-    createNotification({ title, message, type: 'adminAlert', roleTargets: ['ADMIN'], ...opts }),
+  /**
+   * Admin Only
+   */
+  adminOnly: (title, message, opts = {}) =>
+    createNotification({
+      title,
+      message,
+      type: "adminAlert",
+      roleTargets: ["ADMIN"],
+      ...opts,
+    }),
 
-  // PM + ADMIN (project events)
-  projectManagers: (title, message, opts = {}) => 
-    createNotification({ title, message, type: 'projectUpdate', roleTargets: ['PM', 'ADMIN'], ...opts }),
+  /**
+   * PM + Admin
+   */
+  projectManagers: (
+    title,
+    message,
+    opts = {}
+  ) =>
+    createNotification({
+      title,
+      message,
+      type: "projectUpdate",
+      roleTargets: ["PM", "ADMIN"],
+      ...opts,
+    }),
 
-  // Specific developer (task assigned)
-  developer: (userId, title, message, opts = {}) => 
-    createNotification({ title, message, type: 'taskAssigned', roleTargets: ['DEVELOPER'], taskId: userId, ...opts }),
+  /**
+   * Specific Developer
+   */
+  developer: (
+    userId,
+    title,
+    message,
+    opts = {}
+  ) =>
+    createNotification({
+      title,
+      message,
+      type: "taskAssigned",
+      targetUserIds: [userId],
+      ...opts,
+    }),
 
-  // QA team
-  qaTeam: (title, message, opts = {}) => 
-    createNotification({ title, message, type: 'qaAlert', roleTargets: ['QA'], ...opts }),
+  /**
+   * QA Team
+   */
+  qaTeam: (title, message, opts = {}) =>
+    createNotification({
+      title,
+      message,
+      type: "qaAlert",
+      roleTargets: ["QA"],
+      ...opts,
+    }),
 
-  // Business users (milestones)
-  businessUsers: (title, message, opts = {}) => 
-    createNotification({ title, message, type: 'milestoneUpdate', roleTargets: ['BUSINESS_USER'], ...opts })
+  /**
+   * Business Users
+   */
+  businessUsers: (
+    title,
+    message,
+    opts = {}
+  ) =>
+    createNotification({
+      title,
+      message,
+      type: "milestoneUpdate",
+      roleTargets: ["BUSINESS_USER"],
+      ...opts,
+    }),
 };
 
 export default createNotification;

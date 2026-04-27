@@ -53,15 +53,19 @@ export const createBug = async (req, res) => {
     });
 
     // 🔔 NOTIFY DEVELOPER/PM about new bug
-    const { default: createNotification, getNotificationTargets } = await import('../utils/createNotification.js');
+    const { default: createNotification } = await import('../utils/createNotification.js');
+    const { getNotificationTargets } = await import('../utils/notificationTargets.js');
     const targetUserIds = await getNotificationTargets(project._id, task._id, 'bugReported');
     await createNotification({
       title: `New Bug Reported: ${title}`,
       message: `QA reported bug "${title}" on task "${task.title}" (Severity: ${bug.severity})`,
-      type: "bugReported", 
+      type: "bugCreated", 
+      activityType: "create",
       targetUserIds,
       taskId: bug.taskId,
       projectId: project._id,
+      bugId: bug._id,
+      performedBy: reportedBy,
       metadata: { severity: bug.severity, status: 'OPEN' }
     });
 
