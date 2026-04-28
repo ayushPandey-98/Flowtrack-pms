@@ -47,6 +47,7 @@ API.interceptors.response.use(
 export const getTask = (id) => API.get(`/tasks/${id}`);
 export const addTaskComment = (id, text) =>
   API.post(`/tasks/${id}/comments`, { text });
+export const importTasks = (data) => API.post("/tasks/import", data);
 
 // Bug API functions
 export const getBugs = () => API.get("/bugs");

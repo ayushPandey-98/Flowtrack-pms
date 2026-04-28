@@ -3,6 +3,7 @@ import { API, getTask, addTaskComment } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import TaskViewModal from "../components/TaskViewModal";
+import ImportTasksModal from "../components/ImportTasksModal";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 const Icon = {
@@ -251,6 +252,7 @@ export default function TasksPage() {
   const [editing, setEditing] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [taskDetails, setTaskDetails] = useState(null);
   const [comments, setComments] = useState([]);
@@ -639,13 +641,26 @@ const handleDelete = async (taskId) => {
           </p>
         </div>
         {canCreate && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-          >
-            <Icon.Plus />
-            Create Task
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-50 transition shadow-sm"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Import Tasks
+            </button>
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+            >
+              <Icon.Plus />
+              Create Task
+            </button>
+          </div>
         )}
       </div>
 
@@ -1472,6 +1487,15 @@ const handleDelete = async (taskId) => {
           </div>
         </div>
       )}
+
+      <ImportTasksModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        projects={projects}
+        onImportSuccess={(importedTasks) => {
+          setTasks((prev) => [...importedTasks, ...prev]);
+        }}
+      />
     </div>
   );
 }

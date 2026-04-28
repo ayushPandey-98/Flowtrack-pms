@@ -446,6 +446,226 @@ export const addComment = async (req, res) => {
   }
 };
 
+// ================= IMPORT TASKS =================
+export const importTasks = async (req, res) => {
+  try {
+    if (req.user.role !== "ADMIN" && req.user.role !== "PM") {
+      return res.status(403).json({
+        message: "Access denied: Only Admin and PM can import tasks",
+      });
+    }
+
+    const { projectId, tasks: taskRows, defaultAssigneeId } = req.body;
+
+    if (!projectId) {
+      return res.status(400).json({ message: "Project ID is required" });
+    }
+
+    if (!Array.isArray(taskRows) || taskRows.length === 0) {
+      return res.status(400).json({ message: "No task rows provided" });
+    }
+
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ message: "Project not found" });
+    }
+
+    // Collect all assignee emails from rows for batch lookup
+    const allEmails = new Set();
+    taskRows.forEach((row) => {
+      if (row.assignees) {
+        row.assignees
+          .split(",")
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean)
+          .forEach((e) => allEmails.add(e));
+      }
+    });
+
+    const emailToUser = new Map();
+    if (allEmails.size > 0) {
+      const users = await User.find({
+        email: { $in: Array.from(allEmails) },
+      }).select("_id email name role");
+      users.forEach((u) => emailToUser.set(u.email.toLowerCase(), u));
+    }
+
+    // Validate default assignee if provided
+    let defaultUser = null;
+    if (defaultAssigneeId) {
+      defaultUser = await User.findById(defaultAssigneeId).select(
+        "_id email name role"
+      );
+    }
+
+    const results = [];
+    const createdTasks = [];
+    const { default: createNotification } = await import(
+      "../utils/createNotification.js"
+    );
+    const { getNotificationTargets } = await import(
+      "../utils/notificationTargets.js"
+    );
+
+    for (let i = 0; i < taskRows.length; i++) {
+      const row = taskRows[i];
+      const rowNum = i + 1;
+      const errors = [];
+
+      if (!row.title || !row.title.trim()) {
+        errors.push("Title is required");
+      }
+      if (!row.dueDate) {
+        errors.push("DueDate is required");
+      }
+
+      // Resolve assignees
+      const assigneeIds = [];
+      if (row.assignees) {
+        const emails = row.assignees
+          .split(",")
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean);
+        for (const email of emails) {
+          const u = emailToUser.get(email);
+          if (!u) {
+            errors.push(`Assignee email not found: ${email}`);
+          } else if (u.role === "ADMIN" || u.role === "PM") {
+            errors.push(`Invalid assignee ${email}: Must be DEVELOPER / QA / BUSINESS_USER`);
+          } else {
+            assigneeIds.push(u._id.toString());
+          }
+        }
+      }
+
+      // Deduplicate assignees
+      const uniqueAssigneeIds = [...new Set(assigneeIds)];
+
+      // Fallback to default assignee
+      let finalAssignees = uniqueAssigneeIds;
+      if (finalAssignees.length === 0 && defaultUser) {
+        if (defaultUser.role === "ADMIN" || defaultUser.role === "PM") {
+          errors.push("Default assignee cannot be ADMIN or PM");
+        } else {
+          finalAssignees = [defaultUser._id.toString()];
+        }
+      }
+
+      if (finalAssignees.length === 0) {
+        errors.push("At least one valid assignee is required");
+      }
+
+      // Validate due date vs project start date
+      let dueDateObj = null;
+      if (row.dueDate) {
+        dueDateObj = new Date(row.dueDate);
+        if (isNaN(dueDateObj.getTime())) {
+          errors.push("Invalid DueDate format. Use YYYY-MM-DD");
+        } else if (project.startDate && dueDateObj < new Date(project.startDate)) {
+          errors.push(
+            `DueDate cannot be before project start date (${new Date(project.startDate).toLocaleDateString()})`
+          );
+        }
+      }
+
+      // Validate priority
+      const priority = ["Low", "Medium", "High"].includes(row.priority)
+        ? row.priority
+        : "Medium";
+
+      // Validate status
+      const status = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"].includes(
+        row.status
+      )
+        ? row.status
+        : "TODO";
+
+      if (errors.length > 0) {
+        results.push({
+          row: rowNum,
+          title: row.title || "",
+          status: "error",
+          errors,
+        });
+        continue;
+      }
+
+      try {
+        const task = await Task.create({
+          title: row.title.trim(),
+          description: (row.description || "").trim(),
+          projectId,
+          assignees: finalAssignees,
+          createdBy: req.user.id,
+          priority,
+          dueDate: dueDateObj,
+          status,
+          assignedAt: new Date(),
+        });
+
+        await task.populate([
+          { path: "assignees", select: "name email role" },
+          { path: "projectId", select: "name" },
+          { path: "createdBy", select: "name email" },
+        ]);
+
+        // Notification
+        try {
+          const targetUserIds = await getNotificationTargets(
+            projectId,
+            task._id,
+            "taskCreated"
+          );
+          await createNotification({
+            title: `New Task Created: ${task.title}`,
+            message: `${req.user.name} created "${task.title}" in "${project.name}" via import`,
+            type: "taskCreated",
+            activityType: "create",
+            targetUserIds,
+            taskId: task._id,
+            projectId,
+            performedBy: req.user.id,
+            metadata: {
+              priority: task.priority,
+              dueDate: task.dueDate,
+              status: task.status,
+              source: "excel_import",
+            },
+          });
+        } catch (notifErr) {
+          console.warn("Import notification failed:", notifErr.message);
+        }
+
+        createdTasks.push(task);
+        results.push({
+          row: rowNum,
+          title: task.title,
+          status: "success",
+          taskId: task._id,
+        });
+      } catch (createErr) {
+        results.push({
+          row: rowNum,
+          title: row.title || "",
+          status: "error",
+          errors: [createErr.message || "Failed to create task"],
+        });
+      }
+    }
+
+    res.status(201).json({
+      message: `Import complete: ${createdTasks.length} of ${taskRows.length} tasks created`,
+      successCount: createdTasks.length,
+      errorCount: taskRows.length - createdTasks.length,
+      results,
+      data: createdTasks,
+    });
+  } catch (error) {
+    console.error("TASK IMPORT ERROR:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+};
+
 // ================= DELETE TASK =================
 export const deleteTask = async (req, res) => {
   try {

@@ -6,6 +6,7 @@ import {
   updateTask,
   deleteTask,
   addComment,
+  importTasks,
 } from "../controllers/taskController.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
@@ -28,6 +29,9 @@ router.put("/:id", protect, updateTask);
 router.route("/:id/comments")
   .get(protect, getTaskById)
   .post(protect, addComment);
+
+// POST - Import tasks (ADMIN, PM)
+router.post("/import", protect, allowRoles("ADMIN", "PM"), importTasks);
 
 // DELETE - Delete task (ADMIN, PM, task creator)
 router.delete("/:id", protect, deleteTask);

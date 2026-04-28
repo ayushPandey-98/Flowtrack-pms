@@ -7,6 +7,7 @@ import NotificationBell from "../components/NotificationBell";
 import ProjectsPage from "./ProjectPage";
 import EmployeesPage from "./EmployeePage";
 import SprintPage from "./SprintPage";
+import TasksPage from "./TaskPage";
 import { toast } from "sonner";
 import { useNotifications } from "../context/NotificationContext.jsx";
 
@@ -272,22 +273,6 @@ function HBar({ label, count, total, color }) {
         />
       </div>
     </div>
-  );
-}
-
-// ── Badge ─────────────────────────────────────────────────────────────────────
-function Badge({ label, variant }) {
-  const styles = {
-    admin: "bg-red-50 text-red-700 border border-red-200",
-    active: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-    ok: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  };
-  return (
-    <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${styles[variant] || "bg-slate-50 text-slate-600 border border-slate-200"}`}
-    >
-      {label}
-    </span>
   );
 }
 
@@ -930,391 +915,219 @@ export default function AdminDashboard() {
 
           {activeTab === "projects" && <ProjectsPage />}
 
-{/* Sprint Page */}
+          {/* Sprint Page */}
 
           {activeTab === "sprints" && <SprintPage />}
 
-
-
           {/* Notification  */}
-        {activeTab === "notifications" && (
-  <div className="max-w-4xl space-y-5">
-    {/* Header */}
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          Notifications
-          <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">
-            {notifications.length}
-          </span>
-        </h2>
-
-        <p className="text-sm text-slate-500 mt-1">
-          {unreadCount > 0
-            ? `${unreadCount} unread updates`
-            : "You're all caught up"}
-        </p>
-      </div>
-
-      <button
-        onClick={() =>
-          fetchNotifications({
-            unreadOnly: notificationFilter === "unread",
-          })
-        }
-        disabled={notifLoading}
-        className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 flex items-center gap-2"
-      >
-        <svg
-          className={`w-4 h-4 ${notifLoading ? "animate-spin" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-            d="M4 4v5h5M20 20v-5h-5M5.5 9A7 7 0 0119 7m-.5 8A7 7 0 015 17"
-          />
-        </svg>
-        Refresh
-      </button>
-    </div>
-
-    {/* Filters */}
-    <div className="flex flex-wrap gap-2">
-      {["all", "unread", "read"].map((filter) => (
-        <button
-          key={filter}
-          onClick={() => {
-            setNotificationFilter(filter);
-            fetchNotifications({
-              unreadOnly: filter === "unread",
-            });
-          }}
-          className={`px-4 h-10 rounded-xl text-sm font-semibold transition ${
-            notificationFilter === filter
-              ? "bg-slate-900 text-white"
-              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-          }`}
-        >
-          {filter === "all"
-            ? "All"
-            : filter === "unread"
-              ? "Unread"
-              : "Read"}
-        </button>
-      ))}
-    </div>
-
-    {/* Loading */}
-    {notifLoading ? (
-      <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center">
-        <div className="w-8 h-8 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin mx-auto mb-3" />
-        <p className="text-sm text-slate-500">Loading notifications...</p>
-      </div>
-    ) : notifications.length === 0 ? (
-      /* Empty State */
-      <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
-          🔔
-        </div>
-        <h3 className="text-lg font-bold text-slate-900">
-          No Notifications
-        </h3>
-        <p className="text-sm text-slate-500 mt-1">
-          You're fully up to date.
-        </p>
-      </div>
-    ) : (
-      <>
-        {/* Notification List */}
-        <div className="space-y-3">
-          {notifications.map((notification) => (
-            <div
-              key={notification._id}
-              className={`rounded-2xl border p-4 transition hover:shadow-sm ${
-                !notification.isRead
-                  ? "bg-blue-50 border-blue-200"
-                  : "bg-white border-slate-200"
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                {/* Icon */}
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    !notification.isRead
-                      ? "bg-blue-500 text-white"
-                      : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  🔔
-                </div>
-
-                {/* Content */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-slate-800">
-                      {notification.title}
-                    </h4>
-
-                    {!notification.isRead && (
-                      <button
-                        onClick={() =>
-                          markAsRead({
-                            notificationId: notification._id,
-                          })
-                        }
-                        className="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                      >
-                        Read
-                      </button>
-                    )}
-                  </div>
-
-                  {notification.message && (
-                    <p className="text-sm text-slate-600 mt-1 line-clamp-2">
-                      {notification.message}
-                    </p>
-                  )}
-
-                  <p className="text-xs text-slate-400 mt-2">
-                    {new Date(notification.createdAt).toLocaleString(
-                      "en-US",
-                      {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      }
-                    )}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <p className="text-sm text-slate-500">
-            Showing {Math.min(20, notifications.length)} of{" "}
-            {notifications.length}
-          </p>
-
-          <div className="flex flex-wrap gap-2">
-            {unreadCount > 0 && (
-              <button
-                onClick={async () => {
-                  await markAsRead({ all: true });
-                  toast.success("All notifications marked as read");
-                }}
-                className="px-4 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold hover:bg-emerald-100"
-              >
-                Mark All Read ({unreadCount})
-              </button>
-            )}
-
-            <button
-              onClick={async () => {
-                if (
-                  confirm(
-                    "Clear all notifications? This cannot be undone."
-                  )
-                ) {
-                  await clearAll();
-                  toast.success("Notifications cleared");
-                }
-              }}
-              className="px-4 h-10 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold hover:bg-red-100"
-            >
-              Clear All
-            </button>
-          </div>
-        </div>
-      </>
-    )}
-  </div>
-)}
-
-
-          {/* Employees  */}
-          {activeTab === "employees" && <EmployeesPage />}
-
-          {/* ── TASKS TAB ───────────────────────────────────────────────── */}
-          {activeTab === "tasks" && (
-            <div className="max-w-6xl space-y-4">
-              <div className="flex items-center justify-between">
+          {activeTab === "notifications" && (
+            <div className="max-w-4xl space-y-5">
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    All Tasks ({stats.tasks.length})
+                  <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    Notifications
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">
+                      {notifications.length}
+                    </span>
                   </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    PM, employee, developer, QA - all tasks system-wide
+
+                  <p className="text-sm text-slate-500 mt-1">
+                    {unreadCount > 0
+                      ? `${unreadCount} unread updates`
+                      : "You're all caught up"}
                   </p>
                 </div>
+
                 <button
-                  onClick={() => window.location.reload()}
-                  className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
+                  onClick={() =>
+                    fetchNotifications({
+                      unreadOnly: notificationFilter === "unread",
+                    })
+                  }
+                  disabled={notifLoading}
+                  className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 flex items-center gap-2"
                 >
                   <svg
-                    width="12"
-                    height="12"
+                    className={`w-4 h-4 ${notifLoading ? "animate-spin" : ""}`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
                   >
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M4 4v5h5M20 20v-5h-5M5.5 9A7 7 0 0119 7m-.5 8A7 7 0 015 17"
+                    />
                   </svg>
                   Refresh
                 </button>
               </div>
 
-              {loading ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-slate-500">Loading tasks...</p>
-                </div>
-              ) : stats.tasks.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <svg
-                    className="w-16 h-16 text-slate-300 mx-auto mb-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+              {/* Filters */}
+              <div className="flex flex-wrap gap-2">
+                {["all", "unread", "read"].map((filter) => (
+                  <button
+                    key={filter}
+                    onClick={() => {
+                      setNotificationFilter(filter);
+                      fetchNotifications({
+                        unreadOnly: filter === "unread",
+                      });
+                    }}
+                    className={`px-4 h-10 rounded-xl text-sm font-semibold transition ${
+                      notificationFilter === filter
+                        ? "bg-slate-900 text-white"
+                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
                   >
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
-                  <p className="text-lg font-semibold text-slate-600 mb-1">
-                    No tasks
-                  </p>
+                    {filter === "all"
+                      ? "All"
+                      : filter === "unread"
+                        ? "Unread"
+                        : "Read"}
+                  </button>
+                ))}
+              </div>
+
+              {/* Loading */}
+              {notifLoading ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center">
+                  <div className="w-8 h-8 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin mx-auto mb-3" />
                   <p className="text-sm text-slate-500">
-                    No tasks in the system yet
+                    Loading notifications...
+                  </p>
+                </div>
+              ) : notifications.length === 0 ? (
+                /* Empty State */
+                <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+                    🔔
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    No Notifications
+                  </h3>
+                  <p className="text-sm text-slate-500 mt-1">
+                    You're fully up to date.
                   </p>
                 </div>
               ) : (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-slate-50">
-                        <th className="px-6 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Task
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Project
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Priority
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Due
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {stats.tasks.slice(0, 50).map((task) => {
-                        const today = new Date();
-                        const due = new Date(task.dueDate);
-                        const isOverdue = due < today && task.status !== "DONE";
-                        const projectName = task.projectId?.name || "N/A";
-                        return (
-                          <tr key={task._id} className="hover:bg-slate-50">
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className={`w-2 h-2 rounded-full ${task.status === "DONE" ? "bg-emerald-500" : task.status === "IN_PROGRESS" ? "bg-blue-500" : "bg-slate-400"}`}
-                                />
-                                <div>
-                                  <p className="font-medium text-sm text-slate-900">
-                                    {task.title}
-                                  </p>
-                                  {task.assignees?.[0]?.name && (
-                                    <p className="text-xs text-slate-500">
-                                      {task.assignees[0].name}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-4">
-                              <span className="px-2 py-1 bg-slate-100 text-xs rounded-full text-slate-700 font-medium">
-                                {projectName}
-                              </span>
-                            </td>
-                            <td className="px-4 py-4">
-                              <Badge
-                                label={task.priority || "Medium"}
-                                variant={
-                                  task.priority?.toLowerCase() === "high"
-                                    ? "high"
-                                    : "default"
-                                }
-                              />
-                            </td>
-                            <td className="px-4 py-4 text-xs">
-                              <div
-                                className={`${isOverdue ? "text-red-600 font-medium" : "text-slate-900"}`}
-                              >
-                                {due.toLocaleDateString("en-US", {
+                <>
+                  {/* Notification List */}
+                  <div className="space-y-3">
+                    {notifications.map((notification) => (
+                      <div
+                        key={notification._id}
+                        className={`rounded-2xl border p-4 transition hover:shadow-sm ${
+                          !notification.isRead
+                            ? "bg-blue-50 border-blue-200"
+                            : "bg-white border-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          {/* Icon */}
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                              !notification.isRead
+                                ? "bg-blue-500 text-white"
+                                : "bg-slate-100 text-slate-500"
+                            }`}
+                          >
+                            🔔
+                          </div>
+
+                          {/* Content */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-sm font-semibold text-slate-800">
+                                {notification.title}
+                              </h4>
+
+                              {!notification.isRead && (
+                                <button
+                                  onClick={() =>
+                                    markAsRead({
+                                      notificationId: notification._id,
+                                    })
+                                  }
+                                  className="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                                >
+                                  Read
+                                </button>
+                              )}
+                            </div>
+
+                            {notification.message && (
+                              <p className="text-sm text-slate-600 mt-1 line-clamp-2">
+                                {notification.message}
+                              </p>
+                            )}
+
+                            <p className="text-xs text-slate-400 mt-2">
+                              {new Date(notification.createdAt).toLocaleString(
+                                "en-US",
+                                {
                                   month: "short",
                                   day: "numeric",
-                                })}
-                              </div>
-                              {isOverdue && (
-                                <div className="text-red-500 text-[10px] mt-px font-medium">
-                                  Overdue
-                                </div>
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                },
                               )}
-                            </td>
-                            <td className="px-4 py-4">
-                              <select
-                                value={task.status || "TODO"}
-                                onChange={(e) => {
-                                  const newStatus = e.target.value;
-                                  setStats((prev) => ({
-                                    ...prev,
-                                    tasks: prev.tasks.map((t) =>
-                                      t._id === task._id
-                                        ? { ...t, status: newStatus }
-                                        : t,
-                                    ),
-                                  }));
-                                  API.put(`/tasks/${task._id}`, {
-                                    status: newStatus,
-                                  }).catch(console.error);
-                                }}
-                                className={`text-[11px] font-semibold px-2 py-1 rounded border cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-500 ${task.status === "DONE" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : task.status === "IN_PROGRESS" ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-slate-50 text-slate-600 border-slate-200"}`}
-                              >
-                                <option value="TODO">Todo</option>
-                                <option value="IN_PROGRESS">In Progress</option>
-                                <option value="DONE">Done</option>
-                              </select>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {stats.tasks.length > 50 && (
-                    <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-center text-sm text-slate-500">
-                      Showing 50 of {stats.tasks.length} tasks •{" "}
-                      <button className="font-semibold hover:underline">
-                        View All
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Footer Actions */}
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <p className="text-sm text-slate-500">
+                      Showing {Math.min(20, notifications.length)} of{" "}
+                      {notifications.length}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          onClick={async () => {
+                            await markAsRead({ all: true });
+                            toast.success("All notifications marked as read");
+                          }}
+                          className="px-4 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold hover:bg-emerald-100"
+                        >
+                          Mark All Read ({unreadCount})
+                        </button>
+                      )}
+
+                      <button
+                        onClick={async () => {
+                          if (
+                            confirm(
+                              "Clear all notifications? This cannot be undone.",
+                            )
+                          ) {
+                            await clearAll();
+                            toast.success("Notifications cleared");
+                          }
+                        }}
+                        className="px-4 h-10 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold hover:bg-red-100"
+                      >
+                        Clear All
                       </button>
                     </div>
-                  )}
-                </div>
+                  </div>
+                </>
               )}
             </div>
           )}
+
+          {/* Employees  */}
+          {activeTab === "employees" && <EmployeesPage />}
+
+          {/* ── TASKS TAB ───────────────────────────────────────────────── */}
+          {activeTab === "tasks" && <TasksPage />}
 
           {/* ── BUGS TAB ────────────────────────────────────────────────── */}
           {activeTab === "bugs" && (
@@ -1488,122 +1301,123 @@ export default function AdminDashboard() {
 
           {/* ── SETTINGS ───────────────────────────────────────────────── */}
 
-{activeTab === "settings" && (
-  <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
-    {/* Profile Card */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Profile Information
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Your administrator account details
-        </p>
-      </div>
+          {activeTab === "settings" && (
+            <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Profile Card */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Profile Information
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Your administrator account details
+                  </p>
+                </div>
 
-      <div className="p-5 space-y-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold shadow-sm">
-            {user?.name?.charAt(0)?.toUpperCase()}
-          </div>
+                <div className="p-5 space-y-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold shadow-sm">
+                      {user?.name?.charAt(0)?.toUpperCase()}
+                    </div>
 
-          <div>
-            <p className="text-sm font-bold text-slate-900">{user?.name}</p>
-            <p className="text-xs text-slate-500">{user?.email}</p>
-            <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 font-semibold">
-              ADMIN
-            </span>
-          </div>
-        </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {user?.name}
+                      </p>
+                      <p className="text-xs text-slate-500">{user?.email}</p>
+                      <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 font-semibold">
+                        ADMIN
+                      </span>
+                    </div>
+                  </div>
 
-        <div className="space-y-3 pt-2">
-          {[
-            { label: "Full Name", value: user?.name },
-            { label: "Email", value: user?.email },
-            { label: "Role", value: "Administrator" },
-            { label: "Status", value: "Active" },
-          ].map((row, i) => (
-            <div
-              key={i}
-              className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
-            >
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                {row.label}
-              </span>
-              <span className="text-xs font-medium text-slate-800">
-                {row.value}
-              </span>
+                  <div className="space-y-3 pt-2">
+                    {[
+                      { label: "Full Name", value: user?.name },
+                      { label: "Email", value: user?.email },
+                      { label: "Role", value: "Administrator" },
+                      { label: "Status", value: "Active" },
+                    ].map((row, i) => (
+                      <div
+                        key={i}
+                        className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
+                      >
+                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                          {row.label}
+                        </span>
+                        <span className="text-xs font-medium text-slate-800">
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Access Control */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Admin Access Control
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Full permissions available for administrator
+                  </p>
+                </div>
+
+                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    "Manage Users",
+                    "Approve Accounts",
+                    "Create Projects",
+                    "Edit Projects",
+                    "Delete Projects",
+                    "Manage Tasks",
+                    "Create Sprints",
+                    "Assign Employees",
+                    "View Reports",
+                    "System Notifications",
+                    "Role Management",
+                    "Global Settings",
+                  ].map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] font-bold">
+                        ✓
+                      </span>
+                      <span className="text-xs font-medium text-slate-700">
+                        {item}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Secure Logout Section */}
+              <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
+                <div>
+                  <p className="text-sm font-bold text-slate-800">
+                    Secure Session Control
+                  </p>
+
+                  <p className="text-xs text-slate-500 mt-1">
+                    Safely sign out from the admin portal and end your active
+                    session.
+                  </p>
+                </div>
+
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-black transition"
+                >
+                  <Icon.Logout />
+                  Sign Out
+                </button>
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    {/* Access Control */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Admin Access Control
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Full permissions available for administrator
-        </p>
-      </div>
-
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {[
-          "Manage Users",
-          "Approve Accounts",
-          "Create Projects",
-          "Edit Projects",
-          "Delete Projects",
-          "Manage Tasks",
-          "Create Sprints",
-          "Assign Employees",
-          "View Reports",
-          "System Notifications",
-          "Role Management",
-          "Global Settings",
-        ].map((item, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-          >
-            <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] font-bold">
-              ✓
-            </span>
-            <span className="text-xs font-medium text-slate-700">
-              {item}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-
-   
-
-{/* Secure Logout Section */}
-<div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
-  <div>
-    <p className="text-sm font-bold text-slate-800">
-      Secure Session Control
-    </p>
-
-    <p className="text-xs text-slate-500 mt-1">
-      Safely sign out from the admin portal and end your active session.
-    </p>
-  </div>
-
-  <button
-    onClick={handleLogout}
-    className="flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-black transition"
-  >
-    <Icon.Logout />
-    Sign Out
-  </button>
-</div>
-  </div>
-)}
+          )}
         </main>
       </div>
     </div>

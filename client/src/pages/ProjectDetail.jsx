@@ -1057,18 +1057,18 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 project
               </p>
               {isLead && (
-  <button
-    onClick={() => {
-      setActiveTab("tasks");
-      setShowAddTask((v) => !v);
-      setTaskError("");
-    }}
-    className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-  >
-    <Icon.Plus />
-    Add Task
-  </button>
-)}
+                <button
+                  onClick={() => {
+                    setActiveTab("tasks");
+                    setShowAddTask((v) => !v);
+                    setTaskError("");
+                  }}
+                  className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+                >
+                  <Icon.Plus />
+                  Add Task
+                </button>
+              )}
             </div>
 
             {/* Task table */}
@@ -1480,24 +1480,23 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 <div className="flex items-center justify-between ">
                   <h3 className="text-sm font-bold text-slate-800 ">
                     Project Sprints
-                      <span className="text-xs text-slate-400 pl-5">
-                    {sprints.length} total
-                  </span>
+                    <span className="text-xs text-slate-400 pl-5">
+                      {sprints.length} total
+                    </span>
                   </h3>
-              {isLead && (
-  <button
-    onClick={() => {
-      setActiveTab("sprints");
-      setShowAddTask((v) => !v);
-      setTaskError("");
-    }}
-    className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-  >
-    <Icon.Plus />
-    Add Sprint
-  </button>
-)}
-                
+                  {isLead && (
+                    <button
+                      onClick={() => {
+                        setActiveTab("sprints");
+                        setShowAddTask((v) => !v);
+                        setTaskError("");
+                      }}
+                      className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+                    >
+                      <Icon.Plus />
+                      Add Sprint
+                    </button>
+                  )}
                 </div>
 
                 {sprints.map((sprint) => {
