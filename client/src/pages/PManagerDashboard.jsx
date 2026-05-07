@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
-import { API } from "../services/api";
+import { API, deleteBug } from "../services/api";
 import ProjectsPage from "./ProjectPage";
 import TasksPage from "./TaskPage";
 import SprintPage from "./SprintPage";
@@ -15,6 +15,7 @@ import {
   StatusSelect,
   Field,
   inputCls,
+  BugDetailModal,
 } from "../components/BugComponents";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
@@ -336,6 +337,33 @@ export default function ManagerDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // Bug detail modal state
+  const [selectedBug, setSelectedBug] = useState(null);
+  const [showBugModal, setShowBugModal] = useState(false);
+
+  const handleViewBug = (bug) => {
+    setSelectedBug(bug);
+    setShowBugModal(true);
+  };
+
+  const handleCloseBugModal = () => {
+    setShowBugModal(false);
+    setSelectedBug(null);
+  };
+
+  const handleDeleteBug = async (bugId) => {
+    try {
+      await deleteBug(bugId);
+      setBugs((prev) => prev.filter((b) => b._id !== bugId));
+      toast.success("Bug deleted successfully");
+      setShowBugModal(false);
+      setSelectedBug(null);
+    } catch (error) {
+      console.error("Delete bug error:", error);
+      toast.error("Failed to delete bug");
+    }
+  };
 
   useEffect(() => {
     window.history.replaceState(null, "", window.location.href);
@@ -1179,10 +1207,20 @@ export default function ManagerDashboard() {
                                 )}
                             </div>
                           </div>
-                          <StatusSelect
-                            value={bug.status || "OPEN"}
-                            onChange={(val) => handleUpdateStatus(bug._id, val)}
-                          />
+                          <div className="shrink-0 flex flex-col items-end gap-2">
+                            <StatusSelect
+                              value={bug.status || "OPEN"}
+                              onChange={(val) =>
+                                handleUpdateStatus(bug._id, val)
+                              }
+                            />
+                            <button
+                              onClick={() => handleViewBug(bug)}
+                              className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
+                            >
+                              View Details
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -1205,6 +1243,15 @@ export default function ManagerDashboard() {
                   </p>
                 </div>
               )}
+
+              {/* Bug Detail Modal */}
+              <BugDetailModal
+                bug={selectedBug}
+                isOpen={showBugModal}
+                onClose={handleCloseBugModal}
+                onDelete={handleDeleteBug}
+                canDelete={user?.role === "ADMIN"}
+              />
             </div>
           )}
           {/*Settings  */}

@@ -484,32 +484,98 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm("Delete this user permanently?")) return;
-    setActionLoading((p) => ({ ...p, [id]: "delete" }));
-    try {
-      await deleteUser(id);
-      toast.success("User deleted");
-      await fetchAll();
-    } catch {
-      toast.error("Failed to delete user");
-    } finally {
-      setActionLoading((p) => ({ ...p, [id]: null }));
-    }
+    toast.custom((t) => (
+      <div className="w-[380px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
+        {/* Header */}
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
+            <Icon.Alert />
+          </div>
+
+          <div className="flex-1">
+            <h3 className="text-sm font-bold text-slate-800">Delete User</h3>
+
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              Are you sure you want to permanently delete this user?
+            </p>
+
+            <p className="mt-1 text-[11px] text-red-500 font-medium">
+              This action cannot be undone.
+            </p>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button
+            onClick={() => toast.dismiss(t)}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
+              toast.dismiss(t);
+
+              setActionLoading((p) => ({
+                ...p,
+                [id]: "delete",
+              }));
+
+              try {
+                await deleteUser(id);
+
+                toast.success("User deleted");
+
+                await fetchAll();
+              } catch {
+                toast.error("Failed to delete user");
+              } finally {
+                setActionLoading((p) => ({
+                  ...p,
+                  [id]: null,
+                }));
+              }
+            }}
+            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    ));
   };
 
   const updateCurrentTabUser = (updatedUser) => {
     switch (activeTab) {
-      case 'pending':
-        setPendingUsers(prev => prev.map(u => u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+      case "pending":
+        setPendingUsers((prev) =>
+          prev.map((u) =>
+            u.id === updatedUser.id ? { ...u, ...updatedUser } : u,
+          ),
+        );
         break;
-      case 'approved':
-        setApprovedUsers(prev => prev.map(u => u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+      case "approved":
+        setApprovedUsers((prev) =>
+          prev.map((u) =>
+            u.id === updatedUser.id ? { ...u, ...updatedUser } : u,
+          ),
+        );
         break;
-      case 'rejected':
-        setRejectedUsers(prev => prev.map(u => u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+      case "rejected":
+        setRejectedUsers((prev) =>
+          prev.map((u) =>
+            u.id === updatedUser.id ? { ...u, ...updatedUser } : u,
+          ),
+        );
         break;
-      case 'edited':
-        setEditedUsers(prev => prev.map(u => u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+      case "edited":
+        setEditedUsers((prev) =>
+          prev.map((u) =>
+            u.id === updatedUser.id ? { ...u, ...updatedUser } : u,
+          ),
+        );
         break;
     }
   };
@@ -517,19 +583,21 @@ export default function EmployeesPage() {
   const handleGenericUpdate = async (e) => {
     e.preventDefault();
     setSaving(true);
-    
+
     try {
       // Optimistic update
       const optimisticUser = { ...selectedUser, ...editForm };
       updateCurrentTabUser(optimisticUser);
-      
+
       await updateUser(selectedUser.id, editForm);
-      
+
       toast.success(`User "${editForm.name}" updated successfully! 🎉`);
       setShowEditModal(false);
       await fetchAll(); // Sync with server
     } catch (error) {
-      toast.error(`Update failed: ${error.response?.data?.message || error.message || 'Unknown error'}`);
+      toast.error(
+        `Update failed: ${error.response?.data?.message || error.message || "Unknown error"}`,
+      );
       // Revert optimistic update on error
       await fetchAll();
     } finally {

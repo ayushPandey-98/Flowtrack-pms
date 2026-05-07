@@ -7,6 +7,7 @@ import { getTask, addTaskComment } from "../services/api";
 import TaskViewModal from "../components/TaskViewModal";
 import SprintPage from "./SprintPage";
 import ProjectPage from "./ProjectPage";
+import { BugDetailModal } from "../components/BugComponents";
 import { toast } from "sonner";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
@@ -488,6 +489,21 @@ export default function QADashboard() {
   const [newTaskComment, setNewTaskComment] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // Bug detail modal state
+  const [selectedBug, setSelectedBug] = useState(null);
+  const [showBugModal, setShowBugModal] = useState(false);
+
+  const handleViewBug = (bug) => {
+    setSelectedBug(bug);
+    setShowBugModal(true);
+  };
+
+  const handleCloseBugModal = () => {
+    setShowBugModal(false);
+    setSelectedBug(null);
+  };
+
   useEffect(() => {
     window.history.replaceState(null, "", window.location.href);
   }, []);
@@ -1552,13 +1568,19 @@ export default function QADashboard() {
                                 )}
                             </div>
                           </div>
-                          <div className="shrink-0">
+                          <div className="shrink-0 flex flex-col items-end gap-2">
                             <StatusSelect
                               value={bug.status || "OPEN"}
                               onChange={(val) =>
                                 handleUpdateStatus(bug._id, val)
                               }
                             />
+                            <button
+                              onClick={() => handleViewBug(bug)}
+                              className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
+                            >
+                              View Details
+                            </button>
                           </div>
                         </div>
                       </div>

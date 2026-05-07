@@ -24,6 +24,7 @@ export const createTask = async (req, res) => {
       projectId,
       assignees,
       priority,
+      startDate,
       dueDate,
       status,
     } = req.body;
@@ -53,6 +54,31 @@ export const createTask = async (req, res) => {
       });
     }
 
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ message: "Project not found" });
+    }
+
+    if (startDate && project.startDate) {
+      const taskStart = new Date(startDate);
+      const projStart = new Date(project.startDate);
+      if (taskStart < projStart) {
+        return res.status(400).json({
+          message: `Task start date cannot be before project start date (${projStart.toLocaleDateString()})`,
+        });
+      }
+    }
+
+    if (dueDate && startDate) {
+      const taskDue = new Date(dueDate);
+      const taskStart = new Date(startDate);
+      if (taskDue < taskStart) {
+        return res.status(400).json({
+          message: "Due date must be on or after task start date",
+        });
+      }
+    }
+
     const task = await Task.create({
       title,
       description: description || "",
@@ -60,6 +86,7 @@ export const createTask = async (req, res) => {
       assignees,
       createdBy: req.user.id,
       priority: priority || "Medium",
+      startDate: startDate ? new Date(startDate) : null,
       dueDate: new Date(dueDate),
       status: status || "TODO",
       assignedAt: new Date(),
@@ -263,9 +290,38 @@ export const updateTask = async (req, res) => {
       projectId,
       assignees,
       priority,
+      startDate,
       dueDate,
       status,
     } = req.body;
+
+    const project = await Project.findById(projectId || task.projectId);
+    if (!project) {
+      return res.status(404).json({ message: "Project not found" });
+    }
+
+    const effectiveStartDate = startDate !== undefined ? startDate : task.startDate;
+    const effectiveDueDate = dueDate !== undefined ? dueDate : task.dueDate;
+
+    if (effectiveStartDate && project.startDate) {
+      const taskStart = new Date(effectiveStartDate);
+      const projStart = new Date(project.startDate);
+      if (taskStart < projStart) {
+        return res.status(400).json({
+          message: `Task start date cannot be before project start date (${projStart.toLocaleDateString()})`,
+        });
+      }
+    }
+
+    if (effectiveDueDate && effectiveStartDate) {
+      const taskDue = new Date(effectiveDueDate);
+      const taskStart = new Date(effectiveStartDate);
+      if (taskDue < taskStart) {
+        return res.status(400).json({
+          message: "Due date must be on or after task start date",
+        });
+      }
+    }
 
     // Capture old values BEFORE applying updates
     const oldStatus = task.status;
@@ -277,6 +333,7 @@ export const updateTask = async (req, res) => {
     if (projectId) task.projectId = projectId;
     if (assignees) task.assignees = assignees;
     if (priority) task.priority = priority;
+    if (startDate !== undefined) task.startDate = startDate ? new Date(startDate) : null;
     if (dueDate) task.dueDate = new Date(dueDate);
     if (status) task.status = status;
 
@@ -519,7 +576,28 @@ export const importTasks = async (req, res) => {
         errors.push("DueDate is required");
       }
 
-      // Resolve assignees
+      // Validate start date format and relationships
+      let startDateObj = null;
+      if (row.startDate) {
+        startDateObj = new Date(row.startDate);
+        if (isNaN(startDateObj.getTime())) {
+          errors.push("Invalid StartDate format. Use YYYY-MM-DD");
+        } else if (project.startDate && startDateObj < new Date(project.startDate)) {
+          errors.push(`StartDate cannot be before project start date (${new Date(project.startDate).toLocaleDateString()})`);
+        }
+      }
+
+      let dueDateObj = null;
+      if (row.dueDate) {
+        dueDateObj = new Date(row.dueDate);
+        if (isNaN(dueDateObj.getTime())) {
+          errors.push("Invalid DueDate format. Use YYYY-MM-DD");
+        } else if (startDateObj && dueDateObj < startDateObj) {
+          errors.push("DueDate must be on or after StartDate");
+        }
+      }
+
+      // Resolve assignees (skip missing users, allow empty list)
       const assigneeIds = [];
       if (row.assignees) {
         const emails = row.assignees
@@ -528,45 +606,23 @@ export const importTasks = async (req, res) => {
           .filter(Boolean);
         for (const email of emails) {
           const u = emailToUser.get(email);
-          if (!u) {
-            errors.push(`Assignee email not found: ${email}`);
-          } else if (u.role === "ADMIN" || u.role === "PM") {
-            errors.push(`Invalid assignee ${email}: Must be DEVELOPER / QA / BUSINESS_USER`);
-          } else {
+          if (u && u.role !== "ADMIN" && u.role !== "PM") {
             assigneeIds.push(u._id.toString());
           }
+          // If user not found or invalid role, just skip (no error)
         }
       }
 
       // Deduplicate assignees
       const uniqueAssigneeIds = [...new Set(assigneeIds)];
 
-      // Fallback to default assignee
+      // Fallback to default assignee if provided and valid
       let finalAssignees = uniqueAssigneeIds;
-      if (finalAssignees.length === 0 && defaultUser) {
-        if (defaultUser.role === "ADMIN" || defaultUser.role === "PM") {
-          errors.push("Default assignee cannot be ADMIN or PM");
-        } else {
-          finalAssignees = [defaultUser._id.toString()];
-        }
+      if (finalAssignees.length === 0 && defaultUser && defaultUser.role !== "ADMIN" && defaultUser.role !== "PM") {
+        finalAssignees = [defaultUser._id.toString()];
       }
-
-      if (finalAssignees.length === 0) {
-        errors.push("At least one valid assignee is required");
-      }
-
-      // Validate due date vs project start date
-      let dueDateObj = null;
-      if (row.dueDate) {
-        dueDateObj = new Date(row.dueDate);
-        if (isNaN(dueDateObj.getTime())) {
-          errors.push("Invalid DueDate format. Use YYYY-MM-DD");
-        } else if (project.startDate && dueDateObj < new Date(project.startDate)) {
-          errors.push(
-            `DueDate cannot be before project start date (${new Date(project.startDate).toLocaleDateString()})`
-          );
-        }
-      }
+      // If still empty, allow task creation with no assignees
+      // (No error for missing assignees)
 
       // Validate priority
       const priority = ["Low", "Medium", "High"].includes(row.priority)
@@ -581,6 +637,7 @@ export const importTasks = async (req, res) => {
         : "TODO";
 
       if (errors.length > 0) {
+        console.log(`Row ${rowNum}: Validation errors:`, errors);
         results.push({
           row: rowNum,
           title: row.title || "",
@@ -591,6 +648,7 @@ export const importTasks = async (req, res) => {
       }
 
       try {
+        console.log(`Row ${rowNum}: Creating task with title="${row.title}", assignees=${JSON.stringify(finalAssignees)}, dueDate=${dueDateObj}`);
         const task = await Task.create({
           title: row.title.trim(),
           description: (row.description || "").trim(),
@@ -598,10 +656,12 @@ export const importTasks = async (req, res) => {
           assignees: finalAssignees,
           createdBy: req.user.id,
           priority,
+          startDate: startDateObj,
           dueDate: dueDateObj,
           status,
           assignedAt: new Date(),
         });
+        console.log(`Row ${rowNum}: Task created successfully, _id=${task._id}`);
 
         await task.populate([
           { path: "assignees", select: "name email role" },

@@ -23,8 +23,7 @@ const taskSchema = new mongoose.Schema(
     assignees: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
+        ref: "User"
       },
     ],
 
@@ -49,6 +48,10 @@ const taskSchema = new mongoose.Schema(
       type: String,
       enum: ["Low", "Medium", "High"],
       default: "Medium",
+    },
+
+    startDate: {
+      type: Date,
     },
 
     dueDate: {

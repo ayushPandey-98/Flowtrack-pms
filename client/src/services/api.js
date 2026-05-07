@@ -51,6 +51,7 @@ export const importTasks = (data) => API.post("/tasks/import", data);
 
 // Bug API functions
 export const getBugs = () => API.get("/bugs");
+export const deleteBug = (id) => API.delete(`/bugs/${id}`);
 
 // Sprint API functions
 export const getSprintComments = (id) => API.get(`/sprints/${id}/comments`);

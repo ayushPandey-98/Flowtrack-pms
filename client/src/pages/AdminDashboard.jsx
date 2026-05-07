@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { API } from "../services/api";
+import { API, deleteBug } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { NotificationProvider } from "../context/NotificationContext";
 import NotificationBell from "../components/NotificationBell";
@@ -8,6 +8,7 @@ import ProjectsPage from "./ProjectPage";
 import EmployeesPage from "./EmployeePage";
 import SprintPage from "./SprintPage";
 import TasksPage from "./TaskPage";
+import { BugDetailModal } from "../components/BugComponents";
 import { toast } from "sonner";
 import { useNotifications } from "../context/NotificationContext.jsx";
 
@@ -291,6 +292,36 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [notificationFilter, setNotificationFilter] = useState("all");
+
+  // Bug detail modal state
+  const [selectedBug, setSelectedBug] = useState(null);
+  const [showBugModal, setShowBugModal] = useState(false);
+
+  const handleViewBug = (bug) => {
+    setSelectedBug(bug);
+    setShowBugModal(true);
+  };
+
+  const handleCloseBugModal = () => {
+    setShowBugModal(false);
+    setSelectedBug(null);
+  };
+
+  const handleDeleteBug = async (bugId) => {
+    try {
+      await deleteBug(bugId);
+      setStats((prev) => ({
+        ...prev,
+        bugs: prev.bugs.filter((b) => b._id !== bugId),
+      }));
+      toast.success("Bug deleted successfully");
+      setShowBugModal(false);
+      setSelectedBug(null);
+    } catch (error) {
+      console.error("Delete bug error:", error);
+      toast.error("Failed to delete bug");
+    }
+  };
 
   const {
     notifications,
@@ -1204,6 +1235,9 @@ export default function AdminDashboard() {
                         <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
                           Status
                         </th>
+                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1281,6 +1315,14 @@ export default function AdminDashboard() {
                                 <option value="WONT_FIX">Won't Fix</option>
                               </select>
                             </td>
+                            <td className="px-4 py-4">
+                              <button
+                                onClick={() => handleViewBug(bug)}
+                                className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
+                              >
+                                View Details
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1296,6 +1338,15 @@ export default function AdminDashboard() {
                   )}
                 </div>
               )}
+
+              {/* Bug Detail Modal */}
+              <BugDetailModal
+                bug={selectedBug}
+                isOpen={showBugModal}
+                onClose={handleCloseBugModal}
+                onDelete={handleDeleteBug}
+                canDelete={user?.role === "ADMIN"}
+              />
             </div>
           )}
 

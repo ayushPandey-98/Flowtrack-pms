@@ -273,6 +273,10 @@ export default function TasksPage() {
   });
   const [selectedProject, setSelectedProject] = useState(null);
   const [dueDateError, setDueDateError] = useState("");
+  // Start date is not used for task create/import; keeping edit-only form logic guarded.
+  const [startDateError, setStartDateError] = useState("");
+const [employeeSearch, setEmployeeSearch] = useState("");
+
 
   const canCreate = user?.role === "ADMIN" || user?.role === "PM";
 
@@ -293,20 +297,26 @@ export default function TasksPage() {
         const projectRes = await API.get(`/projects/${formData.projectId}`);
         const projectData = projectRes.data.data || projectRes.data;
         setSelectedProject(projectData);
-        
+
         // Fetch employees
-        const response = await API.get(`/projects/${formData.projectId}/employees`);
+        const response = await API.get(
+          `/projects/${formData.projectId}/employees`,
+        );
         setProjectEmployees(response.data.data || []);
-        
-        // Validate due date against project start date
+
+        // Validate due date against project start date (UI enforces min as well)
         if (formData.dueDate && projectData.startDate) {
           const due = new Date(formData.dueDate);
           const start = new Date(projectData.startDate);
           if (due < start) {
-            setDueDateError(`Due date cannot be before project start date (${new Date(projectData.startDate).toLocaleDateString()})`);
+            setDueDateError(
+              `Due date cannot be before project start date (${start.toLocaleDateString()})`,
+            );
           } else {
             setDueDateError("");
           }
+        } else {
+          setDueDateError("");
         }
       } catch (error) {
         console.error("Error fetching project data:", error);
@@ -349,12 +359,14 @@ export default function TasksPage() {
   const handleCreate = async (e) => {
     e.preventDefault();
 
-    // Validate due date vs project start date
+    // Validate due date vs project start date (startDate removed)
     if (selectedProject?.startDate && formData.dueDate) {
-      const due = new Date(formData.dueDate + 'T23:59:59'); // End of day
+      const due = new Date(formData.dueDate + "T23:59:59"); // End of day
       const projectStart = new Date(selectedProject.startDate);
       if (due < projectStart) {
-        toast.error(`Due date must be on or after project start date: ${new Date(selectedProject.startDate).toLocaleDateString()}`);
+        toast.error(
+          `Due date must be on or after project start date: ${projectStart.toLocaleDateString()}`,
+        );
         return;
       }
     }
@@ -380,6 +392,7 @@ export default function TasksPage() {
         assignees: formData.assignees,
         priority: formData.priority,
         dueDate: formData.dueDate,
+
         status: formData.status,
       };
       const res = await API.post("/tasks", payload);
@@ -397,6 +410,7 @@ export default function TasksPage() {
         dueDate: "",
         status: "TODO",
       });
+
       setSelectedProject(null);
       setDueDateError("");
 
@@ -442,6 +456,15 @@ export default function TasksPage() {
     setShowViewModal(true);
   };
 
+  const filteredEmployees = projectEmployees.filter(
+  (emp) =>
+    emp.name
+      ?.toLowerCase()
+      .includes(employeeSearch.toLowerCase()) ||
+    emp.email
+      ?.toLowerCase()
+      .includes(employeeSearch.toLowerCase())
+);
   const handleAddComment = async (e) => {
     e.preventDefault();
     if (!newComment.trim()) return;
@@ -467,24 +490,33 @@ export default function TasksPage() {
     const initialFormData = {
       title: task.title,
       description: task.description || "",
-      projectId: typeof task.projectId === "object" ? task.projectId._id : task.projectId,
-      assignees: task.assignees?.map((a) => (typeof a === "object" ? a._id : a)) || [],
+      projectId:
+        typeof task.projectId === "object"
+          ? task.projectId._id
+          : task.projectId,
+      assignees:
+        task.assignees?.map((a) => (typeof a === "object" ? a._id : a)) || [],
       priority: task.priority || "Medium",
+      startDate: task.startDate ? task.startDate.split("T")[0] : "",
       dueDate: task.dueDate ? task.dueDate.split("T")[0] : "",
       status: task.status,
     };
     setFormData(initialFormData);
     setShowEditModal(true);
     setEditing(false);
-    
+
     // Trigger project loading for edit modal
     if (initialFormData.projectId) {
       try {
-        const projectRes = await API.get(`/projects/${initialFormData.projectId}`);
+        const projectRes = await API.get(
+          `/projects/${initialFormData.projectId}`,
+        );
         const projectData = projectRes.data.data || projectRes.data;
         setSelectedProject(projectData);
-        
-        const response = await API.get(`/projects/${initialFormData.projectId}/employees`);
+
+        const response = await API.get(
+          `/projects/${initialFormData.projectId}/employees`,
+        );
         setProjectEmployees(response.data.data || []);
       } catch (error) {
         console.error("Error loading edit data:", error);
@@ -495,12 +527,36 @@ export default function TasksPage() {
   const handleUpdateTask = async (e) => {
     e.preventDefault();
 
+    // Validate start date vs project start date
+    if (selectedProject?.startDate && formData.startDate) {
+      const taskStart = new Date(formData.startDate);
+      const projectStart = new Date(selectedProject.startDate);
+      if (taskStart < projectStart) {
+        toast.error(
+          `Start date must be on or after project start date: ${projectStart.toLocaleDateString()}`,
+        );
+        return;
+      }
+    }
+
+    // Validate due date vs task start date
+    if (formData.dueDate && formData.startDate) {
+      const due = new Date(formData.dueDate + "T23:59:59");
+      const taskStart = new Date(formData.startDate);
+      if (due < taskStart) {
+        toast.error("Due date must be on or after task start date");
+        return;
+      }
+    }
+
     // Validate due date vs project start date for update
     if (selectedProject?.startDate && formData.dueDate) {
-      const due = new Date(formData.dueDate + 'T23:59:59');
+      const due = new Date(formData.dueDate + "T23:59:59");
       const projectStart = new Date(selectedProject.startDate);
       if (due < projectStart) {
-        toast.error(`Due date must be on or after project start date: ${new Date(selectedProject.startDate).toLocaleDateString()}`);
+        toast.error(
+          `Due date must be on or after project start date: ${projectStart.toLocaleDateString()}`,
+        );
         return;
       }
     }
@@ -510,7 +566,8 @@ export default function TasksPage() {
       !formData.projectId ||
       !formData.assignees?.length ||
       !formData.dueDate ||
-      dueDateError
+      dueDateError ||
+      startDateError
     ) {
       toast.error("Please fill all required fields and fix validation errors");
       return;
@@ -524,6 +581,7 @@ export default function TasksPage() {
         projectId: formData.projectId,
         assignees: formData.assignees,
         priority: formData.priority,
+        startDate: formData.startDate || null,
         dueDate: formData.dueDate,
         status: formData.status,
       };
@@ -541,11 +599,13 @@ export default function TasksPage() {
         projectId: "",
         assignees: [],
         priority: "Medium",
+        startDate: "",
         dueDate: "",
         status: "TODO",
       });
       setSelectedProject(null);
       setDueDateError("");
+      setStartDateError("");
       toast.success("Task updated successfully!");
     } catch (err) {
       toast.error(
@@ -556,27 +616,61 @@ export default function TasksPage() {
     }
   };
 
+  const handleDelete = async (taskId) => {
+    toast.custom((t) => (
+      <div className="w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
+        {/* Header */}
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
+            <Icon.Alert />
+          </div>
 
+          <div className="flex-1">
+            <h3 className="text-sm font-bold text-slate-800">Delete Task</h3>
 
-const handleDelete = async (taskId) => {
-  const confirmed = window.confirm("Delete this task?");
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              Are you sure you want to delete this task?
+            </p>
 
-  if (!confirmed) return;
+            <p className="mt-1 text-[11px] text-red-500 font-medium">
+              This action cannot be undone.
+            </p>
+          </div>
+        </div>
 
-  try {
-    await API.delete(`/tasks/${taskId}`);
+        {/* Actions */}
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button
+            onClick={() => toast.dismiss(t)}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+          >
+            Cancel
+          </button>
 
-    setTasks((prev) =>
-      prev.filter((t) => t._id !== taskId)
-    );
+          <button
+            onClick={async () => {
+              toast.dismiss(t);
 
-    toast.success("Task deleted successfully");
-  } catch (err) {
-    console.error("Error deleting task:", err);
+              try {
+                await API.delete(`/tasks/${taskId}`);
 
-    toast.error("Failed to delete task");
-  }
-};
+                setTasks((prev) => prev.filter((task) => task._id !== taskId));
+
+                toast.success("Task deleted successfully");
+              } catch (err) {
+                console.error("Error deleting task:", err);
+
+                toast.error("Failed to delete task");
+              }
+            }}
+            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    ));
+  };
 
   const getAssigneesPreview = (assignees) => {
     if (!assignees || assignees.length === 0) return "Unassigned";
@@ -646,7 +740,16 @@ const handleDelete = async (taskId) => {
               onClick={() => setShowImportModal(true)}
               className="flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-50 transition shadow-sm"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
@@ -789,6 +892,29 @@ const handleDelete = async (taskId) => {
                   <option>Medium</option>
                   <option>High</option>
                 </select>
+              </Field>
+
+              {/* Start Date */}
+              {/* Due Date */}
+              <Field label="Due Date" required>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={formData.dueDate}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      dueDate: e.target.value,
+                    })
+                  }
+                  min={selectedProject?.startDate || undefined}
+                  required
+                />
+                {dueDateError && (
+                  <p className="mt-1 text-[11px] text-red-500">
+                    {dueDateError}
+                  </p>
+                )}
               </Field>
 
               {/* Assignees Full Width */}
@@ -982,22 +1108,6 @@ const handleDelete = async (taskId) => {
                   />
                 </div>
               </Field>
-
-              {/* Due Date */}
-              <Field label="Due Date" required>
-                <input
-                  type="date"
-                  className={inputCls}
-                  value={formData.dueDate}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      dueDate: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </Field>
             </div>
 
             {/* Footer Buttons */}
@@ -1139,6 +1249,7 @@ const handleDelete = async (taskId) => {
                   "Project",
                   "Assignee",
                   "Priority",
+                  "Created",
                   "Due",
                   "Status",
                   "Actions",
@@ -1234,6 +1345,17 @@ const handleDelete = async (taskId) => {
                         variant={getPriorityVariant(task.priority)}
                       />
                     </td>
+                    {/* Created date */}
+                    <td className="px-4 py-3 text-slate-500">
+                      {task.createdAt
+                        ? new Date(task.createdAt).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })
+                        : "-"}
+                    </td>
+
                     {/* Due date */}
                     <td className="px-4 py-3">
                       <span
@@ -1255,6 +1377,7 @@ const handleDelete = async (taskId) => {
                         )}
                       </span>
                     </td>
+
                     {/* Status */}
                     <td className="px-4 py-3 min-w-[140px]">
                       <StatusSelect
@@ -1319,55 +1442,82 @@ const handleDelete = async (taskId) => {
       {/* Edit Modal */}
       {showEditModal && selectedTask && (
         <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowEditModal(false)}
         >
           <div
-            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+            className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 border-b border-slate-200">
+            {/* Header */}
+            <div className="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 z-10 rounded-t-2xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900">Edit Task</h3>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Edit Task
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Update task details and assign team members
+                  </p>
+                </div>
+
                 <button
                   onClick={() => setShowEditModal(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition"
                 >
                   <Icon.X />
                 </button>
               </div>
             </div>
-            <form onSubmit={handleUpdateTask} className="p-6">
-              <div className="grid grid-cols-2 gap-4 mb-6">
+
+            {/* Form */}
+            <form onSubmit={handleUpdateTask} className="p-6 space-y-5">
+              <div className="grid md:grid-cols-2 gap-4">
+                {/* Title */}
                 <Field label="Task Title" required>
                   <input
                     className={inputCls}
                     value={formData.title}
                     onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
+                      setFormData({
+                        ...formData,
+                        title: e.target.value,
+                      })
                     }
                     required
                   />
                 </Field>
+
+                {/* Description */}
                 <Field label="Description">
                   <input
                     className={inputCls}
                     value={formData.description}
                     onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
+                      setFormData({
+                        ...formData,
+                        description: e.target.value,
+                      })
                     }
                   />
                 </Field>
+
+                {/* Project */}
                 <Field label="Project" required>
                   <select
                     className={inputCls}
                     value={formData.projectId}
                     onChange={(e) =>
-                      setFormData({ ...formData, projectId: e.target.value })
+                      setFormData({
+                        ...formData,
+                        projectId: e.target.value,
+                        assignees: [],
+                      })
                     }
                     required
                   >
                     <option value="">Select project</option>
+
                     {projects.map((p) => (
                       <option key={p._id} value={p._id}>
                         {p.name}
@@ -1375,65 +1525,17 @@ const handleDelete = async (taskId) => {
                     ))}
                   </select>
                 </Field>
-                <Field label="Assignees" required>
-                  <select
-                    className={`${inputCls} h-auto min-h-[100px]`}
-                    multiple
-                    value={formData.assignees}
-                    onChange={(e) => {
-                      const selected = Array.from(
-                        e.target.selectedOptions,
-                        (option) => option.value,
-                      );
-                      setFormData({ ...formData, assignees: selected });
-                    }}
-                    required
-                  >
-{formData.projectId ? (
-                      employeesLoading ? (
-                        <option>Loading...</option>
-                      ) : projectEmployees.length > 0 ? (
-                        projectEmployees.map((e) => (
-                          <option key={e._id} value={e._id}>
-                            {e.name} — {e.email}
-                          </option>
-                        ))
-                      ) : (
-                        <option>No employees available for this project</option>
-                      )
-                    ) : (
-                      <option>Select project first to load assignees</option>
-                    )}
-                  </select>
-                  {formData.assignees.length > 0 && (
-                    <div className="mt-2 p-2 bg-slate-50 rounded border border-slate-100">
-                      <p className="text-[10px] font-semibold text-slate-600 mb-1.5">
-                        Selected ({formData.assignees.length}):
-                      </p>
-                      <div className="flex flex-wrap gap-1">
-                        {formData.assignees.map((assigneeId) => {
-                          const assignee = projectEmployees.find(
-                            (u) => u._id === assigneeId,
-                          );
-                          return (
-                            <span
-                              key={assigneeId}
-                              className="px-2 py-1 bg-slate-200 text-[10px] rounded-full"
-                            >
-                              {assignee?.name}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </Field>
+
+                {/* Priority */}
                 <Field label="Priority">
                   <select
                     className={inputCls}
                     value={formData.priority}
                     onChange={(e) =>
-                      setFormData({ ...formData, priority: e.target.value })
+                      setFormData({
+                        ...formData,
+                        priority: e.target.value,
+                      })
                     }
                   >
                     <option>Low</option>
@@ -1441,46 +1543,282 @@ const handleDelete = async (taskId) => {
                     <option>High</option>
                   </select>
                 </Field>
-                <Field label="Status">
-                  <StatusSelect
-                    value={formData.status}
-                    onChange={(val) =>
-                      setFormData({ ...formData, status: val })
+
+                {/* Start Date */}
+                {/* <Field label="Start Date">
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={formData.startDate}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        startDate: e.target.value,
+                      })
                     }
-                    userRole={user?.role}
                   />
-                </Field>
+                  {startDateError && (
+                    <p className="mt-1 text-[11px] text-red-500">
+                      {startDateError}
+                    </p>
+                  )}
+                </Field> */}
+
+                {/* Due Date */}
                 <Field label="Due Date" required>
                   <input
                     type="date"
                     className={inputCls}
                     value={formData.dueDate}
                     onChange={(e) =>
-                      setFormData({ ...formData, dueDate: e.target.value })
+                      setFormData({
+                        ...formData,
+                        dueDate: e.target.value,
+                      })
                     }
                     required
                   />
+                  {dueDateError && (
+                    <p className="mt-1 text-[11px] text-red-500">
+                      {dueDateError}
+                    </p>
+                  )}
+                </Field>
+
+                {/* Status */}
+                <Field label="Status">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-sm font-semibold text-slate-700">
+                        Task Status
+                      </span>
+
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          formData.status === "DONE"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : formData.status === "IN_PROGRESS"
+                              ? "bg-blue-50 text-blue-700"
+                              : formData.status === "QA_TESTING"
+                                ? "bg-violet-50 text-violet-700"
+                                : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {formData.status === "TODO" && "To Do"}
+                        {formData.status === "IN_PROGRESS" && "In Progress"}
+                        {formData.status === "QA_TESTING" && "QA Testing"}
+                        {formData.status === "DONE" && "Completed"}
+                      </span>
+                    </div>
+
+                    <StatusSelect
+                      value={formData.status}
+                      onChange={(val) =>
+                        setFormData({
+                          ...formData,
+                          status: val,
+                        })
+                      }
+                      userRole={user?.role}
+                    />
+                  </div>
                 </Field>
               </div>
-              <div className="flex items-center gap-3 pt-2">
+
+              {/* Assignees */}
+           <div>
+  <div className="flex items-center justify-between mb-2">
+    <label className="text-xs font-bold text-slate-700">
+      Assign Employees
+    </label>
+
+    <span className="text-[11px] text-slate-500">
+      {formData.assignees.length} selected
+    </span>
+  </div>
+
+  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+    {/* Top Bar */}
+    <div className="p-3 border-b border-slate-100 bg-slate-50 space-y-3">
+      {/* Search */}
+      <div className="relative">
+        <input
+          type="text"
+          placeholder="Search employee..."
+          value={employeeSearch}
+          onChange={(e) => setEmployeeSearch(e.target.value)}
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+        />
+
+        <div className="absolute right-3 top-2.5 text-slate-400">
+          🔍
+        </div>
+      </div>
+
+      {/* Select All */}
+      <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+        <input
+          type="checkbox"
+          checked={
+            filteredEmployees.length > 0 &&
+            filteredEmployees.every((emp) =>
+              formData.assignees.includes(emp._id)
+            )
+          }
+          onChange={(e) => {
+            if (e.target.checked) {
+              setFormData({
+                ...formData,
+                assignees: [
+                  ...new Set([
+                    ...formData.assignees,
+                    ...filteredEmployees.map((emp) => emp._id),
+                  ]),
+                ],
+              });
+            } else {
+              setFormData({
+                ...formData,
+                assignees: formData.assignees.filter(
+                  (id) =>
+                    !filteredEmployees.some((emp) => emp._id === id)
+                ),
+              });
+            }
+          }}
+          className="w-4 h-4 rounded"
+        />
+
+        Select All
+      </label>
+    </div>
+
+    {/* Employee List */}
+    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+      {formData.projectId ? (
+        employeesLoading ? (
+          <div className="p-4 text-xs text-slate-500">
+            Loading employees...
+          </div>
+        ) : filteredEmployees.length > 0 ? (
+          filteredEmployees.map((emp) => {
+            const checked = formData.assignees.includes(emp._id);
+
+            return (
+              <label
+                key={emp._id}
+                className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition hover:bg-slate-50 ${
+                  checked ? "bg-slate-50" : ""
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setFormData({
+                        ...formData,
+                        assignees: [
+                          ...formData.assignees,
+                          emp._id,
+                        ],
+                      });
+                    } else {
+                      setFormData({
+                        ...formData,
+                        assignees: formData.assignees.filter(
+                          (id) => id !== emp._id
+                        ),
+                      });
+                    }
+                  }}
+                  className="w-4 h-4 rounded"
+                />
+
+                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-[11px] font-bold text-slate-700 shrink-0">
+                  {emp.name?.charAt(0)?.toUpperCase()}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-slate-800 truncate">
+                    {emp.name}
+                  </p>
+
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {emp.email}
+                  </p>
+                </div>
+              </label>
+            );
+          })
+        ) : (
+          <div className="p-4 text-xs text-slate-500 text-center">
+            No employees found
+          </div>
+        )
+      ) : (
+        <div className="p-4 text-xs text-slate-500 text-center">
+          Select project first
+        </div>
+      )}
+    </div>
+  </div>
+
+  {/* Selected */}
+  {formData.assignees.length > 0 && (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {formData.assignees.map((id) => {
+        const emp = projectEmployees.find((e) => e._id === id);
+
+        return (
+          <span
+            key={id}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700"
+          >
+            {emp?.name}
+
+            <button
+              type="button"
+              onClick={() =>
+                setFormData({
+                  ...formData,
+                  assignees: formData.assignees.filter(
+                    (a) => a !== id
+                  ),
+                })
+              }
+              className="text-slate-400 hover:text-red-500 transition"
+            >
+              ✕
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  )}
+</div>
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200 transition"
+                >
+                  Cancel
+                </button>
+
                 <button
                   type="submit"
                   disabled={editing}
-                  className="flex items-center gap-2 bg-slate-900 text-white px-6 py-2.5 rounded-xl text-sm font-semibold hover:bg-slate-800 disabled:opacity-60 transition shadow-lg"
+                  className="min-w-[150px] px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {editing ? (
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <Icon.Check />
                   )}
+
                   {editing ? "Updating..." : "Update Task"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="px-6 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
-                >
-                  Cancel
                 </button>
               </div>
             </form>

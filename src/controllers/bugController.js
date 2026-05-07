@@ -228,3 +228,49 @@ export const updateBug = async (req, res) => {
     });
   }
 };
+
+// ================= DELETE BUG (ADMIN ONLY) =================
+export const deleteBug = async (req, res) => {
+  try {
+    const bugId = req.params.id;
+
+    // Only ADMIN can delete bugs
+    if (req.user.role !== "ADMIN") {
+      return res.status(403).json({
+        message: "Access denied: Only administrators can delete bug reports",
+      });
+    }
+
+    const bug = await Bug.findById(bugId);
+
+    if (!bug) {
+      return res.status(404).json({
+        message: "Bug not found",
+      });
+    }
+
+    await Bug.findByIdAndDelete(bugId);
+
+    // 🔔 Optional: notify reporter about deletion
+    const { default: createNotification } = await import('../utils/createNotification.js');
+    await createNotification({
+      title: `Bug Deleted: ${bug.title}`,
+      message: `Bug "${bug.title}" has been deleted by an administrator.`,
+      type: "bugDeleted",
+      activityType: "delete",
+      targetUserIds: [bug.reportedBy],
+      bugId: bug._id,
+      performedBy: req.user.id,
+    });
+
+    res.json({
+      message: "Bug deleted successfully",
+      data: { _id: bugId },
+    });
+  } catch (error) {
+    console.error("Delete bug error:", error);
+    res.status(500).json({
+      message: "Server error deleting bug",
+    });
+  }
+};

@@ -251,6 +251,23 @@ export default function ImportTasksModal({
     parseFile(selected);
   };
 
+  const parseExcelDate = (value) => {
+    if (value instanceof Date) {
+      return value.toISOString().split("T")[0];
+    }
+
+    if (typeof value === "number") {
+      const date = new Date(Math.round((value - 25569) * 86400 * 1000));
+      if (!isNaN(date.getTime())) {
+        return date.toISOString().split("T")[0];
+      }
+    }
+
+    return value !== null && value !== undefined
+      ? value.toString().trim()
+      : "";
+  };
+
   const parseFile = (selectedFile) => {
     setLoading(true);
     const reader = new FileReader();
@@ -261,7 +278,11 @@ export default function ImportTasksModal({
         const workbook = XLSX.read(data, { type: "array" });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+        const json = XLSX.utils.sheet_to_json(worksheet, {
+          defval: "",
+          raw: false,
+          dateNF: "yyyy-mm-dd",
+        });
 
         if (!json.length) {
           toast.error("The file appears to be empty or has no data rows");
@@ -282,15 +303,9 @@ export default function ImportTasksModal({
             .toString()
             .trim();
           const status = (row.Status || row.status || "TODO").toString().trim();
-          const dueDate = (
-            row.DueDate ||
-            row.dueDate ||
-            row["Due Date"] ||
-            row["due date"] ||
-            ""
-          )
-            .toString()
-            .trim();
+          const dueDate = parseExcelDate(
+            row.DueDate || row.dueDate || row["Due Date"] || row["due date"] || "",
+          );
 
           const errors = [];
           if (!title) errors.push("Title is required");
@@ -552,7 +567,7 @@ export default function ImportTasksModal({
                         DueDate
                       </th>
                       <th className="px-3 py-2 text-left font-bold text-slate-500 uppercase">
-                        Status
+                        Result
                       </th>
                     </tr>
                   </thead>
@@ -568,7 +583,7 @@ export default function ImportTasksModal({
                       >
                         <td className="px-3 py-2 text-slate-500">{r.row}</td>
                         <td
-                          className="px-3 py-2 text-slate-800 font-medium max-w-[180px] truncate"
+                          className="px-3 py-2 text-slate-800 font-medium max-w-45 truncate"
                           title={r.title}
                         >
                           {r.title || (
@@ -576,7 +591,7 @@ export default function ImportTasksModal({
                           )}
                         </td>
                         <td
-                          className="px-3 py-2 text-slate-600 max-w-[150px] truncate"
+                          className="px-3 py-2 text-slate-600 max-w-37.5 truncate"
                           title={r.assignees}
                         >
                           {r.assignees || (
