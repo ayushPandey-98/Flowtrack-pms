@@ -156,20 +156,20 @@ const Icon = {
     </svg>
   ),
   X: () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </svg>
-),
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  ),
   Alert: () => (
     <svg
       width="16"
@@ -216,7 +216,7 @@ const Icon = {
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
-    Settings: () => (
+  Settings: () => (
     <svg
       width="15"
       height="15"
@@ -620,41 +620,41 @@ export default function DeveloperDashboard() {
     { id: "sprints", label: "Sprints", Icon: Icon.Sprints },
     { id: "tasks", label: "My Tasks", Icon: Icon.Tasks },
     { id: "reports", label: "Reports", Icon: Icon.Reports },
-    {id: "settings", label: "Settings", Icon: Icon.Settings },
+    { id: "settings", label: "Settings", Icon: Icon.Settings },
   ];
 
   const permissions = [
-  {
-    label: "View Assigned Projects",
-    desc: "Access only projects assigned to you",
-    allowed: true,
-  },
-  {
-    label: "View Tasks",
-    desc: "See tasks assigned by PM/Admin",
-    allowed: true,
-  },
-  {
-    label: "Update Task Status",
-    desc: "Change TODO, In Progress, QA Testing",
-    allowed: true,
-  },
-  {
-    label: "Add Comments",
-    desc: "Add updates and communicate on tasks",
-    allowed: true,
-  },
-  {
-    label: "Create Project",
-    desc: "Only Admin / PM can create projects",
-    allowed: false,
-  },
-  {
-    label: "Manage Users",
-    desc: "Restricted to Admin only",
-    allowed: false,
-  },
-];
+    {
+      label: "View Assigned Projects",
+      desc: "Access only projects assigned to you",
+      allowed: true,
+    },
+    {
+      label: "View Tasks",
+      desc: "See tasks assigned by PM/Admin",
+      allowed: true,
+    },
+    {
+      label: "Update Task Status",
+      desc: "Change TODO, In Progress, QA Testing",
+      allowed: true,
+    },
+    {
+      label: "Add Comments",
+      desc: "Add updates and communicate on tasks",
+      allowed: true,
+    },
+    {
+      label: "Create Project",
+      desc: "Only Admin / PM can create projects",
+      allowed: false,
+    },
+    {
+      label: "Manage Users",
+      desc: "Restricted to Admin only",
+      allowed: false,
+    },
+  ];
   return (
     <div
       style={{ fontFamily: "'DM Sans', 'Helvetica Neue', sans-serif" }}
@@ -1351,147 +1351,145 @@ export default function DeveloperDashboard() {
             </div>
           )}
           {/* Settings  */}
-  {activeTab === "settings" && (
-  <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
-    {/* Profile Card */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Profile Information
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Your developer account details
-        </p>
-      </div>
+          {activeTab === "settings" && (
+            <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Profile Card */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Profile Information
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Your developer account details
+                  </p>
+                </div>
 
-      <div className="p-5 space-y-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold">
-            {user?.name?.charAt(0)?.toUpperCase()}
-          </div>
+                <div className="p-5 space-y-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold">
+                      {user?.name?.charAt(0)?.toUpperCase()}
+                    </div>
 
-          <div>
-            <p className="text-sm font-bold text-slate-900">
-              {user?.name}
-            </p>
-            <p className="text-xs text-slate-500">
-              {user?.email}
-            </p>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {user?.name}
+                      </p>
+                      <p className="text-xs text-slate-500">{user?.email}</p>
 
-            <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200 font-semibold">
-              DEVELOPER
-            </span>
-          </div>
-        </div>
+                      <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200 font-semibold">
+                        DEVELOPER
+                      </span>
+                    </div>
+                  </div>
 
-        <div className="space-y-3 pt-2">
-          {[
-            { label: "Full Name", value: user?.name },
-            { label: "Email", value: user?.email },
-            { label: "Role", value: "Developer" },
-            { label: "Status", value: "Active" },
-          ].map((row, i) => (
-            <div
-              key={i}
-              className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
-            >
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                {row.label}
-              </span>
+                  <div className="space-y-3 pt-2">
+                    {[
+                      { label: "Full Name", value: user?.name },
+                      { label: "Email", value: user?.email },
+                      { label: "Role", value: "Developer" },
+                      { label: "Status", value: "Active" },
+                    ].map((row, i) => (
+                      <div
+                        key={i}
+                        className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
+                      >
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                          {row.label}
+                        </span>
 
-              <span className="text-xs font-medium text-slate-800">
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    {/* Permissions Card */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Developer Permissions
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Access rights for development workflow
-        </p>
-      </div>
-
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {permissions.map((p, i) => (
-          <div
-            key={i}
-            className={`rounded-xl border p-3 transition ${
-              p.allowed
-                ? "bg-emerald-50 border-emerald-100"
-                : "bg-slate-50 border-slate-200 opacity-70"
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                  p.allowed
-                    ? "bg-emerald-500 text-white"
-                    : "bg-slate-300 text-white"
-                }`}
-              >
-                {p.allowed ? <Icon.Check /> : <Icon.X />}
+                        <span className="text-xs font-medium text-slate-800">
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <p className="text-xs font-semibold text-slate-800">
-                  {p.label}
-                </p>
+              {/* Permissions Card */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Developer Permissions
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Access rights for development workflow
+                  </p>
+                </div>
 
-                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                  {p.desc}
-                </p>
+                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {permissions.map((p, i) => (
+                    <div
+                      key={i}
+                      className={`rounded-xl border p-3 transition ${
+                        p.allowed
+                          ? "bg-emerald-50 border-emerald-100"
+                          : "bg-slate-50 border-slate-200 opacity-70"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                            p.allowed
+                              ? "bg-emerald-500 text-white"
+                              : "bg-slate-300 text-white"
+                          }`}
+                        >
+                          {p.allowed ? <Icon.Check /> : <Icon.X />}
+                        </div>
+
+                        <div>
+                          <p className="text-xs font-semibold text-slate-800">
+                            {p.label}
+                          </p>
+
+                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            {p.desc}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Access */}
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Developer Access Points
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Main tools available in dashboard
+                  </p>
+                </div>
+
+                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {[
+                    "View Assigned Projects",
+                    "View Assigned Tasks",
+                    "Update Task Status",
+                    "Submit Work Progress",
+                    "Add Comments",
+                    "Track Sprint Tasks",
+                  ].map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-[10px] font-bold">
+                        ✓
+                      </span>
+
+                      <span className="text-xs font-medium text-slate-700">
+                        {item}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    {/* Quick Access */}
-    <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Developer Access Points
-        </h3>
-        <p className="text-xs text-slate-500 mt-1">
-          Main tools available in dashboard
-        </p>
-      </div>
-
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        {[
-          "View Assigned Projects",
-          "View Assigned Tasks",
-          "Update Task Status",
-          "Submit Work Progress",
-          "Add Comments",
-          "Track Sprint Tasks",
-        ].map((item, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
-          >
-            <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-[10px] font-bold">
-              ✓
-            </span>
-
-            <span className="text-xs font-medium text-slate-700">
-              {item}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-)}
+          )}
         </main>
       </div>
     </div>

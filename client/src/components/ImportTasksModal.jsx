@@ -103,21 +103,23 @@ const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
 const TEMPLATE_HEADERS = [
-  "Title",
+  "Task Title",
   "Description",
   "Assignees",
   "Priority",
   "Status",
-  "DueDate",
+  "Created Date",
+  "Due Date",
 ];
 
 const SAMPLE_ROW = {
-  Title: "Implement login API",
+  "Task Title": "Implement login API",
   Description: "Create REST endpoint for user authentication",
   Assignees: "dev1@company.com, dev2@company.com",
   Priority: "High",
   Status: "TODO",
-  DueDate: "2025-12-31",
+  "Created Date": "2025-12-01",
+  "Due Date": "2025-12-31",
 };
 
 const VALID_PRIORITIES = ["Low", "Medium", "High"];
@@ -175,11 +177,12 @@ export default function ImportTasksModal({
 
     // Adjust column widths
     ws["!cols"] = [
-      { wch: 30 }, // Title
+      { wch: 30 }, // Task Title
       { wch: 45 }, // Description
       { wch: 35 }, // Assignees
       { wch: 12 }, // Priority
       { wch: 14 }, // Status
+      { wch: 14 }, // Created Date
       { wch: 14 }, // DueDate
     ];
 
@@ -188,7 +191,7 @@ export default function ImportTasksModal({
     // Add instructions sheet
     const instructions = [
       {
-        Field: "Title",
+        Field: "Task Title",
         Required: "Yes",
         Description: "Task title (max 100 chars recommended)",
       },
@@ -213,7 +216,12 @@ export default function ImportTasksModal({
         Required: "No",
         Description: "TODO, IN_PROGRESS, QA_TESTING, or DONE. Defaults to TODO",
       },
-      { Field: "DueDate", Required: "Yes", Description: "Format: YYYY-MM-DD" },
+      {
+        Field: "Created Date",
+        Required: "No",
+        Description: "Optional created date. Format: YYYY-MM-DD",
+      },
+      { Field: "Due Date", Required: "Yes", Description: "Format: YYYY-MM-DD" },
     ];
     const instWs = XLSX.utils.json_to_sheet(instructions);
     instWs["!cols"] = [{ wch: 15 }, { wch: 10 }, { wch: 60 }];
@@ -251,6 +259,44 @@ export default function ImportTasksModal({
     parseFile(selected);
   };
 
+  const normalizeRowKeys = (row) => {
+    return Object.entries(row).reduce((acc, [key, value]) => {
+      const normalizedKey = key
+        .toString()
+        .trim()
+        .toLowerCase()
+        .replace(/[_\s]+/g, " ");
+      acc[normalizedKey] = value;
+      return acc;
+    }, {});
+  };
+
+  const normalizeStatus = (status) => {
+    const value = status?.toString().trim().toLowerCase();
+    if (!value) return "TODO";
+    if (value === "completed" || value === "done") return "DONE";
+    if (
+      value === "not-started" ||
+      value === "not started" ||
+      value === "notstarted"
+    )
+      return "TODO";
+    if (value === "inprogress" || value === "in progress" || value === "in-progress")
+      return "IN_PROGRESS";
+    if (value === "qa testing" || value === "qa_testing" || value === "qa testing")
+      return "QA_TESTING";
+    if (VALID_STATUSES.includes(value.toUpperCase())) return value.toUpperCase();
+    return "TODO";
+  };
+
+  const normalizePriority = (priority) => {
+    const value = priority?.toString().trim().toLowerCase();
+    if (!value) return "Medium";
+    if (value === "low") return "Low";
+    if (value === "high") return "High";
+    return "Medium";
+  };
+
   const parseExcelDate = (value) => {
     if (value instanceof Date) {
       return value.toISOString().split("T")[0];
@@ -261,6 +307,22 @@ export default function ImportTasksModal({
       if (!isNaN(date.getTime())) {
         return date.toISOString().split("T")[0];
       }
+    }
+
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (/^\d+(\.\d+)?$/.test(trimmed)) {
+        const numberValue = Number(trimmed);
+        const date = new Date(Math.round((numberValue - 25569) * 86400 * 1000));
+        if (!isNaN(date.getTime())) {
+          return date.toISOString().split("T")[0];
+        }
+      }
+      const parsed = new Date(trimmed);
+      if (!isNaN(parsed.getTime())) {
+        return parsed.toISOString().split("T")[0];
+      }
+      return trimmed;
     }
 
     return value !== null && value !== undefined
@@ -292,24 +354,44 @@ export default function ImportTasksModal({
         }
 
         const mapped = json.map((row, idx) => {
-          const title = (row.Title || row.title || "").toString().trim();
-          const description = (row.Description || row.description || "")
+          const normalizedRow = normalizeRowKeys(row);
+          const title = (
+            normalizedRow["task title"] ||
+            normalizedRow["title"] ||
+            ""
+          )
             .toString()
             .trim();
-          const assignees = (row.Assignees || row.assignees || "")
+          const description = (normalizedRow["description"] || "")
             .toString()
             .trim();
-          const priority = (row.Priority || row.priority || "Medium")
+          const assignees = (normalizedRow["assignees"] || "")
             .toString()
             .trim();
-          const status = (row.Status || row.status || "TODO").toString().trim();
+          const priority = normalizePriority(
+            normalizedRow["priority"] || "Medium",
+          );
+          const status = normalizeStatus(
+            normalizedRow["status"] || "TODO",
+          );
+          const createdDate = parseExcelDate(
+            normalizedRow["created date"] ||
+              normalizedRow["createddate"] ||
+              normalizedRow["created_date"] ||
+              "",
+          );
           const dueDate = parseExcelDate(
-            row.DueDate || row.dueDate || row["Due Date"] || row["due date"] || "",
+            normalizedRow["due date"] ||
+              normalizedRow["duedate"] ||
+              normalizedRow["due_date"] ||
+              "",
           );
 
           const errors = [];
-          if (!title) errors.push("Title is required");
-          if (!dueDate) errors.push("DueDate is required");
+          if (!title) errors.push("Task Title is required");
+          if (!dueDate) errors.push("Due Date is required");
+          if (createdDate && isNaN(new Date(createdDate).getTime()))
+            errors.push("Invalid Created Date format. Use YYYY-MM-DD");
           if (priority && !VALID_PRIORITIES.includes(priority))
             errors.push(`Invalid priority: ${priority}`);
           if (status && !VALID_STATUSES.includes(status))
@@ -322,6 +404,7 @@ export default function ImportTasksModal({
             assignees,
             priority,
             status,
+            createdDate,
             dueDate,
             errors,
           };
@@ -375,6 +458,7 @@ export default function ImportTasksModal({
           assignees: r.assignees,
           priority: r.priority,
           status: r.status,
+          createdDate: r.createdDate || undefined,
           dueDate: r.dueDate,
         })),
       };
@@ -497,7 +581,7 @@ export default function ImportTasksModal({
                 <option value="">None</option>
                 {employees.map((u) => (
                   <option key={u._id} value={u._id}>
-                    {u.name} — {u.email}
+                    {u.name}
                   </option>
                 ))}
               </select>
@@ -552,7 +636,7 @@ export default function ImportTasksModal({
                         Row
                       </th>
                       <th className="px-3 py-2 text-left font-bold text-slate-500 uppercase">
-                        Title
+                        Task Title
                       </th>
                       <th className="px-3 py-2 text-left font-bold text-slate-500 uppercase">
                         Assignees
@@ -564,7 +648,10 @@ export default function ImportTasksModal({
                         Status
                       </th>
                       <th className="px-3 py-2 text-left font-bold text-slate-500 uppercase">
-                        DueDate
+                        Created Date
+                      </th>
+                      <th className="px-3 py-2 text-left font-bold text-slate-500 uppercase">
+                        Due Date
                       </th>
                       <th className="px-3 py-2 text-left font-bold text-slate-500 uppercase">
                         Result
@@ -612,6 +699,9 @@ export default function ImportTasksModal({
                           </span>
                         </td>
                         <td className="px-3 py-2 text-slate-600">{r.status}</td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {r.createdDate || "—"}
+                        </td>
                         <td className="px-3 py-2 text-slate-600">
                           {r.dueDate}
                         </td>

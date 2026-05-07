@@ -694,6 +694,7 @@ export default function ProjectsPage({ onRefresh }) {
                         </p>
                       </div>
                     </div>
+                    
 
                     {/* Footer */}
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">

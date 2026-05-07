@@ -597,6 +597,14 @@ export const importTasks = async (req, res) => {
         }
       }
 
+      let createdDateObj = null;
+      if (row.createdDate) {
+        createdDateObj = new Date(row.createdDate);
+        if (isNaN(createdDateObj.getTime())) {
+          errors.push("Invalid Created Date format. Use YYYY-MM-DD");
+        }
+      }
+
       // Resolve assignees (skip missing users, allow empty list)
       const assigneeIds = [];
       if (row.assignees) {
@@ -660,6 +668,7 @@ export const importTasks = async (req, res) => {
           dueDate: dueDateObj,
           status,
           assignedAt: new Date(),
+          ...(createdDateObj ? { createdAt: createdDateObj } : {}),
         });
         console.log(`Row ${rowNum}: Task created successfully, _id=${task._id}`);
 

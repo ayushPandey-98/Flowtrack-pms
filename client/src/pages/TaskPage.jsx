@@ -275,8 +275,7 @@ export default function TasksPage() {
   const [dueDateError, setDueDateError] = useState("");
   // Start date is not used for task create/import; keeping edit-only form logic guarded.
   const [startDateError, setStartDateError] = useState("");
-const [employeeSearch, setEmployeeSearch] = useState("");
-
+  const [employeeSearch, setEmployeeSearch] = useState("");
 
   const canCreate = user?.role === "ADMIN" || user?.role === "PM";
 
@@ -457,14 +456,10 @@ const [employeeSearch, setEmployeeSearch] = useState("");
   };
 
   const filteredEmployees = projectEmployees.filter(
-  (emp) =>
-    emp.name
-      ?.toLowerCase()
-      .includes(employeeSearch.toLowerCase()) ||
-    emp.email
-      ?.toLowerCase()
-      .includes(employeeSearch.toLowerCase())
-);
+    (emp) =>
+      emp.name?.toLowerCase().includes(employeeSearch.toLowerCase()) ||
+      emp.email?.toLowerCase().includes(employeeSearch.toLowerCase()),
+  );
   const handleAddComment = async (e) => {
     e.preventDefault();
     if (!newComment.trim()) return;
@@ -918,157 +913,229 @@ const [employeeSearch, setEmployeeSearch] = useState("");
               </Field>
 
               {/* Assignees Full Width */}
-              <div className="md:col-span-2">
-                <Field label="Assignees" required>
-                  <div className="space-y-3">
-                    {/* Top Select All */}
-                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                      <label className="flex cursor-pointer items-center gap-2">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 rounded border-slate-300"
-                          checked={
-                            projectEmployees.length > 0 &&
-                            formData.assignees.length ===
-                              projectEmployees.length
-                          }
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setFormData({
-                                ...formData,
-                                assignees: projectEmployees.map(
-                                  (emp) => emp._id,
-                                ),
-                              });
-                            } else {
-                              setFormData({
-                                ...formData,
-                                assignees: [],
-                              });
-                            }
-                          }}
-                        />
+             <div className="md:col-span-2">
+  <Field label="Assignees" required>
+    <div className="space-y-3">
+      {/* Header */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+        {/* Top Bar */}
+        <div className="border-b border-slate-100 bg-slate-50 p-3 space-y-3">
+          {/* Search */}
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="Search employee by name or email..."
+              value={employeeSearch}
+              onChange={(e) =>
+                setEmployeeSearch(e.target.value)
+              }
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+            />
 
-                        <span className="text-sm font-semibold text-slate-700">
-                          Select All Members
-                        </span>
-                      </label>
+            <svg
+              className="absolute left-3 top-3 h-4 w-4 text-slate-400"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+          </div>
 
-                      <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 border border-slate-200">
-                        {formData.assignees.length} Selected
-                      </span>
-                    </div>
+          {/* Select All */}
+          <div className="flex items-center justify-between">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300"
+                checked={
+                  filteredEmployees.length > 0 &&
+                  filteredEmployees.every((emp) =>
+                    formData.assignees.includes(emp._id)
+                  )
+                }
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setFormData({
+                      ...formData,
+                      assignees: [
+                        ...new Set([
+                          ...formData.assignees,
+                          ...filteredEmployees.map(
+                            (emp) => emp._id
+                          ),
+                        ]),
+                      ],
+                    });
+                  } else {
+                    setFormData({
+                      ...formData,
+                      assignees: formData.assignees.filter(
+                        (id) =>
+                          !filteredEmployees.some(
+                            (emp) => emp._id === id
+                          )
+                      ),
+                    });
+                  }
+                }}
+              />
 
-                    {/* Employee List */}
-                    <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-                      {!formData.projectId ? (
-                        <div className="px-4 py-8 text-center text-sm text-slate-400">
-                          Select a project first
-                        </div>
-                      ) : employeesLoading ? (
-                        <div className="px-4 py-8 text-center text-sm text-slate-400">
-                          Loading employees...
-                        </div>
-                      ) : projectEmployees.length === 0 ? (
-                        <div className="px-4 py-8 text-center text-sm text-slate-400">
-                          No employees found
-                        </div>
-                      ) : (
-                        projectEmployees.map((employee) => {
-                          const checked = formData.assignees.includes(
+              <span className="text-sm font-semibold text-slate-700">
+                Select All Members
+              </span>
+            </label>
+
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
+              {formData.assignees.length} Selected
+            </span>
+          </div>
+        </div>
+
+        {/* Employee List */}
+        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+          {!formData.projectId ? (
+            <div className="px-4 py-10 text-center text-sm text-slate-400">
+              Select a project first
+            </div>
+          ) : employeesLoading ? (
+            <div className="px-4 py-10 text-center text-sm text-slate-400">
+              Loading employees...
+            </div>
+          ) : filteredEmployees.length === 0 ? (
+            <div className="px-4 py-10 text-center text-sm text-slate-400">
+              No employees found
+            </div>
+          ) : (
+            filteredEmployees.map((employee) => {
+              const checked =
+                formData.assignees.includes(employee._id);
+
+              return (
+                <label
+                  key={employee._id}
+                  className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition ${
+                    checked
+                      ? "bg-slate-50"
+                      : "hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setFormData({
+                          ...formData,
+                          assignees: [
+                            ...formData.assignees,
                             employee._id,
-                          );
+                          ],
+                        });
+                      } else {
+                        setFormData({
+                          ...formData,
+                          assignees:
+                            formData.assignees.filter(
+                              (id) => id !== employee._id
+                            ),
+                        });
+                      }
+                    }}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
 
-                          return (
-                            <label
-                              key={employee._id}
-                              className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-slate-50"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setFormData({
-                                      ...formData,
-                                      assignees: [
-                                        ...formData.assignees,
-                                        employee._id,
-                                      ],
-                                    });
-                                  } else {
-                                    setFormData({
-                                      ...formData,
-                                      assignees: formData.assignees.filter(
-                                        (id) => id !== employee._id,
-                                      ),
-                                    });
-                                  }
-                                }}
-                                className="h-4 w-4 rounded border-slate-300"
-                              />
-
-                              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700">
-                                {employee.name?.charAt(0)?.toUpperCase()}
-                              </div>
-
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-slate-800">
-                                  {employee.name}
-                                </p>
-                                <p className="truncate text-xs text-slate-500">
-                                  {employee.email}
-                                </p>
-                              </div>
-                            </label>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {/* Selected Users */}
-                    {formData.assignees.length > 0 && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <p className="mb-2 text-xs font-semibold text-slate-600">
-                          Selected Members
-                        </p>
-
-                        <div className="flex flex-wrap gap-2">
-                          {formData.assignees.map((id) => {
-                            const user = projectEmployees.find(
-                              (emp) => emp._id === id,
-                            );
-
-                            return (
-                              <span
-                                key={id}
-                                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-                              >
-                                {user?.name}
-
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setFormData({
-                                      ...formData,
-                                      assignees: formData.assignees.filter(
-                                        (x) => x !== id,
-                                      ),
-                                    })
-                                  }
-                                  className="text-slate-400 hover:text-red-500"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 shrink-0">
+                    {employee.name?.charAt(0)?.toUpperCase()}
                   </div>
-                </Field>
-              </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-800">
+                      {employee.name}
+                    </p>
+
+                    <p className="truncate text-xs text-slate-500">
+                      {employee.email}
+                    </p>
+                  </div>
+
+                  {checked && (
+                    <div className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700">
+                      Selected
+                    </div>
+                  )}
+                </label>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Selected Members */}
+      {formData.assignees.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-600">
+              Selected Members
+            </p>
+
+            <button
+              type="button"
+              onClick={() =>
+                setFormData({
+                  ...formData,
+                  assignees: [],
+                })
+              }
+              className="text-[11px] font-semibold text-red-500 hover:text-red-600"
+            >
+              Clear All
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {formData.assignees.map((id) => {
+              const user = projectEmployees.find(
+                (emp) => emp._id === id
+              );
+
+              return (
+                <span
+                  key={id}
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm"
+                >
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700">
+                    {user?.name?.charAt(0)?.toUpperCase()}
+                  </span>
+
+                  {user?.name}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData({
+                        ...formData,
+                        assignees:
+                          formData.assignees.filter(
+                            (x) => x !== id
+                          ),
+                      })
+                    }
+                    className="text-slate-400 hover:text-red-500 transition"
+                  >
+                    ×
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  </Field>
+</div>
 
               {/* Status */}
               <Field label="Status">
@@ -1626,177 +1693,176 @@ const [employeeSearch, setEmployeeSearch] = useState("");
               </div>
 
               {/* Assignees */}
-           <div>
-  <div className="flex items-center justify-between mb-2">
-    <label className="text-xs font-bold text-slate-700">
-      Assign Employees
-    </label>
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold text-slate-700">
+                    Assign Employees
+                  </label>
 
-    <span className="text-[11px] text-slate-500">
-      {formData.assignees.length} selected
-    </span>
-  </div>
-
-  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
-    {/* Top Bar */}
-    <div className="p-3 border-b border-slate-100 bg-slate-50 space-y-3">
-      {/* Search */}
-      <div className="relative">
-        <input
-          type="text"
-          placeholder="Search employee..."
-          value={employeeSearch}
-          onChange={(e) => setEmployeeSearch(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-        />
-
-        <div className="absolute right-3 top-2.5 text-slate-400">
-          🔍
-        </div>
-      </div>
-
-      {/* Select All */}
-      <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
-        <input
-          type="checkbox"
-          checked={
-            filteredEmployees.length > 0 &&
-            filteredEmployees.every((emp) =>
-              formData.assignees.includes(emp._id)
-            )
-          }
-          onChange={(e) => {
-            if (e.target.checked) {
-              setFormData({
-                ...formData,
-                assignees: [
-                  ...new Set([
-                    ...formData.assignees,
-                    ...filteredEmployees.map((emp) => emp._id),
-                  ]),
-                ],
-              });
-            } else {
-              setFormData({
-                ...formData,
-                assignees: formData.assignees.filter(
-                  (id) =>
-                    !filteredEmployees.some((emp) => emp._id === id)
-                ),
-              });
-            }
-          }}
-          className="w-4 h-4 rounded"
-        />
-
-        Select All
-      </label>
-    </div>
-
-    {/* Employee List */}
-    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-      {formData.projectId ? (
-        employeesLoading ? (
-          <div className="p-4 text-xs text-slate-500">
-            Loading employees...
-          </div>
-        ) : filteredEmployees.length > 0 ? (
-          filteredEmployees.map((emp) => {
-            const checked = formData.assignees.includes(emp._id);
-
-            return (
-              <label
-                key={emp._id}
-                className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition hover:bg-slate-50 ${
-                  checked ? "bg-slate-50" : ""
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setFormData({
-                        ...formData,
-                        assignees: [
-                          ...formData.assignees,
-                          emp._id,
-                        ],
-                      });
-                    } else {
-                      setFormData({
-                        ...formData,
-                        assignees: formData.assignees.filter(
-                          (id) => id !== emp._id
-                        ),
-                      });
-                    }
-                  }}
-                  className="w-4 h-4 rounded"
-                />
-
-                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-[11px] font-bold text-slate-700 shrink-0">
-                  {emp.name?.charAt(0)?.toUpperCase()}
+                  <span className="text-[11px] text-slate-500">
+                    {formData.assignees.length} selected
+                  </span>
                 </div>
 
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-slate-800 truncate">
-                    {emp.name}
-                  </p>
+                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                  {/* Top Bar */}
+                  <div className="p-3 border-b border-slate-100 bg-slate-50 space-y-3">
+                    {/* Search */}
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="Search employee..."
+                        value={employeeSearch}
+                        onChange={(e) => setEmployeeSearch(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      />
 
-                  <p className="text-[11px] text-slate-500 truncate">
-                    {emp.email}
-                  </p>
+                 
+                    </div>
+
+                    {/* Select All */}
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={
+                          filteredEmployees.length > 0 &&
+                          filteredEmployees.every((emp) =>
+                            formData.assignees.includes(emp._id),
+                          )
+                        }
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setFormData({
+                              ...formData,
+                              assignees: [
+                                ...new Set([
+                                  ...formData.assignees,
+                                  ...filteredEmployees.map((emp) => emp._id),
+                                ]),
+                              ],
+                            });
+                          } else {
+                            setFormData({
+                              ...formData,
+                              assignees: formData.assignees.filter(
+                                (id) =>
+                                  !filteredEmployees.some(
+                                    (emp) => emp._id === id,
+                                  ),
+                              ),
+                            });
+                          }
+                        }}
+                        className="w-4 h-4 rounded"
+                      />
+                      Select All
+                    </label>
+                  </div>
+
+                  {/* Employee List */}
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                    {formData.projectId ? (
+                      employeesLoading ? (
+                        <div className="p-4 text-xs text-slate-500">
+                          Loading employees...
+                        </div>
+                      ) : filteredEmployees.length > 0 ? (
+                        filteredEmployees.map((emp) => {
+                          const checked = formData.assignees.includes(emp._id);
+
+                          return (
+                            <label
+                              key={emp._id}
+                              className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition hover:bg-slate-50 ${
+                                checked ? "bg-slate-50" : ""
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setFormData({
+                                      ...formData,
+                                      assignees: [
+                                        ...formData.assignees,
+                                        emp._id,
+                                      ],
+                                    });
+                                  } else {
+                                    setFormData({
+                                      ...formData,
+                                      assignees: formData.assignees.filter(
+                                        (id) => id !== emp._id,
+                                      ),
+                                    });
+                                  }
+                                }}
+                                className="w-4 h-4 rounded"
+                              />
+
+                              <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-[11px] font-bold text-slate-700 shrink-0">
+                                {emp.name?.charAt(0)?.toUpperCase()}
+                              </div>
+
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-semibold text-slate-800 truncate">
+                                  {emp.name}
+                                </p>
+
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {emp.email}
+                                </p>
+                              </div>
+                            </label>
+                          );
+                        })
+                      ) : (
+                        <div className="p-4 text-xs text-slate-500 text-center">
+                          No employees found
+                        </div>
+                      )
+                    ) : (
+                      <div className="p-4 text-xs text-slate-500 text-center">
+                        Select project first
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </label>
-            );
-          })
-        ) : (
-          <div className="p-4 text-xs text-slate-500 text-center">
-            No employees found
-          </div>
-        )
-      ) : (
-        <div className="p-4 text-xs text-slate-500 text-center">
-          Select project first
-        </div>
-      )}
-    </div>
-  </div>
 
-  {/* Selected */}
-  {formData.assignees.length > 0 && (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {formData.assignees.map((id) => {
-        const emp = projectEmployees.find((e) => e._id === id);
+                {/* Selected */}
+                {formData.assignees.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {formData.assignees.map((id) => {
+                      const emp = projectEmployees.find((e) => e._id === id);
 
-        return (
-          <span
-            key={id}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700"
-          >
-            {emp?.name}
+                      return (
+                        <span
+                          key={id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700"
+                        >
+                          {emp?.name}
 
-            <button
-              type="button"
-              onClick={() =>
-                setFormData({
-                  ...formData,
-                  assignees: formData.assignees.filter(
-                    (a) => a !== id
-                  ),
-                })
-              }
-              className="text-slate-400 hover:text-red-500 transition"
-            >
-              ✕
-            </button>
-          </span>
-        );
-      })}
-    </div>
-  )}
-</div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                assignees: formData.assignees.filter(
+                                  (a) => a !== id,
+                                ),
+                              })
+                            }
+                            className="text-slate-400 hover:text-red-500 transition"
+                          >
+                            ✕
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               {/* Footer */}
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button

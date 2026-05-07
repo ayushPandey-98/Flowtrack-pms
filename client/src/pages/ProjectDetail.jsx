@@ -903,7 +903,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
           {/* Quick stats */}
           <div className="flex items-center gap-4 text-[11px] text-slate-500">
             {(project.startDate || project.endDate) && (
-              <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1">
                 <Icon.Calendar />
                 <span>
                   {project.startDate

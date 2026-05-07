@@ -58,7 +58,7 @@ const NotificationBell = () => {
   };
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative z-[9999]" ref={dropdownRef} >
       {/* Bell Button */}
       <button
         onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -95,7 +95,7 @@ const NotificationBell = () => {
           <div className="p-5 border-b border-slate-100">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-slate-900 text-lg">
-                Notifications
+                Notifications 
               </h3>
               {unreadCount > 0 ? (
                 <button

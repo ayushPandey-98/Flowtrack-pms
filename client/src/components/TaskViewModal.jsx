@@ -122,7 +122,7 @@ function TaskViewModal({
       >
         <div className="p-6 border-b border-slate-200">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-slate-900">Task Details</h3>
+            <h3 className="text-lg font-bold text-slate-900">Task Details </h3>
             <button
               onClick={onClose}
               className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
