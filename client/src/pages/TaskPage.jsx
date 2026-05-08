@@ -913,229 +913,224 @@ export default function TasksPage() {
               </Field>
 
               {/* Assignees Full Width */}
-             <div className="md:col-span-2">
-  <Field label="Assignees" required>
-    <div className="space-y-3">
-      {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-        {/* Top Bar */}
-        <div className="border-b border-slate-100 bg-slate-50 p-3 space-y-3">
-          {/* Search */}
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Search employee by name or email..."
-              value={employeeSearch}
-              onChange={(e) =>
-                setEmployeeSearch(e.target.value)
-              }
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-            />
+              <div className="md:col-span-2">
+                <Field label="Assignees" required>
+                  <div className="space-y-3">
+                    {/* Header */}
+                    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+                      {/* Top Bar */}
+                      <div className="border-b border-slate-100 bg-slate-50 p-3 space-y-3">
+                        {/* Search */}
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="Search employee by name or email..."
+                            value={employeeSearch}
+                            onChange={(e) => setEmployeeSearch(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                          />
 
-            <svg
-              className="absolute left-3 top-3 h-4 w-4 text-slate-400"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-          </div>
+                          <svg
+                            className="absolute left-3 top-3 h-4 w-4 text-slate-400"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
+                          </svg>
+                        </div>
 
-          {/* Select All */}
-          <div className="flex items-center justify-between">
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300"
-                checked={
-                  filteredEmployees.length > 0 &&
-                  filteredEmployees.every((emp) =>
-                    formData.assignees.includes(emp._id)
-                  )
-                }
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    setFormData({
-                      ...formData,
-                      assignees: [
-                        ...new Set([
-                          ...formData.assignees,
-                          ...filteredEmployees.map(
-                            (emp) => emp._id
-                          ),
-                        ]),
-                      ],
-                    });
-                  } else {
-                    setFormData({
-                      ...formData,
-                      assignees: formData.assignees.filter(
-                        (id) =>
-                          !filteredEmployees.some(
-                            (emp) => emp._id === id
-                          )
-                      ),
-                    });
-                  }
-                }}
-              />
+                        {/* Select All */}
+                        <div className="flex items-center justify-between">
+                          <label className="flex cursor-pointer items-center gap-2">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 rounded border-slate-300"
+                              checked={
+                                filteredEmployees.length > 0 &&
+                                filteredEmployees.every((emp) =>
+                                  formData.assignees.includes(emp._id),
+                                )
+                              }
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setFormData({
+                                    ...formData,
+                                    assignees: [
+                                      ...new Set([
+                                        ...formData.assignees,
+                                        ...filteredEmployees.map(
+                                          (emp) => emp._id,
+                                        ),
+                                      ]),
+                                    ],
+                                  });
+                                } else {
+                                  setFormData({
+                                    ...formData,
+                                    assignees: formData.assignees.filter(
+                                      (id) =>
+                                        !filteredEmployees.some(
+                                          (emp) => emp._id === id,
+                                        ),
+                                    ),
+                                  });
+                                }
+                              }}
+                            />
 
-              <span className="text-sm font-semibold text-slate-700">
-                Select All Members
-              </span>
-            </label>
+                            <span className="text-sm font-semibold text-slate-700">
+                              Select All Members
+                            </span>
+                          </label>
 
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
-              {formData.assignees.length} Selected
-            </span>
-          </div>
-        </div>
+                          <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
+                            {formData.assignees.length} Selected
+                          </span>
+                        </div>
+                      </div>
 
-        {/* Employee List */}
-        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-          {!formData.projectId ? (
-            <div className="px-4 py-10 text-center text-sm text-slate-400">
-              Select a project first
-            </div>
-          ) : employeesLoading ? (
-            <div className="px-4 py-10 text-center text-sm text-slate-400">
-              Loading employees...
-            </div>
-          ) : filteredEmployees.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-slate-400">
-              No employees found
-            </div>
-          ) : (
-            filteredEmployees.map((employee) => {
-              const checked =
-                formData.assignees.includes(employee._id);
+                      {/* Employee List */}
+                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                        {!formData.projectId ? (
+                          <div className="px-4 py-10 text-center text-sm text-slate-400">
+                            Select a project first
+                          </div>
+                        ) : employeesLoading ? (
+                          <div className="px-4 py-10 text-center text-sm text-slate-400">
+                            Loading employees...
+                          </div>
+                        ) : filteredEmployees.length === 0 ? (
+                          <div className="px-4 py-10 text-center text-sm text-slate-400">
+                            No employees found
+                          </div>
+                        ) : (
+                          filteredEmployees.map((employee) => {
+                            const checked = formData.assignees.includes(
+                              employee._id,
+                            );
 
-              return (
-                <label
-                  key={employee._id}
-                  className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition ${
-                    checked
-                      ? "bg-slate-50"
-                      : "hover:bg-slate-50"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setFormData({
-                          ...formData,
-                          assignees: [
-                            ...formData.assignees,
-                            employee._id,
-                          ],
-                        });
-                      } else {
-                        setFormData({
-                          ...formData,
-                          assignees:
-                            formData.assignees.filter(
-                              (id) => id !== employee._id
-                            ),
-                        });
-                      }
-                    }}
-                    className="h-4 w-4 rounded border-slate-300"
-                  />
+                            return (
+                              <label
+                                key={employee._id}
+                                className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition ${
+                                  checked ? "bg-slate-50" : "hover:bg-slate-50"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setFormData({
+                                        ...formData,
+                                        assignees: [
+                                          ...formData.assignees,
+                                          employee._id,
+                                        ],
+                                      });
+                                    } else {
+                                      setFormData({
+                                        ...formData,
+                                        assignees: formData.assignees.filter(
+                                          (id) => id !== employee._id,
+                                        ),
+                                      });
+                                    }
+                                  }}
+                                  className="h-4 w-4 rounded border-slate-300"
+                                />
 
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 shrink-0">
-                    {employee.name?.charAt(0)?.toUpperCase()}
-                  </div>
+                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 shrink-0">
+                                  {employee.name?.charAt(0)?.toUpperCase()}
+                                </div>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-800">
-                      {employee.name}
-                    </p>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-semibold text-slate-800">
+                                    {employee.name}
+                                  </p>
 
-                    <p className="truncate text-xs text-slate-500">
-                      {employee.email}
-                    </p>
-                  </div>
+                                  <p className="truncate text-xs text-slate-500">
+                                    {employee.email}
+                                  </p>
+                                </div>
 
-                  {checked && (
-                    <div className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700">
-                      Selected
+                                {checked && (
+                                  <div className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700">
+                                    Selected
+                                  </div>
+                                )}
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
                     </div>
-                  )}
-                </label>
-              );
-            })
-          )}
-        </div>
-      </div>
 
-      {/* Selected Members */}
-      {formData.assignees.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-600">
-              Selected Members
-            </p>
+                    {/* Selected Members */}
+                    {formData.assignees.length > 0 && (
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                        <div className="mb-2 flex items-center justify-between">
+                          <p className="text-xs font-semibold text-slate-600">
+                            Selected Members
+                          </p>
 
-            <button
-              type="button"
-              onClick={() =>
-                setFormData({
-                  ...formData,
-                  assignees: [],
-                })
-              }
-              className="text-[11px] font-semibold text-red-500 hover:text-red-600"
-            >
-              Clear All
-            </button>
-          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                assignees: [],
+                              })
+                            }
+                            className="text-[11px] font-semibold text-red-500 hover:text-red-600"
+                          >
+                            Clear All
+                          </button>
+                        </div>
 
-          <div className="flex flex-wrap gap-2">
-            {formData.assignees.map((id) => {
-              const user = projectEmployees.find(
-                (emp) => emp._id === id
-              );
+                        <div className="flex flex-wrap gap-2">
+                          {formData.assignees.map((id) => {
+                            const user = projectEmployees.find(
+                              (emp) => emp._id === id,
+                            );
 
-              return (
-                <span
-                  key={id}
-                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700">
-                    {user?.name?.charAt(0)?.toUpperCase()}
-                  </span>
+                            return (
+                              <span
+                                key={id}
+                                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm"
+                              >
+                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700">
+                                  {user?.name?.charAt(0)?.toUpperCase()}
+                                </span>
 
-                  {user?.name}
+                                {user?.name}
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setFormData({
-                        ...formData,
-                        assignees:
-                          formData.assignees.filter(
-                            (x) => x !== id
-                          ),
-                      })
-                    }
-                    className="text-slate-400 hover:text-red-500 transition"
-                  >
-                    ×
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  </Field>
-</div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFormData({
+                                      ...formData,
+                                      assignees: formData.assignees.filter(
+                                        (x) => x !== id,
+                                      ),
+                                    })
+                                  }
+                                  className="text-slate-400 hover:text-red-500 transition"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Field>
+              </div>
 
               {/* Status */}
               <Field label="Status">
@@ -1274,27 +1269,31 @@ export default function TasksPage() {
           <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : tasks.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-14 text-center">
+        <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
           <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
             <Icon.Tasks />
           </div>
-          <p className="text-sm font-semibold text-slate-600">No tasks yet</p>
+
+          <p className="text-sm font-semibold text-slate-700">No tasks yet</p>
+
           <p className="text-xs text-slate-400 mt-1 mb-4">
             Get started by creating your first task
           </p>
+
           <button
             onClick={() => setShowForm(true)}
-            className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition"
+            className="inline-flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-semibold hover:bg-slate-800 transition"
           >
             <Icon.Plus />
             Create Task
           </button>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
           <p className="text-sm font-semibold text-slate-600">
             No tasks match your filters
           </p>
+
           <button
             onClick={() => {
               setFilterStatus("ALL");
@@ -1307,43 +1306,52 @@ export default function TasksPage() {
           </button>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                {[
-                  "Task",
-                  "Project",
-                  "Assignee",
-                  "Priority",
-                  "Created",
-                  "Due",
-                  "Status",
-                  "Actions",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wide"
-                  >
-                    {h}
-                  </th>
-                ))}
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+          <table className="w-full table-fixed">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              <tr>
+                <th className="w-[18%] px-3 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Task
+                </th>
+                <th className="w-[14%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Project
+                </th>
+                <th className="w-[14%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Assignee
+                </th>
+                <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Priority
+                </th>
+                <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Created
+                </th>
+                <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Due
+                </th>
+                <th className="w-[14%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Status
+                </th>
+                <th className="w-[10%] px-2 py-2.5 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
+
+            <tbody className="divide-y divide-slate-100">
               {filtered.map((task) => {
                 const isOverdue =
                   new Date(task.dueDate) < today && task.status !== "DONE";
                 return (
                   <tr
                     key={task._id}
-                    className="hover:bg-slate-50 transition-colors group"
+                    onClick={() => handleViewTask(task)}
+                    className="hover:bg-slate-50 transition cursor-pointer"
                   >
-                    {/* Task */}
-                    <td className="px-4 py-3 max-w-[200px]">
-                      <div className="flex items-center gap-2">
+                    {/* TASK */}
+                    <td className="px-3 py-3">
+                      <div className="flex items-start gap-2">
                         <div
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          className={`w-2 h-2 rounded-full mt-1 shrink-0 ${
                             task.status === "DONE"
                               ? "bg-emerald-500"
                               : task.status === "IN_PROGRESS"
@@ -1353,67 +1361,56 @@ export default function TasksPage() {
                                   : "bg-slate-300"
                           }`}
                         />
-                        <div>
-                          <p className="font-medium text-slate-800 truncate">
-                            {task.title}
-                          </p>
-                          {task.description && (
-                            <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                              {task.description}
+                        <p className="text-[12px] font-medium text-slate-900 leading-4 break-words">
+                          {task.title}
+                        </p>
+                      </div>
+                    </td>
+
+                    {/* PROJECT */}
+                    <td className="px-2 py-3">
+                      <p className="text-[10px] font-semibold text-slate-600 truncate">
+                        {getProjectName(task.projectId || task.project)}
+                      </p>
+                    </td>
+
+                    {/* ASSIGNEE */}
+                    <td className="px-2 py-3">
+                      {task.assignees?.length > 0 ? (
+                        <div className="flex items-center gap-2">
+                          <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center text-[8px] font-semibold text-slate-700 shrink-0">
+                            {getAssigneeName(task.assignees[0])
+                              ?.charAt(0)
+                              ?.toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[9px] text-slate-700 truncate">
+                              {getAssigneeName(task.assignees[0])}
                             </p>
-                          )}
+                            {task.assignees.length > 1 && (
+                              <p className="text-[9px] text-slate-400 font-medium">
+                                +{task.assignees.length - 1}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">
+                          Unassigned
+                        </span>
+                      )}
                     </td>
-                    {/* Project */}
-                    <td className="px-4 py-3 text-slate-500 max-w-[140px] truncate">
-                      {getProjectName(task.projectId || task.project)}
-                    </td>
-                    {/* Assignee */}
-                    <td className="px-4 py-3 min-w-[120px]">
-                      <div className="flex items-center gap-1.5">
-                        {task.assignees && task.assignees.length > 0 ? (
-                          <>
-                            <div className="flex -space-x-1">
-                              {task.assignees.slice(0, 2).map((assignee, i) => {
-                                const name = getAssigneeName(assignee);
-                                return (
-                                  <div
-                                    key={i}
-                                    className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-600 border-2 border-white ring-1 ring-white"
-                                    style={{ zIndex: 2 - i }}
-                                  >
-                                    {name?.charAt(0)?.toUpperCase()}
-                                  </div>
-                                );
-                              })}
-                              {task.assignees.length > 2 && (
-                                <div className="w-5 h-5 bg-slate-300 rounded-full flex items-center justify-center text-[9px] font-bold text-slate-600 border-2 border-white ring-1 ring-white">
-                                  +{task.assignees.length - 2}
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-slate-600 truncate max-w-[80px] ml-2">
-                              {task.assignees.length} assignee
-                              {task.assignees.length > 1 ? "s" : ""}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-slate-500 text-xs">
-                            Unassigned
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    {/* Priority */}
-                    <td className="px-4 py-3">
+
+                    {/* PRIORITY */}
+                    <td className="px-2 py-3 text-[10px] whitespace-nowrap">
                       <Badge
                         label={task.priority}
                         variant={getPriorityVariant(task.priority)}
                       />
                     </td>
-                    {/* Created date */}
-                    <td className="px-4 py-3 text-slate-500">
+
+                    {/* CREATED */}
+                    <td className="px-2 py-3 text-[10px] text-slate-500 whitespace-nowrap">
                       {task.createdAt
                         ? new Date(task.createdAt).toLocaleDateString("en-US", {
                             month: "short",
@@ -1423,63 +1420,69 @@ export default function TasksPage() {
                         : "-"}
                     </td>
 
-                    {/* Due date */}
-                    <td className="px-4 py-3">
-                      <span
-                        className={
+                    {/* DUE */}
+                    <td className="px-2 py-3 whitespace-nowrap">
+                      <p
+                        className={`text-[10px] ${
                           isOverdue
                             ? "text-red-600 font-semibold"
-                            : "text-slate-500"
-                        }
+                            : "text-slate-600"
+                        }`}
                       >
                         {new Date(task.dueDate).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
                         })}
-                        {isOverdue && (
-                          <span className="block text-[10px] text-red-400">
-                            Overdue
-                          </span>
-                        )}
-                      </span>
+                      </p>
+                      {isOverdue && (
+                        <p className="text-[9px] text-red-400">Overdue</p>
+                      )}
                     </td>
 
-                    {/* Status */}
-                    <td className="px-4 py-3 min-w-[140px]">
-                      <StatusSelect
-                        value={task.status}
-                        userRole={user?.role}
-                        onChange={(val) => handleUpdateStatus(task._id, val)}
-                      />
+                    {/* STATUS */}
+                    <td
+                      className="px-2 py-3"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="scale-[0.9] origin-left">
+                        <StatusSelect
+                          value={task.status}
+                          userRole={user?.role}
+                          onChange={(val) => handleUpdateStatus(task._id, val)}
+                        />
+                      </div>
                     </td>
-                    <td className="px-4 py-3 min-w-[100px]">
-                      <div className="flex items-center gap-1 opacity-100">
+
+                    {/* ACTIONS */}
+                    <td
+                      className="px-2 py-3 text-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-center gap-1">
                         <button
                           onClick={() => handleViewTask(task)}
-                          className="p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded transition"
-                          title="View task"
+                          className="p-1 text-slate-500 hover:bg-slate-100 rounded-md transition"
                         >
                           <Icon.Eye />
                         </button>
-                        {["ADMIN", "PM"].includes(user?.role || "") ? (
+
+                        {["ADMIN", "PM"].includes(user?.role || "") && (
                           <>
                             <button
                               onClick={() => handleEditTask(task)}
-                              className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded transition"
-                              title="Edit task"
+                              className="p-1 text-blue-500 hover:bg-blue-50 rounded-md transition"
                             >
                               <Icon.Edit />
                             </button>
                             <button
                               onClick={() => handleDelete(task._id)}
-                              className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition"
-                              title="Delete task"
+                              className="p-1 text-red-500 hover:bg-red-50 rounded-md transition"
                             >
                               <Icon.Trash />
                             </button>
                           </>
-                        ) : null}
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1505,7 +1508,6 @@ export default function TasksPage() {
         getAssigneeName={getAssigneeName}
         getAssigneesPreview={getAssigneesPreview}
       />
-
       {/* Edit Modal */}
       {showEditModal && selectedTask && (
         <div
@@ -1716,8 +1718,6 @@ export default function TasksPage() {
                         onChange={(e) => setEmployeeSearch(e.target.value)}
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                       />
-
-                 
                     </div>
 
                     {/* Select All */}

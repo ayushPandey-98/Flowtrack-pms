@@ -281,11 +281,20 @@ export default function ImportTasksModal({
       value === "notstarted"
     )
       return "TODO";
-    if (value === "inprogress" || value === "in progress" || value === "in-progress")
+    if (
+      value === "inprogress" ||
+      value === "in progress" ||
+      value === "in-progress"
+    )
       return "IN_PROGRESS";
-    if (value === "qa testing" || value === "qa_testing" || value === "qa testing")
+    if (
+      value === "qa testing" ||
+      value === "qa_testing" ||
+      value === "qa testing"
+    )
       return "QA_TESTING";
-    if (VALID_STATUSES.includes(value.toUpperCase())) return value.toUpperCase();
+    if (VALID_STATUSES.includes(value.toUpperCase()))
+      return value.toUpperCase();
     return "TODO";
   };
 
@@ -325,9 +334,7 @@ export default function ImportTasksModal({
       return trimmed;
     }
 
-    return value !== null && value !== undefined
-      ? value.toString().trim()
-      : "";
+    return value !== null && value !== undefined ? value.toString().trim() : "";
   };
 
   const parseFile = (selectedFile) => {
@@ -371,9 +378,7 @@ export default function ImportTasksModal({
           const priority = normalizePriority(
             normalizedRow["priority"] || "Medium",
           );
-          const status = normalizeStatus(
-            normalizedRow["status"] || "TODO",
-          );
+          const status = normalizeStatus(normalizedRow["status"] || "TODO");
           const createdDate = parseExcelDate(
             normalizedRow["created date"] ||
               normalizedRow["createddate"] ||
@@ -392,6 +397,15 @@ export default function ImportTasksModal({
           if (!dueDate) errors.push("Due Date is required");
           if (createdDate && isNaN(new Date(createdDate).getTime()))
             errors.push("Invalid Created Date format. Use YYYY-MM-DD");
+
+          if (dueDate) {
+            // Normalize: parseExcelDate already returns YYYY-MM-DD in most cases,
+            // but validate again to avoid sending invalid dueDate to backend.
+            if (isNaN(new Date(dueDate).getTime())) {
+              errors.push("Invalid Due Date format. Use YYYY-MM-DD");
+            }
+          }
+
           if (priority && !VALID_PRIORITIES.includes(priority))
             errors.push(`Invalid priority: ${priority}`);
           if (status && !VALID_STATUSES.includes(status))

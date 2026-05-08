@@ -7,20 +7,18 @@ export default function Navbar({ activeTab, setActiveTab, tabs }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { toast } = useSonner();
-const handleLogout = () => {
-  const confirmLogout = window.confirm(
-    "Are you sure you want to logout?"
-  );
+  const handleLogout = () => {
+    const confirmLogout = window.confirm("Are you sure you want to logout?");
 
-  if (!confirmLogout) return;
+    if (!confirmLogout) return;
 
-  toast.success("Logged out successfully");
+    toast.success("Logged out successfully");
 
-  setTimeout(() => {
-    logout();
-    navigate("/");
-  }, 700);
-};
+    setTimeout(() => {
+      logout();
+      navigate("/");
+    }, 700);
+  };
   // Role badge colors
   const roleColors = {
     ADMIN: "bg-red-100 text-red-800",
@@ -35,7 +33,7 @@ const handleLogout = () => {
     ADMIN: "👨‍💼 Admin",
     PM: "📊 PM",
     DEVELOPER: "💻 Developer",
-    QA: "🧪 QA", 
+    QA: "🧪 QA",
     BUSINESS_USER: "💼 Business User",
   };
 
@@ -102,7 +100,7 @@ const handleLogout = () => {
               Welcome back, {user?.name}! 👋
             </p>
           </div>
-        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4">
             <NotificationBell />
             <div className="text-right text-gray-600 text-sm">
               <p>

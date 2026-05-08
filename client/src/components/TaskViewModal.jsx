@@ -75,7 +75,6 @@ function Badge({ label, variant }) {
 
 export default TaskViewModal;
 
-
 function getPriorityVariant(p) {
   return { High: "high", Medium: "medium", Low: "low" }[p] || "default";
 }
@@ -120,9 +119,10 @@ function TaskViewModal({
         className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* HEADER */}
         <div className="p-6 border-b border-slate-200">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-slate-900">Task Details </h3>
+            <h3 className="text-xl font-bold text-slate-900">Task Details</h3>
             <button
               onClick={onClose}
               className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
@@ -132,14 +132,15 @@ function TaskViewModal({
           </div>
         </div>
 
-        <div className="p-6 space-y-6">
-          {/* Task Info */}
-          <div className="space-y-4">
+        {/* CONTENT */}
+        <div className="p-6 space-y-8">
+          {/* TASK CORE INFO */}
+          <div className="space-y-5">
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                 Title
               </label>
-              <p className="font-semibold text-slate-900 text-lg">
+              <p className="font-semibold text-slate-900 text-lg break-words">
                 {selectedTask.title}
               </p>
             </div>
@@ -149,46 +150,67 @@ function TaskViewModal({
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Description
                 </label>
-                <p className="text-sm text-slate-700">
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                   {selectedTask.description}
                 </p>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            {/* GRID INFO */}
+            <div className="grid grid-cols-2 gap-6">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Project
                 </label>
-                <p className="font-medium">
-{getProjectName ? getProjectName(selectedTask.projectId) : "Unknown Project"}
+                <p className="font-medium text-slate-800">
+                  {getProjectName
+                    ? getProjectName(selectedTask.projectId)
+                    : "Unknown Project"}
                 </p>
               </div>
+
+              {/* ASSIGNEES */}
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Assignees ({selectedTask.assignees?.length || 0})
                 </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {(selectedTask.assignees || []).slice(0, 3).map((assignee, idx) => (
-                    <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-xs font-medium text-slate-800 rounded-full border border-slate-200">
-                      <div className="w-3 h-3 rounded-full bg-slate-600 flex items-center justify-center text-[8px] font-bold text-white shrink-0">
-{getAssigneeName ? getAssigneeName(assignee)?.charAt(0)?.toUpperCase() || 'U' : 'U'}
-                      </div>
-                      <span className="truncate max-w-[80px]">
-{getAssigneeName ? getAssigneeName(assignee) : 'User'}
+
+                {!selectedTask.assignees ||
+                selectedTask.assignees.length === 0 ? (
+                  <p className="text-sm text-slate-500 italic">No assignees</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {(selectedTask.assignees || [])
+                      .slice(0, 11)
+                      .map((assignee, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-xs font-medium text-slate-800 rounded-full border border-slate-200"
+                        >
+                          <div className="w-5 h-5 rounded-full bg-slate-700 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
+                            {getAssigneeName
+                              ? getAssigneeName(assignee)
+                                  ?.charAt(0)
+                                  ?.toUpperCase() || "U"
+                              : "U"}
+                          </div>
+                          <span className="truncate max-w-[100px]">
+                            {getAssigneeName
+                              ? getAssigneeName(assignee)
+                              : "User"}
+                          </span>
+                        </div>
+                      ))}
+
+                    {selectedTask.assignees?.length > 11 && (
+                      <span className="px-3 py-1.5 text-xs text-slate-600 bg-slate-50 rounded-full border border-slate-200 cursor-pointer hover:bg-slate-100 transition">
+                        +{selectedTask.assignees.length - 11} more
                       </span>
-                    </span>
-                  ))}
-                  {selectedTask.assignees?.length > 3 && (
-                    <span className="px-2.5 py-1 text-xs text-slate-500 bg-slate-50 rounded-full border border-slate-200">
-                      +{selectedTask.assignees.length - 3} more
-                    </span>
-                  )}
-                  {(!selectedTask.assignees || selectedTask.assignees.length === 0) && (
-                    <span className="text-sm text-slate-500 italic">No assignees</span>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Priority
@@ -198,6 +220,7 @@ function TaskViewModal({
                   variant={getPriorityVariant(selectedTask.priority)}
                 />
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Status
@@ -207,30 +230,31 @@ function TaskViewModal({
                   variant={getStatusVariant(selectedTask.status)}
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Due Date
                 </label>
-                <p className="font-mono text-sm">
-                  {new Date(selectedTask.dueDate).toLocaleDateString()}
+                <p className="font-mono text-sm text-slate-800">
+                  {selectedTask.dueDate
+                    ? new Date(selectedTask.dueDate).toLocaleDateString()
+                    : "—"}
                 </p>
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Created
                 </label>
-                <p className="font-mono text-sm">
+                <p className="font-mono text-sm text-slate-800">
                   {new Date(selectedTask.createdAt).toLocaleDateString()}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Comments */}
-          <div>
+          {/* COMMENTS */}
+          <div className="pt-4 border-t border-slate-200">
             <div className="flex items-center justify-between mb-4">
               <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                 Comments ({comments.length})
@@ -255,14 +279,14 @@ function TaskViewModal({
                     comments.map((comment) => (
                       <div
                         key={comment._id}
-                        className="bg-slate-50 p-3 rounded-lg"
+                        className="bg-slate-50 p-3 rounded-lg hover:bg-slate-100 transition"
                       >
                         <div className="flex items-start gap-2 mb-1">
-                          <div className="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-slate-300 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">
                             {comment.user.name.charAt(0).toUpperCase()}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-sm text-slate-900 truncate">
                                 {comment.user.name}
                               </span>
@@ -278,7 +302,7 @@ function TaskViewModal({
                             </p>
                           </div>
                         </div>
-                        <p className="text-sm text-slate-800 ml-9">
+                        <p className="text-sm text-slate-800 ml-10 leading-snug">
                           {comment.text}
                         </p>
                       </div>
@@ -286,11 +310,11 @@ function TaskViewModal({
                   )}
                 </div>
 
-                {/* Add Comment Form */}
+                {/* ADD COMMENT */}
                 <div className="border-t border-slate-200 pt-4 mt-2">
                   <div className="flex gap-2">
                     <input
-                      className="border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition flex-1"
+                      className="border border-slate-300 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 flex-1 transition"
                       placeholder="Add a comment..."
                       value={newComment}
                       onChange={(e) => onNewCommentChange(e.target.value)}
@@ -303,7 +327,7 @@ function TaskViewModal({
                       className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition whitespace-nowrap flex-shrink-0"
                     >
                       {isLoading ? (
-                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto" />
                       ) : (
                         "Post"
                       )}
