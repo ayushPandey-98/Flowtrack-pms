@@ -65,6 +65,23 @@ const Icon = {
       <polyline points="14 2 14 8 20 8" />
     </svg>
   ),
+  Report: () => (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 4h16v16H4z" />
+      <path d="M7 16V8" />
+      <path d="M12 16V11" />
+      <path d="M17 16V13" />
+    </svg>
+  ),
   Eye: () => (
     <svg
       width="15"
@@ -410,6 +427,37 @@ function TaskBadge({ label, variant }) {
   );
 }
 
+function DonutChart({ completed, total }) {
+  const ratio = total > 0 ? completed / total : 0;
+  return (
+    <div className="relative w-32 h-32 mx-auto">
+      <svg viewBox="0 0 36 36" className="w-full h-full">
+        <path
+          d="M18 2.0845a15.9155 15.9155 0 1 1 0 31.831"
+          fill="none"
+          stroke="#e2e8f0"
+          strokeWidth="3"
+        />
+        <path
+          d="M18 2.0845a15.9155 15.9155 0 1 1 0 31.831"
+          fill="none"
+          stroke="#0f172a"
+          strokeWidth="3"
+          strokeDasharray={`${Math.round(ratio * 100)}, 100`}
+          strokeLinecap="round"
+          transform="rotate(-90 18 18)"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-sm font-bold text-slate-900">
+          {Math.round(ratio * 100)}%
+        </span>
+        <span className="text-[11px] text-slate-500">Done</span>
+      </div>
+    </div>
+  );
+}
+
 // ── Bug StatusSelect (unchanged) ────────────────────────────────────────────
 function StatusSelect({ value, onChange }) {
   return (
@@ -685,7 +733,7 @@ export default function QADashboard() {
 
   const handleLogout = () => {
     toast.custom((t) => (
-      <div className="w-[360px] rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
+      <div className="w-90 rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
         {/* Header */}
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shrink-0">
@@ -752,6 +800,24 @@ export default function QADashboard() {
     high: bugs.filter((b) => b.severity === "HIGH").length,
   };
 
+  const taskCounts = {
+    total: tasks.length,
+    todo: tasks.filter((t) => t.status === "TODO").length,
+    inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
+    done: tasks.filter((t) => t.status === "DONE").length,
+    overdue: tasks.filter((t) => {
+      if (!t.dueDate) return false;
+      const dueDate = new Date(t.dueDate);
+      return dueDate < new Date() && t.status !== "DONE";
+    }).length,
+  };
+
+  const taskPriorityCounts = {
+    high: tasks.filter((t) => t.priority === "High").length,
+    medium: tasks.filter((t) => t.priority === "Medium").length,
+    low: tasks.filter((t) => t.priority === "Low").length,
+  };
+
   const filtered = bugs.filter((b) => {
     if (filterSeverity !== "ALL" && b.severity !== filterSeverity) return false;
     if (filterStatus !== "ALL" && b.status !== filterStatus) return false;
@@ -809,12 +875,13 @@ export default function QADashboard() {
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", Ic: Icon.Dashboard },
-
+   
     { id: "projects", label: "Projects", Ic: Icon.Projects },
     { id: "sprints", label: "Sprints", Ic: Icon.SprintBoardIcon },
     { id: "tasks", label: "My Tasks", Ic: Icon.Tasks },
     { id: "bugs", label: "Bug Reports", Ic: Icon.Bug },
-    { id: "settings", label: "Access", Ic: Icon.Settings },
+     { id: "reports", label: "Reports", Ic: Icon.Report },
+    { id: "settings", label: "Settings", Ic: Icon.Settings },
   ];
 
   return (
@@ -939,8 +1006,10 @@ export default function QADashboard() {
           <div>
             <h1 className="text-base font-bold text-slate-800">
               {activeTab === "dashboard" && "QA Overview"}
+
               {activeTab === "bugs" && "Bug Reports"}
               {activeTab === "projects" && "My Projects"}
+              {activeTab === "reports" && "Reports"}
               {activeTab === "settings" && "Access & Permissions"}
             </h1>
             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -1026,6 +1095,54 @@ export default function QADashboard() {
                     >
                       {c.sub}
                     </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Task summary */}
+              <div className="grid grid-cols-4 gap-4">
+                {[
+                  {
+                    label: "QA Tasks",
+                    value: taskCounts.total,
+                    sub: "assigned to you",
+                    dark: true,
+                  },
+                  {
+                    label: "Todo",
+                    value: taskCounts.todo,
+                    sub: "waiting work",
+                    dark: false,
+                  },
+                  {
+                    label: "In Progress",
+                    value: taskCounts.inProgress,
+                    sub: "currently active",
+                    dark: false,
+                  },
+                  {
+                    label: "Done",
+                    value: taskCounts.done,
+                    sub: "completed",
+                    dark: false,
+                    ok: true,
+                  },
+                ].map((c, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-xl p-4 border shadow-sm ${c.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}
+                  >
+                    <p
+                      className={`text-[11px] font-semibold uppercase tracking-wide mb-2 ${c.dark ? "text-slate-400" : "text-slate-500"}`}
+                    >
+                      {c.label}
+                    </p>
+                    <p
+                      className={`text-3xl font-bold ${c.dark ? "text-white" : c.ok ? "text-emerald-600" : "text-slate-800"}`}
+                    >
+                      {c.value}
+                    </p>
+                    <p className="text-[11px] mt-1 text-slate-400">{c.sub}</p>
                   </div>
                 ))}
               </div>
@@ -1679,11 +1796,23 @@ export default function QADashboard() {
                         const isOverdue =
                           dueDate < today && task.status !== "DONE";
 
-                        const project = projects.find(
-                          (p) =>
-                            p._id === task.projectId ||
-                            p._id?.toString() === task.projectId?.toString(),
-                        );
+                        const projectNameFromTask =
+                          typeof task.projectId === "object"
+                            ? task.projectId?.name
+                            : typeof task.project === "object"
+                              ? task.project?.name
+                              : null;
+
+                        const project = projectNameFromTask
+                          ? { name: projectNameFromTask }
+                          : projects.find(
+                              (p) =>
+                                p._id === task.projectId ||
+                                p._id?.toString() ===
+                                  task.projectId?.toString() ||
+                                p._id === task.project ||
+                                p._id?.toString() === task.project?.toString(),
+                            );
 
                         const isSelfCreated =
                           task?.createdBy?._id === user?._id ||
@@ -1881,6 +2010,186 @@ export default function QADashboard() {
             userProjects={userProjects}
             editingTask={selectedTask}
           />
+
+          {/* ── REPORTS TAB ───────────────────────────────────────────────── */}
+          {activeTab === "reports" && (
+            <div className="space-y-4 max-w-6xl">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+                  <p className="text-xs font-bold text-slate-700 mb-4">
+                    Personal QA Progress
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 mb-4">
+                    {[
+                      { label: "Total Tasks", value: taskCounts.total },
+                      { label: "Completed", value: taskCounts.done },
+                      { label: "In Progress", value: taskCounts.inProgress },
+                      { label: "Overdue", value: taskCounts.overdue },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="rounded-2xl bg-slate-50 p-4"
+                      >
+                        <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-2">
+                          {item.label}
+                        </p>
+                        <p className="text-2xl font-bold text-slate-900">
+                          {item.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="bg-slate-50 rounded-3xl p-4">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-3">
+                      Completion Rate
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <DonutChart
+                        completed={taskCounts.done}
+                        total={taskCounts.total}
+                      />
+                      <div className="space-y-2">
+                        <div className="text-sm font-semibold text-slate-800">
+                          {taskCounts.done} of {taskCounts.total} tasks done
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          Tasks in progress, overdue and todo show your current
+                          QA workload in real time.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+                  <p className="text-xs font-bold text-slate-700 mb-4">
+                    Bug Report Summary
+                  </p>
+                  <div className="space-y-3">
+                    {[
+                      { label: "Open", value: counts.open, color: "#dc2626" },
+                      {
+                        label: "In Progress",
+                        value: counts.progress,
+                        color: "#3b82f6",
+                      },
+                      {
+                        label: "Resolved",
+                        value: counts.resolved,
+                        color: "#059669",
+                      },
+                    ].map((item, idx) => {
+                      const pct =
+                        counts.total > 0
+                          ? Math.round((item.value / counts.total) * 100)
+                          : 0;
+                      return (
+                        <div key={idx} className="space-y-2">
+                          <div className="flex justify-between text-[11px] text-slate-500">
+                            <span>{item.label}</span>
+                            <span className="font-semibold text-slate-800">
+                              {item.value}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 rounded-full h-2">
+                            <div
+                              className="h-2 rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: item.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-4 border-t border-slate-100 pt-4">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-3">
+                      Bug Severity Breakdown
+                    </p>
+                    {Object.entries(SEVERITY).map(([key, cfg]) => {
+                      const value = bugs.filter(
+                        (b) => b.severity === key,
+                      ).length;
+                      const pct =
+                        counts.total > 0
+                          ? Math.round((value / counts.total) * 100)
+                          : 0;
+                      return (
+                        <div key={key} className="mb-3 last:mb-0">
+                          <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                            <span>{cfg.label}</span>
+                            <span className="font-semibold text-slate-800">
+                              {value}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 rounded-full h-2">
+                            <div
+                              className={`h-2 rounded-full ${cfg.bar}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+                <p className="text-xs font-bold text-slate-700 mb-4">
+                  Project Progress by Task
+                </p>
+                {projects.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    No assigned projects available yet.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {projects.map((project) => {
+                      const projectTaskCount = tasks.filter((t) => {
+                        const projectId =
+                          typeof t.projectId === "object"
+                            ? t.projectId?._id
+                            : t.projectId;
+                        return projectId === project._id;
+                      }).length;
+                      const projectDoneCount = tasks.filter((t) => {
+                        const projectId =
+                          typeof t.projectId === "object"
+                            ? t.projectId?._id
+                            : t.projectId;
+                        return projectId === project._id && t.status === "DONE";
+                      }).length;
+                      const pct =
+                        projectTaskCount > 0
+                          ? Math.round(
+                              (projectDoneCount / projectTaskCount) * 100,
+                            )
+                          : 0;
+                      return (
+                        <div key={project._id} className="space-y-2">
+                          <div className="flex items-center justify-between text-[11px] text-slate-500">
+                            <span className="truncate">{project.name}</span>
+                            <span className="font-semibold text-slate-800">
+                              {pct}%
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 rounded-full h-2">
+                            <div
+                              className="h-2 rounded-full bg-slate-900"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}
           {activeTab === "settings" && (
