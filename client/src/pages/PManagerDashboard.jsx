@@ -17,196 +17,7 @@ import {
   inputCls,
   BugDetailModal,
 } from "../components/BugComponents";
-
-// ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  Dashboard: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="3" width="7" height="7" />
-      <rect x="14" y="3" width="7" height="7" />
-      <rect x="14" y="14" width="7" height="7" />
-      <rect x="3" y="14" width="7" height="7" />
-    </svg>
-  ),
-  Projects: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-  Tasks: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="8" y1="6" x2="21" y2="6" />
-      <line x1="8" y1="12" x2="21" y2="12" />
-      <line x1="8" y1="18" x2="21" y2="18" />
-      <polyline points="3 6 4 7 6 5" />
-      <polyline points="3 12 4 13 6 11" />
-      <polyline points="3 18 4 19 6 17" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Sprints: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  Logout: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </svg>
-  ),
-  User: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  Alert: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  ),
-  Settings: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2" />
-    </svg>
-  ),
-  Clock: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  ),
-  TrendUp: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-      <polyline points="17 6 23 6 23 12" />
-    </svg>
-  ),
-};
+import Icons from "../components/Icons";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ value, total, label }) {
@@ -526,12 +337,12 @@ export default function ManagerDashboard() {
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", Ic: Icon.Dashboard },
-    { id: "projects", label: "Projects", Ic: Icon.Projects },
-    { id: "sprints", label: "Sprints", Ic: Icon.Sprints },
-    { id: "tasks", label: "Tasks", Ic: Icon.Tasks },
+    { id: "dashboard", label: "Dashboard", Ic: Icons.Dashboard },
+    { id: "projects", label: "Projects", Ic: Icons.Projects },
+    { id: "sprints", label: "Sprints", Ic: Icons.Sprints },
+    { id: "tasks", label: "Tasks", Ic: Icons.Tasks },
     { id: "bugs", label: "Bug Reports", Ic: BugIcon },
-    { id: "settings", label: "Settings", Ic: Icon.Settings },
+    { id: "settings", label: "Settings", Ic: Icons.Settings },
   ];
   const permissions = [
     {
@@ -689,7 +500,7 @@ export default function ManagerDashboard() {
                 : "flex justify-center py-3"
             }`}
           >
-            <Icon.Logout />
+            <Icons.Logout />
 
             {sidebarOpen && (
               <span className="text-xs font-medium">Sign Out</span>
@@ -727,7 +538,7 @@ export default function ManagerDashboard() {
           <div className="flex items-center gap-4">
             <NotificationBell />
             <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
-              <Icon.User />
+              <Icons.User />
               <span className="font-medium text-slate-700">{user?.name}</span>
               <span className="text-slate-300">·</span>
               <span className="text-violet-600 font-semibold">
@@ -749,7 +560,7 @@ export default function ManagerDashboard() {
                     value: m.totalTasks,
                     sub: `${m.completedTasks} completed`,
                     dark: true,
-                    Ic: Icon.Tasks,
+                    Ic: Icons.Tasks,
                   },
                   {
                     label: "Total Bugs",
@@ -762,13 +573,13 @@ export default function ManagerDashboard() {
                     value: m.totalProjects,
                     sub: `${m.activeProjects} active`,
                     dark: false,
-                    Ic: Icon.Projects,
+                    Ic: Icons.Projects,
                   },
                   {
                     label: "Critical Bugs",
                     value: bugCounts.critical,
                     sub: "high priority",
-                    Ic: Icon.Alert,
+                    Ic: Icons.Alert,
                     warn: bugCounts.critical > 0,
                   },
                 ].map((card, i) => (
@@ -914,7 +725,7 @@ export default function ManagerDashboard() {
                     ]}
                   />
                   <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
-                    <Icon.TrendUp />
+                    <Icons.TrendUp />
                     <span>{m.completionRate}% overall rate</span>
                   </div>
                 </div>
@@ -996,7 +807,7 @@ export default function ManagerDashboard() {
               {m.overdueTasks > 0 && (
                 <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
                   <div className="text-red-500 shrink-0">
-                    <Icon.Alert />
+                    <Icons.Alert />
                   </div>
                   <p className="text-xs text-red-700 font-medium">
                     <span className="font-bold">
@@ -1026,7 +837,7 @@ export default function ManagerDashboard() {
             <div className="max-w-5xl space-y-4">
               {bugError && (
                 <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-xs mb-4">
-                  <Icon.Alert />
+                  <Icons.Alert />
                   {bugError}
                   <button onClick={() => setBugError("")} className="ml-auto">
                     <svg
@@ -1232,7 +1043,7 @@ export default function ManagerDashboard() {
               {bugCounts.critical > 0 && (
                 <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
                   <div className="text-red-500 shrink-0">
-                    <Icon.Alert />
+                    <Icons.Alert />
                   </div>
                   <p className="text-xs text-red-700 font-medium">
                     <span className="font-bold">
@@ -1340,7 +1151,7 @@ export default function ManagerDashboard() {
                               : "bg-slate-300 text-white"
                           }`}
                         >
-                          {p.allowed ? <Icon.Check /> : <Icon.X />}
+                          {p.allowed ? <Icons.Check /> : <Icons.X />}
                         </div>
 
                         <div>

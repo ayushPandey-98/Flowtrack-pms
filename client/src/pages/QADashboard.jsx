@@ -15,312 +15,7 @@ import {
   getRoleKeyFromUser,
   ROLE_SETTINGS_CONFIG,
 } from "../data/roleSettingsConfig";
-
-// ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  Dashboard: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="3" width="7" height="7" />
-      <rect x="14" y="3" width="7" height="7" />
-      <rect x="14" y="14" width="7" height="7" />
-      <rect x="3" y="14" width="7" height="7" />
-    </svg>
-  ),
-  Folder: () => (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-
-  File: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-    </svg>
-  ),
-  Report: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 4h16v16H4z" />
-      <path d="M7 16V8" />
-      <path d="M12 16V11" />
-      <path d="M17 16V13" />
-    </svg>
-  ),
-  Eye: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  ),
-  SprintBoardIcon: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="6" height="16" />
-      <rect x="10" y="4" width="6" height="10" />
-      <rect x="17" y="4" width="4" height="6" />
-    </svg>
-  ),
-  Tasks: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" />
-      <path d="M8 9h8" />
-      <path d="M8 13h8" />
-      <path d="M8 17h5" />
-    </svg>
-  ),
-  Projects: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-  Bug: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8 2l1.88 1.88" />
-      <path d="M14.12 3.88L16 2" />
-      <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1" />
-      <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z" />
-      <path d="M12 20v-9" />
-      <path d="M6.53 9C4.6 8.8 3 7.1 3 5" />
-      <path d="M6 13H2" />
-      <path d="M3 21c0-2.1 1.7-3.9 3.8-4" />
-      <path d="M20.97 5c0 2.1-1.6 3.8-3.5 4" />
-      <path d="M22 13h-4" />
-      <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4" />
-    </svg>
-  ),
-  Settings: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2" />
-    </svg>
-  ),
-  Logout: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </svg>
-  ),
-  User: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  Plus: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  Alert: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  ),
-  ChevronDown: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  ),
-  Refresh: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="23 4 23 10 17 10" />
-      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-    </svg>
-  ),
-  Empty: () => (
-    <svg
-      width="30"
-      height="30"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8 2l1.88 1.88" />
-      <path d="M14.12 3.88L16 2" />
-      <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1" />
-      <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z" />
-    </svg>
-  ),
-};
+import Icons from "../components/Icons";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 const SEVERITY = {
@@ -474,7 +169,7 @@ function StatusSelect({ value, onChange }) {
         <option value="WONT_FIX">Won't Fix</option>
       </select>
       <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-current opacity-60">
-        <Icon.ChevronDown />
+        <Icons.ChevronDown />
       </div>
     </div>
   );
@@ -874,14 +569,14 @@ export default function QADashboard() {
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", Ic: Icon.Dashboard },
-   
-    { id: "projects", label: "Projects", Ic: Icon.Projects },
-    { id: "sprints", label: "Sprints", Ic: Icon.SprintBoardIcon },
-    { id: "tasks", label: "My Tasks", Ic: Icon.Tasks },
-    { id: "bugs", label: "Bug Reports", Ic: Icon.Bug },
-     { id: "reports", label: "Reports", Ic: Icon.Report },
-    { id: "settings", label: "Settings", Ic: Icon.Settings },
+    { id: "dashboard", label: "Dashboard", Ic: Icons.Dashboard },
+
+    { id: "projects", label: "Projects", Ic: Icons.Projects },
+    { id: "sprints", label: "Sprints", Ic: Icons.SprintBoardIcon },
+    { id: "tasks", label: "My Tasks", Ic: Icons.Tasks },
+    { id: "bugs", label: "Bug Reports", Ic: Icons.Bug },
+    { id: "reports", label: "Reports", Ic: Icons.Reports },
+    { id: "settings", label: "Settings", Ic: Icons.Settings },
   ];
 
   return (
@@ -967,7 +662,7 @@ export default function QADashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                <Ic />
+                {Ic ? <Ic /> : <span className="text-red-500">Missing</span>}
 
                 {sidebarOpen && (
                   <span className="text-xs font-medium">{label}</span>
@@ -987,7 +682,7 @@ export default function QADashboard() {
                 : "flex items-center justify-center py-3"
             }`}
           >
-            <Icon.Logout />
+            <Icons.Logout />
 
             {sidebarOpen && (
               <span className="text-xs font-medium">Sign Out</span>
@@ -1024,7 +719,7 @@ export default function QADashboard() {
           <div className="flex items-center gap-4">
             <NotificationBell />
             <div className="flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
-              <Icon.User />
+              <Icons.User />
               <span className="font-medium text-slate-700">{user?.name}</span>
               <span className="text-slate-300">·</span>
               <span className="text-purple-600 font-semibold">QA Engineer</span>
@@ -1035,10 +730,10 @@ export default function QADashboard() {
         <main className="flex-1 p-6 overflow-auto">
           {error && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-xs mb-4">
-              <Icon.Alert />
+              <Icons.Alert />
               {error}
               <button onClick={() => setError("")} className="ml-auto">
-                <Icon.X />
+                <Icons.X />
               </button>
             </div>
           )}
@@ -1236,7 +931,7 @@ export default function QADashboard() {
               {(counts.critical > 0 || counts.high > 0) && (
                 <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
                   <div className="text-red-500 shrink-0">
-                    <Icon.Alert />
+                    <Icons.Alert />
                   </div>
                   <p className="text-xs text-red-700 font-medium">
                     {counts.critical > 0 && (
@@ -1352,14 +1047,14 @@ export default function QADashboard() {
                     onClick={fetchBugs}
                     className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
                   >
-                    <Icon.Refresh />
+                    <Icons.Refresh />
                     Refresh
                   </button>
                   <button
                     onClick={() => setShowForm((v) => !v)}
                     className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                   >
-                    <Icon.Plus />
+                    <Icons.Plus />
                     Report Bug
                   </button>
                 </div>
@@ -1381,7 +1076,7 @@ export default function QADashboard() {
                       }}
                       className="text-slate-400 hover:text-slate-700 transition p-1 rounded-md hover:bg-slate-200"
                     >
-                      <Icon.X />
+                      <Icons.X />
                     </button>
                   </div>
 
@@ -1479,7 +1174,7 @@ export default function QADashboard() {
                         {submitting ? (
                           <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         ) : (
-                          <Icon.Bug />
+                          <Icons.Bug />
                         )}
 
                         {submitting ? "Submitting..." : "Submit Bug Report"}
@@ -1533,7 +1228,7 @@ export default function QADashboard() {
                       }}
                       className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-700 transition"
                     >
-                      <Icon.X />
+                      <Icons.X />
                       Clear
                     </button>
                   )}
@@ -1551,7 +1246,7 @@ export default function QADashboard() {
               ) : bugs.length === 0 ? (
                 <div className="bg-white rounded-xl border border-slate-200 p-14 text-center">
                   <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
-                    <Icon.Empty />
+                    <Icons.Empty />
                   </div>
                   <p className="text-sm font-semibold text-slate-600">
                     No bugs reported yet
@@ -1563,7 +1258,7 @@ export default function QADashboard() {
                     onClick={() => setShowForm(true)}
                     className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition"
                   >
-                    <Icon.Plus />
+                    <Icons.Plus />
                     Report First Bug
                   </button>
                 </div>
@@ -1680,7 +1375,7 @@ export default function QADashboard() {
                       onClick={() => setShowCreateModal(true)}
                       className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                     >
-                      <Icon.Plus />
+                      <Icons.Plus />
                       Create Task
                     </button>
                   )}
@@ -1689,7 +1384,7 @@ export default function QADashboard() {
                     disabled={taskLoading}
                     className="flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700 disabled:opacity-50"
                   >
-                    <Icon.Refresh />
+                    <Icons.Refresh />
                     Refresh
                   </button>
                 </div>
@@ -1725,7 +1420,7 @@ export default function QADashboard() {
                     }}
                     className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition ml-auto"
                   >
-                    <Icon.X />
+                    <Icons.X />
                     Clear
                   </button>
                 )}
@@ -1743,7 +1438,7 @@ export default function QADashboard() {
                 </div>
               ) : filteredTasks.length === 0 ? (
                 <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <Icon.Tasks className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                  <Icons.Tasks className="w-12 h-12 text-slate-300 mx-auto mb-4" />
                   <p className="text-lg font-semibold text-slate-600 mb-1">
                     No tasks match filters
                   </p>
@@ -1950,7 +1645,7 @@ export default function QADashboard() {
                                   className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center mx-auto"
                                   title="View Task Details"
                                 >
-                                  <Icon.Eye className="w-4 h-4" />
+                                  <Icons.Eye className="w-4 h-4" />
                                 </button>
                               </div>
                             </td>

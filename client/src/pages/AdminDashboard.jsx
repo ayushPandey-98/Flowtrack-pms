@@ -13,203 +13,7 @@ import { toast } from "sonner";
 import { useNotifications } from "../context/NotificationContext.jsx";
 import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
 import { ROLE_SETTINGS_CONFIG } from "../data/roleSettingsConfig";
-
-// ── SVG Icons
-const Icon = {
-  Dashboard: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="3" width="7" height="7" />
-      <rect x="14" y="3" width="7" height="7" />
-      <rect x="14" y="14" width="7" height="7" />
-      <rect x="3" y="14" width="7" height="7" />
-    </svg>
-  ),
-  Projects: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-  Sprints: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
-  ),
-  Employees: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
-  Tasks: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="8" y1="6" x2="21" y2="6" />
-      <line x1="8" y1="12" x2="21" y2="12" />
-      <line x1="8" y1="18" x2="21" y2="18" />
-      <polyline points="3 6 4 7 6 5" />
-      <polyline points="3 12 4 13 6 11" />
-      <polyline points="3 18 4 19 6 17" />
-    </svg>
-  ),
-  Bug: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8 2l1.88 1.88" />
-      <path d="M14.12 3.88L16 2" />
-      <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1" />
-      <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z" />
-      <path d="M12 20v-9" />
-      <path d="M6.53 9C4.6 8.8 3 7.1 3 5" />
-      <path d="M6 13H2" />
-      <path d="M3 21c0-2.1 1.7-3.9 3.8-4" />
-      <path d="M20.97 5c0 2.1-1.6 3.8-3.5 4" />
-      <path d="M22 13h-4" />
-      <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4" />
-    </svg>
-  ),
-  Settings: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2" />
-    </svg>
-  ),
-  Logout: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </svg>
-  ),
-  User: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  Shield: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  ),
-  Activity: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-};
+import Icons from "../components/Icons";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ value, total, label, color = "#0f172a" }) {
@@ -455,14 +259,14 @@ export default function AdminDashboard() {
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: Icon.Dashboard },
-    { id: "projects", label: "Projects", icon: Icon.Projects },
-    { id: "tasks", label: "Tasks", icon: Icon.Tasks },
-    { id: "bugs", label: "Bug Reports", icon: Icon.Bug },
-    { id: "sprints", label: "Sprints", icon: Icon.Sprints },
-    { id: "notifications", label: "Notifications", icon: Icon.Activity },
-    { id: "employees", label: "Users", icon: Icon.Employees },
-    { id: "settings", label: "Settings", icon: Icon.Settings },
+    { id: "dashboard", label: "Dashboard", icon: Icons.Dashboard },
+    { id: "projects", label: "Projects", icon: Icons.Projects },
+    { id: "tasks", label: "Tasks", icon: Icons.Tasks },
+    { id: "bugs", label: "Bug Reports", icon: Icons.Bug },
+    { id: "sprints", label: "Sprints", icon: Icons.Sprints },
+    { id: "notifications", label: "Notifications", icon: Icons.Activity },
+    { id: "employees", label: "Users", icon: Icons.Employees },
+    { id: "settings", label: "Settings", icon: Icons.Settings },
   ];
 
   return (
@@ -557,7 +361,7 @@ export default function AdminDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                {Icon && <IconComponent />}
+                {Icons && <IconComponent />}
 
                 {sidebarOpen && (
                   <span className="text-xs font-medium">{label}</span>
@@ -577,7 +381,7 @@ export default function AdminDashboard() {
                 : "flex items-center justify-center py-3"
             }`}
           >
-            <Icon.Logout />
+            <Icons.Logout />
 
             {sidebarOpen && (
               <span className="text-xs font-medium">Sign Out</span>
@@ -617,7 +421,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-3">
             <NotificationBell />
             <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
-              <Icon.Shield />
+              <Icons.Shield />
               <span className="font-medium text-slate-700">{user?.name}</span>
               <span className="text-slate-300">·</span>
               <span className="text-red-600 font-semibold">Admin</span>
@@ -637,28 +441,28 @@ export default function AdminDashboard() {
                     value: m.totalProjects,
                     sub: `${m.activeProjects} active`,
                     dark: true,
-                    Ic: Icon.Projects,
+                    Ic: Icons.Projects,
                   },
                   {
                     label: "Total Users",
                     value: m.totalUsers,
                     sub: `${m.employees} employees`,
                     dark: false,
-                    Ic: Icon.Employees,
+                    Ic: Icons.Employees,
                   },
                   {
                     label: "Total Tasks",
                     value: m.totalTasks,
                     sub: `${m.doneTasks} completed`,
                     dark: false,
-                    Ic: Icon.Activity,
+                    Ic: Icons.Activity,
                   },
                   {
                     label: "System Status",
                     value: "OK",
                     sub: "All systems operational",
                     dark: false,
-                    Ic: Icon.Check,
+                    Ic: Icons.Check,
                     ok: true,
                   },
                 ].map((card, i) => (
@@ -1059,7 +863,7 @@ export default function AdminDashboard() {
                         }`}
                       >
                         <div className="flex items-start gap-3">
-                          {/* Icon */}
+                          {/* Icons */}
                           <div
                             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                               !notification.isRead
