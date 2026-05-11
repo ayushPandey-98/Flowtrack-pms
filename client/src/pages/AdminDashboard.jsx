@@ -11,8 +11,10 @@ import TasksPage from "./TaskPage";
 import { BugDetailModal } from "../components/BugComponents";
 import { toast } from "sonner";
 import { useNotifications } from "../context/NotificationContext.jsx";
+import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
+import { ROLE_SETTINGS_CONFIG } from "../data/roleSettingsConfig";
 
-// ── SVG Icons ────────────────────────────────────────────────────────────────
+// ── SVG Icons
 const Icon = {
   Dashboard: () => (
     <svg
@@ -453,14 +455,14 @@ export default function AdminDashboard() {
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", Ic: Icon.Dashboard },
-    { id: "projects", label: "Projects", Ic: Icon.Projects },
-    { id: "tasks", label: "Tasks", Ic: Icon.Tasks },
-    { id: "bugs", label: "Bug Reports", Ic: Icon.Bug },
-    { id: "sprints", label: "Sprints", Ic: Icon.Sprints },
-    { id: "notifications", label: "Notifications", Ic: Icon.Activity },
-    { id: "employees", label: "Users", Ic: Icon.Employees },
-    { id: "settings", label: "Settings", Ic: Icon.Settings },
+    { id: "dashboard", label: "Dashboard", icon: Icon.Dashboard },
+    { id: "projects", label: "Projects", icon: Icon.Projects },
+    { id: "tasks", label: "Tasks", icon: Icon.Tasks },
+    { id: "bugs", label: "Bug Reports", icon: Icon.Bug },
+    { id: "sprints", label: "Sprints", icon: Icon.Sprints },
+    { id: "notifications", label: "Notifications", icon: Icon.Activity },
+    { id: "employees", label: "Users", icon: Icon.Employees },
+    { id: "settings", label: "Settings", icon: Icon.Settings },
   ];
 
   return (
@@ -538,7 +540,7 @@ export default function AdminDashboard() {
 
         {/* Navigation */}
         <nav className="flex-1 px-2 py-3 space-y-1">
-          {navItems.map(({ id, label, Ic }) => {
+          {navItems.map(({ id, label, icon: IconComponent }) => {
             const active = activeTab === id;
 
             return (
@@ -555,7 +557,7 @@ export default function AdminDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                <Ic />
+                {Icon && <IconComponent />}
 
                 {sidebarOpen && (
                   <span className="text-xs font-medium">{label}</span>
@@ -1353,120 +1355,11 @@ export default function AdminDashboard() {
           {/* ── SETTINGS ───────────────────────────────────────────────── */}
 
           {activeTab === "settings" && (
-            <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Profile Card */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    Profile Information
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Your administrator account details
-                  </p>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold shadow-sm">
-                      {user?.name?.charAt(0)?.toUpperCase()}
-                    </div>
-
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {user?.name}
-                      </p>
-                      <p className="text-xs text-slate-500">{user?.email}</p>
-                      <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 font-semibold">
-                        ADMIN
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 pt-2">
-                    {[
-                      { label: "Full Name", value: user?.name },
-                      { label: "Email", value: user?.email },
-                      { label: "Role", value: "Administrator" },
-                      { label: "Status", value: "Active" },
-                    ].map((row, i) => (
-                      <div
-                        key={i}
-                        className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
-                      >
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                          {row.label}
-                        </span>
-                        <span className="text-xs font-medium text-slate-800">
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Access Control */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    Admin Access Control
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Full permissions available for administrator
-                  </p>
-                </div>
-
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    "Manage Users",
-                    "Approve Accounts",
-                    "Create Projects",
-                    "Edit Projects",
-                    "Delete Projects",
-                    "Manage Tasks",
-                    "Create Sprints",
-                    "Assign Employees",
-                    "View Reports",
-                    "System Notifications",
-                    "Role Management",
-                    "Global Settings",
-                  ].map((item, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] font-bold">
-                        ✓
-                      </span>
-                      <span className="text-xs font-medium text-slate-700">
-                        {item}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Secure Logout Section */}
-              <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
-                <div>
-                  <p className="text-sm font-bold text-slate-800">
-                    Secure Session Control
-                  </p>
-
-                  <p className="text-xs text-slate-500 mt-1">
-                    Safely sign out from the admin portal and end your active
-                    session.
-                  </p>
-                </div>
-
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-black transition"
-                >
-                  <Icon.Logout />
-                  Sign Out
-                </button>
-              </div>
+            <div className="max-w-5xl space-y-5">
+              <RoleSettingsView
+                user={user}
+                roleSettings={ROLE_SETTINGS_CONFIG["ADMIN"]}
+              />
             </div>
           )}
         </main>

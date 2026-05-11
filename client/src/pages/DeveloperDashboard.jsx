@@ -10,6 +10,11 @@ import SprintPage from "./SprintPage";
 import ProjectsPage from "./ProjectPage";
 
 import { toast } from "sonner";
+import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
+import {
+  getRoleKeyFromUser,
+  ROLE_SETTINGS_CONFIG,
+} from "../data/roleSettingsConfig";
 
 // ── SVG Icon Components ──────────────────────────────────────────────────────
 const Icon = {
@@ -233,20 +238,20 @@ const Icon = {
     </svg>
   ),
   Edit: () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M12 20h9" />
-    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-  </svg>
-),
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  ),
   TrendUp: () => (
     <svg
       width="14"
@@ -679,68 +684,68 @@ export default function DeveloperDashboard() {
     { id: "settings", label: "Settings", Icon: Icon.Settings },
   ];
 
- const permissions = [
-  {
-    label: "View Assigned Projects",
-    desc: "Access projects where you are added as a team member",
-    allowed: true,
-  },
-  {
-    label: "View Assigned Tasks",
-    desc: "See tasks assigned by Admin, PM, or Team Lead",
-    allowed: true,
-  },
-  {
-    label: "Create Personal Tasks",
-    desc: "Create self-managed development tasks inside assigned projects",
-    allowed: true,
-  },
-  {
-    label: "Update Task Status",
-    desc: "Move tasks between TODO, In Progress, QA Testing, and Done",
-    allowed: true,
-  },
-  {
-    label: "Add Task Comments",
-    desc: "Collaborate with team members through task discussions",
-    allowed: true,
-  },
-  {
-    label: "Sprint Access",
-    desc: "View sprint progress and assigned sprint tasks",
-    allowed: true,
-  },
-  {
-    label: "View Reports",
-    desc: "Access personal productivity and task completion reports",
-    allowed: true,
-  },
-  {
-    label: "Receive Notifications",
-    desc: "Get alerts for task updates, comments, and sprint changes",
-    allowed: true,
-  },
-  {
-    label: "Create Projects",
-    desc: "Restricted to Admin and Project Manager roles",
-    allowed: false,
-  },
-  {
-    label: "Manage Team Members",
-    desc: "Only Admin and PM can manage users and permissions",
-    allowed: false,
-  },
-  {
-    label: "Delete Projects",
-    desc: "Restricted administrative action",
-    allowed: false,
-  },
-  {
-    label: "System Settings Access",
-    desc: "Only administrators can modify platform settings",
-    allowed: false,
-  },
-];
+  const permissions = [
+    {
+      label: "View Assigned Projects",
+      desc: "Access projects where you are added as a team member",
+      allowed: true,
+    },
+    {
+      label: "View Assigned Tasks",
+      desc: "See tasks assigned by Admin, PM, or Team Lead",
+      allowed: true,
+    },
+    {
+      label: "Create Personal Tasks",
+      desc: "Create self-managed development tasks inside assigned projects",
+      allowed: true,
+    },
+    {
+      label: "Update Task Status",
+      desc: "Move tasks between TODO, In Progress, QA Testing, and Done",
+      allowed: true,
+    },
+    {
+      label: "Add Task Comments",
+      desc: "Collaborate with team members through task discussions",
+      allowed: true,
+    },
+    {
+      label: "Sprint Access",
+      desc: "View sprint progress and assigned sprint tasks",
+      allowed: true,
+    },
+    {
+      label: "View Reports",
+      desc: "Access personal productivity and task completion reports",
+      allowed: true,
+    },
+    {
+      label: "Receive Notifications",
+      desc: "Get alerts for task updates, comments, and sprint changes",
+      allowed: true,
+    },
+    {
+      label: "Create Projects",
+      desc: "Restricted to Admin and Project Manager roles",
+      allowed: false,
+    },
+    {
+      label: "Manage Team Members",
+      desc: "Only Admin and PM can manage users and permissions",
+      allowed: false,
+    },
+    {
+      label: "Delete Projects",
+      desc: "Restricted administrative action",
+      allowed: false,
+    },
+    {
+      label: "System Settings Access",
+      desc: "Only administrators can modify platform settings",
+      allowed: false,
+    },
+  ];
   return (
     <div
       style={{ fontFamily: "'DM Sans', 'Helvetica Neue', sans-serif" }}
@@ -1107,6 +1112,8 @@ export default function DeveloperDashboard() {
 
           {/* ── PROJECTS ───────────────────────────────────────────────── */}
           {activeTab === "projects" && <ProjectsPage onRefresh={() => {}} />}
+          {/* Sprint */}
+          {activeTab === "sprints" && <SprintPage />}
           {/* ── TASKS ───────────────────────────────────────────── */}
           {activeTab === "tasks" && (
             <>
@@ -1202,7 +1209,7 @@ export default function DeveloperDashboard() {
                                   "Priority",
 
                                   "Created",
-                                                                    "Due Date",
+                                  "Due Date",
                                   "Status",
                                   "Actions",
                                 ].map((h) => (
@@ -1248,7 +1255,7 @@ export default function DeveloperDashboard() {
                                       />
                                     </td>
 
-  <td className="px-4 py-3 text-slate-500">
+                                    <td className="px-4 py-3 text-slate-500">
                                       {task.createdAt
                                         ? new Date(
                                             task.createdAt,
@@ -1268,8 +1275,6 @@ export default function DeveloperDashboard() {
                                         ).toLocaleDateString()}
                                       </span>
                                     </td>
-
-                                  
 
                                     <td className="px-4 py-3">
                                       <StatusSelect
@@ -1564,197 +1569,13 @@ export default function DeveloperDashboard() {
               </div>
             </div>
           )}
-    {/* Settings */}
-{activeTab === "settings" && (
-  <div className="max-w-6xl space-y-5">
-
-    {/* Top Grid */}
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-
-      {/* Profile Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        
-        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-          <h3 className="text-sm font-bold text-slate-800">
-            Developer Profile
-          </h3>
-
-          <p className="text-xs text-slate-500 mt-1">
-            Account and development access information
-          </p>
-        </div>
-
-        <div className="p-5">
-
-          {/* User Header */}
-          <div className="flex items-center gap-4">
-
-            <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold shrink-0">
-              {user?.name?.charAt(0)?.toUpperCase()}
-            </div>
-
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900 truncate">
-                {user?.name}
-              </p>
-
-              <p className="text-xs text-slate-500 truncate">
-                {user?.email}
-              </p>
-
-              <div className="flex flex-wrap gap-2 mt-2">
-                {(user?.roles || [user?.role]).map((role, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200"
-                  >
-                    {role}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Info List */}
-          <div className="mt-6 space-y-3">
-            {[
-              {
-                label: "Full Name",
-                value: user?.name || "N/A",
-              },
-              {
-                label: "Email Address",
-                value: user?.email || "N/A",
-              },
-              {
-                label: "Primary Role",
-                value:
-                  user?.roles?.join(" / ") ||
-                  user?.role ||
-                  "Developer",
-              },
-              {
-                label: "Account Status",
-                value: "Active",
-              },
-            ].map((item, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between border-b border-slate-100 pb-2 last:border-0"
-              >
-                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  {item.label}
-                </span>
-
-                <span className="text-xs font-medium text-slate-800 text-right">
-                  {item.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Permissions */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
-        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-          <h3 className="text-sm font-bold text-slate-800">
-            Developer Permissions
-          </h3>
-
-          <p className="text-xs text-slate-500 mt-1">
-            Access rights available for your account
-          </p>
-        </div>
-
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-
-          {permissions.map((permission, i) => (
-            <div
-              key={i}
-              className={`rounded-xl border p-3 transition-all ${
-                permission.allowed
-                  ? "bg-emerald-50 border-emerald-100"
-                  : "bg-slate-50 border-slate-200 opacity-70"
-              }`}
-            >
-              <div className="flex items-start gap-3">
-
-                <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                    permission.allowed
-                      ? "bg-emerald-500 text-white"
-                      : "bg-slate-300 text-white"
-                  }`}
-                >
-                  {permission.allowed ? (
-                    <Icon.Check />
-                  ) : (
-                    <Icon.X />
-                  )}
-                </div>
-
-                <div className="min-w-0">
-
-                  <p className="text-xs font-semibold text-slate-800">
-                    {permission.label}
-                  </p>
-
-                  <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    {permission.desc}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    {/* Quick Access */}
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
-      <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-        <h3 className="text-sm font-bold text-slate-800">
-          Developer Access Points
-        </h3>
-
-        <p className="text-xs text-slate-500 mt-1">
-          Core features available inside the dashboard
-        </p>
-      </div>
-
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-
-        {[
-          "View Assigned Projects",
-          "View Assigned Tasks",
-          "Create Personal Tasks",
-          "Update Task Status",
-          "Submit Work Progress",
-          "Add Task Comments",
-          "Track Sprint Tasks",
-          "View Performance Reports",
-          "Access Notifications",
-        ].map((item, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 hover:bg-slate-100 transition"
-          >
-            <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-[10px] font-bold shrink-0">
-              ✓
-            </span>
-
-            <span className="text-xs font-medium text-slate-700">
-              {item}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-)}
+          {/* Settings */}
+          {activeTab === "settings" && (
+            <RoleSettingsView
+              user={user}
+              roleConfig={ROLE_SETTINGS_CONFIG[getRoleKeyFromUser(user)]}
+            />
+          )}
         </main>
       </div>
     </div>

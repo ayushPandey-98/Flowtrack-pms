@@ -3,13 +3,18 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
 import { API } from "../services/api";
-import { getTask, addTaskComment } from "../services/api";
+
 import TaskViewModal from "../components/TaskViewModal";
 import CreateTaskModal from "../components/CreateTaskModal";
 import SprintPage from "./SprintPage";
 import ProjectPage from "./ProjectPage";
 import { BugDetailModal } from "../components/BugComponents";
 import { toast } from "sonner";
+import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
+import {
+  getRoleKeyFromUser,
+  ROLE_SETTINGS_CONFIG,
+} from "../data/roleSettingsConfig";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 const Icon = {
@@ -339,6 +344,10 @@ const STATUS_STYLES = {
   WONT_FIX: "bg-slate-100 text-slate-600 border border-slate-200",
 };
 
+function getTaskPriorityVariant(p) {
+  return { High: "high", Medium: "medium", Low: "low" }[p] || "default";
+}
+
 // ── Inline status select ──────────────────────────────────────────────────────
 // ── Task Components (copied from ProjectDetail) ─────────────────────────────
 function TaskStatusSelect({ value, onChange, task, user }) {
@@ -401,28 +410,6 @@ function TaskBadge({ label, variant }) {
   );
 }
 
-function getStatusVariant(s) {
-  return getTaskStatusVariant(s);
-}
-
-function getPriorityVariant(p) {
-  return getTaskPriorityVariant(p);
-}
-
-function getTaskStatusVariant(s) {
-  return (
-    {
-      DONE: "done",
-      IN_PROGRESS: "progress",
-      TODO: "todo",
-    }[s] || "default"
-  );
-}
-
-function getTaskPriorityVariant(p) {
-  return { High: "high", Medium: "medium", Low: "low" }[p] || "default";
-}
-
 // ── Bug StatusSelect (unchanged) ────────────────────────────────────────────
 function StatusSelect({ value, onChange }) {
   return (
@@ -475,9 +462,7 @@ export default function QADashboard() {
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [tasks, setTasks] = useState([]);
   const [taskLoading, setTaskLoading] = useState(false);
-  const [taskError, setTaskError] = useState("");
-  const [showTaskForm, setShowTaskForm] = useState(false);
-  const [addingTask, setAddingTask] = useState(false);
+
   const [newTask, setNewTask] = useState({
     title: "",
     description: "",
@@ -509,18 +494,6 @@ export default function QADashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Bug detail modal state
-  const [selectedBug, setSelectedBug] = useState(null);
-  const [showBugModal, setShowBugModal] = useState(false);
-
-  const handleViewBug = (bug) => {
-    setSelectedBug(bug);
-    setShowBugModal(true);
-  };
-
-  const handleCloseBugModal = () => {
-    setShowBugModal(false);
-    setSelectedBug(null);
-  };
 
   useEffect(() => {
     window.history.replaceState(null, "", window.location.href);
@@ -584,7 +557,7 @@ export default function QADashboard() {
       });
 
       setTasks(qaTasks);
-    } catch (err) {
+    } catch {
       setTasks([]);
     } finally {
       setTaskLoading(false);
@@ -794,16 +767,6 @@ export default function QADashboard() {
     return true;
   });
 
-  const taskAnalytics = {
-    total: tasks.length,
-    todo: tasks.filter((t) => t.status === "TODO").length,
-    inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    done: tasks.filter((t) => t.status === "DONE").length,
-    overdue: tasks.filter(
-      (t) => new Date(t.dueDate) < new Date() && t.status !== "DONE",
-    ).length,
-  };
-
   const handleAddTask = async (e) => {
     e.preventDefault();
     if (!newTask.title.trim() || !newTask.projectId || !newTask.dueDate) {
@@ -843,49 +806,6 @@ export default function QADashboard() {
       console.error("Status update failed:", err);
     }
   };
-
-  const permissions = [
-    {
-      label: "Report Bugs",
-      desc: "Create and submit bug reports",
-      allowed: true,
-    },
-    {
-      label: "Update Bug Status",
-      desc: "Update status of bugs you reported",
-      allowed: true,
-    },
-    {
-      label: "Set Bug Severity",
-      desc: "Set severity level when reporting bugs",
-      allowed: true,
-    },
-    {
-      label: "View Test Reports",
-      desc: "Access testing metrics and summaries",
-      allowed: true,
-    },
-    {
-      label: "Track Test Cases",
-      desc: "Create and manage test cases",
-      allowed: true,
-    },
-    {
-      label: "Assign Bugs",
-      desc: "Cannot assign bugs to devs (PM only)",
-      allowed: false,
-    },
-    {
-      label: "Delete Bug Reports",
-      desc: "Cannot delete reports (Admin only)",
-      allowed: false,
-    },
-    {
-      label: "Manage Users",
-      desc: "Cannot manage users or roles",
-      allowed: false,
-    },
-  ];
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", Ic: Icon.Dashboard },
@@ -1965,140 +1885,12 @@ export default function QADashboard() {
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}
           {activeTab === "settings" && (
             <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Profile Card */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    Profile Information
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Your QA account details
-                  </p>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold">
-                      {user?.name?.charAt(0)?.toUpperCase()}
-                    </div>
-
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {user?.name}
-                      </p>
-                      <p className="text-xs text-slate-500">{user?.email}</p>
-
-                      <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 border border-violet-200 font-semibold">
-                        QA ENGINEER
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 pt-2">
-                    {[
-                      { label: "Full Name", value: user?.name },
-                      { label: "Email", value: user?.email },
-                      { label: "Role", value: "QA Engineer" },
-                      { label: "Status", value: "Active" },
-                    ].map((row, i) => (
-                      <div
-                        key={i}
-                        className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0"
-                      >
-                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                          {row.label}
-                        </span>
-
-                        <span className="text-xs font-medium text-slate-800">
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Permissions Card */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    QA Permissions
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Access rights for testing workflow
-                  </p>
-                </div>
-
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {permissions.map((p, i) => (
-                    <div
-                      key={i}
-                      className={`rounded-xl border p-3 transition ${
-                        p.allowed
-                          ? "bg-emerald-50 border-emerald-100"
-                          : "bg-slate-50 border-slate-200 opacity-70"
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                            p.allowed
-                              ? "bg-emerald-500 text-white"
-                              : "bg-slate-300 text-white"
-                          }`}
-                        >
-                          {p.allowed ? <Icon.Check /> : <Icon.X />}
-                        </div>
-
-                        <div>
-                          <p className="text-xs font-semibold text-slate-800">
-                            {p.label}
-                          </p>
-
-                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                            {p.desc}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Quick Access Card */}
-              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100 bg-slate-50">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    QA Access Points
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Main tools available in dashboard
-                  </p>
-                </div>
-
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {[
-                    "View Assigned Projects",
-                    "Verify Tasks",
-                    "Report Bugs",
-                    "Update QA Status",
-                    "Add Comments",
-                    "Track Sprint Testing",
-                  ].map((item, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center text-[10px] font-bold">
-                        ✓
-                      </span>
-
-                      <span className="text-xs font-medium text-slate-700">
-                        {item}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+              {/* Shared Access Control UI */}
+              <div className="lg:col-span-2">
+                <RoleSettingsView
+                  user={user}
+                  roleConfig={ROLE_SETTINGS_CONFIG[getRoleKeyFromUser(user)]}
+                />
               </div>
             </div>
           )}
