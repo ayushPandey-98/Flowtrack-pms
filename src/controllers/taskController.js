@@ -59,6 +59,15 @@ export const createTask = async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
+    // For DEVELOPER and QA, check if they are assigned to the project
+    if (req.user.role === "DEVELOPER" || req.user.role === "QA") {
+      if (!project.teamMembers.includes(req.user.id)) {
+        return res.status(403).json({
+          message: "Access denied: You can only create tasks in projects you are assigned to",
+        });
+      }
+    }
+
     if (startDate && project.startDate) {
       const taskStart = new Date(startDate);
       const projStart = new Date(project.startDate);

@@ -5,6 +5,7 @@ import NotificationBell from "../components/NotificationBell";
 import { API } from "../services/api";
 import { getTask, addTaskComment } from "../services/api";
 import TaskViewModal from "../components/TaskViewModal";
+import CreateTaskModal from "../components/CreateTaskModal";
 import SprintPage from "./SprintPage";
 import ProjectPage from "./ProjectPage";
 import { BugDetailModal } from "../components/BugComponents";
@@ -340,12 +341,21 @@ const STATUS_STYLES = {
 
 // ── Inline status select ──────────────────────────────────────────────────────
 // ── Task Components (copied from ProjectDetail) ─────────────────────────────
-function TaskStatusSelect({ value, onChange }) {
+function TaskStatusSelect({ value, onChange, task, user }) {
   const colors = {
     TODO: "bg-slate-50 text-slate-600 border-slate-200",
     IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
+    QA_TESTING: "bg-purple-50 text-purple-700 border-purple-200",
     DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
   };
+
+  // For self-created tasks, allow all statuses
+  const isSelfCreated =
+    task?.createdBy?._id === user?._id || task?.createdBy === user?._id;
+  const options = isSelfCreated
+    ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
+    : ["TODO", "IN_PROGRESS", "DONE"];
+
   return (
     <select
       value={value}
@@ -358,9 +368,15 @@ function TaskStatusSelect({ value, onChange }) {
         backgroundSize: "1.2em 1.2em",
       }}
     >
-      <option value="TODO">Todo</option>
-      <option value="IN_PROGRESS">In Progress</option>
-      <option value="DONE">Done</option>
+      {options.map((opt) => (
+        <option key={opt} value={opt}>
+          {opt === "IN_PROGRESS"
+            ? "In Progress"
+            : opt === "QA_TESTING"
+              ? "QA Testing"
+              : opt}
+        </option>
+      ))}
     </select>
   );
 }
@@ -480,9 +496,11 @@ export default function QADashboard() {
   });
 
   const [projects, setProjects] = useState([]);
+  const [userProjects, setUserProjects] = useState([]);
 
   // Task modal states
   const [showViewModal, setShowViewModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [taskDetails, setTaskDetails] = useState(null);
   const [taskComments, setTaskComments] = useState([]);
@@ -516,8 +534,18 @@ export default function QADashboard() {
         res.data?.data || (Array.isArray(res.data) ? res.data : []);
 
       setProjects(projectData);
+
+      // Filter projects where user is a team member
+      const userAssignedProjects = projectData.filter((project) =>
+        project.teamMembers?.some(
+          (member) =>
+            (typeof member === "object" ? member._id : member) === user?._id,
+        ),
+      );
+      setUserProjects(userAssignedProjects);
     } catch {
       setProjects([]);
+      setUserProjects([]);
     }
   };
   const fetchTasks = async () => {
@@ -1610,6 +1638,15 @@ export default function QADashboard() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  {userProjects.length > 0 && (
+                    <button
+                      onClick={() => setShowCreateModal(true)}
+                      className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+                    >
+                      <Icon.Plus />
+                      Create Task
+                    </button>
+                  )}
                   <button
                     onClick={fetchTasks}
                     disabled={taskLoading}
@@ -1700,6 +1737,10 @@ export default function QADashboard() {
                         <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
                           Priority
                         </th>
+
+                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
+                          Created
+                        </th>
                         <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
                           Due Date
                         </th>
@@ -1719,8 +1760,14 @@ export default function QADashboard() {
                           dueDate < today && task.status !== "DONE";
 
                         const project = projects.find(
-                          (p) => p._id === task.projectId,
+                          (p) =>
+                            p._id === task.projectId ||
+                            p._id?.toString() === task.projectId?.toString(),
                         );
+
+                        const isSelfCreated =
+                          task?.createdBy?._id === user?._id ||
+                          task?.createdBy === user?._id;
 
                         return (
                           <tr
@@ -1769,6 +1816,22 @@ export default function QADashboard() {
                               />
                             </td>
 
+                            {/* Created Date */}
+                            <td className="px-4 py-4 text-xs">
+                              <div className="text-slate-600">
+                                {task.createdAt
+                                  ? new Date(task.createdAt).toLocaleDateString(
+                                      "en-US",
+                                      {
+                                        month: "short",
+                                        day: "numeric",
+                                        year: "numeric",
+                                      },
+                                    )
+                                  : "—"}
+                              </div>
+                            </td>
+
                             {/* Due Date */}
                             <td className="px-4 py-4">
                               <div className="text-xs">
@@ -1782,6 +1845,7 @@ export default function QADashboard() {
                                   {dueDate.toLocaleDateString("en-US", {
                                     month: "short",
                                     day: "numeric",
+                                    year: "numeric",
                                   })}
                                 </div>
 
@@ -1800,18 +1864,46 @@ export default function QADashboard() {
                                 onChange={(status) =>
                                   handleUpdateTaskStatus(task._id, status)
                                 }
+                                task={task}
+                                user={user}
                               />
                             </td>
 
-                            {/* View Icon */}
+                            {/* Actions */}
                             <td className="px-4 py-4 text-center">
-                              <button
-                                onClick={() => handleViewTask(task)}
-                                className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center mx-auto"
-                                title="View Task Details"
-                              >
-                                <Icon.Eye className="w-4 h-4" />
-                              </button>
+                              <div className="flex gap-1.5 justify-center">
+                                {isSelfCreated && (
+                                  <button
+                                    onClick={() => {
+                                      setSelectedTask(task);
+                                      setShowCreateModal(true);
+                                    }}
+                                    className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center"
+                                    title="Edit Task"
+                                  >
+                                    <svg
+                                      width="13"
+                                      height="13"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                    </svg>
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleViewTask(task)}
+                                  className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center mx-auto"
+                                  title="View Task Details"
+                                >
+                                  <Icon.Eye className="w-4 h-4" />
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -1845,6 +1937,29 @@ export default function QADashboard() {
               projects.find((p) => p._id === id)?.name || "Unknown"
             }
             getAssigneeName={(a) => (typeof a === "object" ? a.name : "User")}
+          />
+
+          <CreateTaskModal
+            isOpen={showCreateModal}
+            onClose={() => {
+              setShowCreateModal(false);
+              setSelectedTask(null);
+            }}
+            onTaskCreated={(newTask) => {
+              if (selectedTask) {
+                // Update existing task
+                setTasks((prev) =>
+                  prev.map((t) => (t._id === newTask._id ? newTask : t)),
+                );
+              } else {
+                // Create new task
+                setTasks((prev) => [newTask, ...prev]);
+              }
+              setShowCreateModal(false);
+              setSelectedTask(null);
+            }}
+            userProjects={userProjects}
+            editingTask={selectedTask}
           />
 
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}
