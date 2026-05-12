@@ -328,8 +328,9 @@ export default function DeveloperDashboard() {
     fetchData();
   }, [user?._id]);
 
-  const handleLogout = () => {
-    toast.custom((t) => (
+const handleLogout = () => {
+  toast.custom(
+    (t) => (
       <div className="w-[360px] rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
         {/* Header */}
         <div className="flex items-start gap-3">
@@ -386,8 +387,13 @@ export default function DeveloperDashboard() {
           </button>
         </div>
       </div>
-    ));
-  };
+    ),
+    {
+      position: "bottom-left",
+      duration: 5000,
+    },
+  );
+};
 
   const today = new Date();
   const metrics = {

@@ -1571,19 +1571,45 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                             )}
                           </div>
 
-                          <div className="text-right">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                              Created
-                            </p>
+                         <div className="text-right space-y-2">
+  {/* Created */}
+  <div>
+    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+      Created
+    </p>
 
-                            <p className="mt-1 text-xs font-medium text-slate-600">
-                              {task.createdAt
-                                ? new Date(task.createdAt).toLocaleDateString(
-                                    "en-GB",
-                                  )
-                                : "--"}
-                            </p>
-                          </div>
+    <p className="mt-1 text-xs font-medium text-slate-600">
+      {task.createdAt
+        ? new Date(task.createdAt).toLocaleDateString(
+            "en-GB",
+          )
+        : "--"}
+    </p>
+  </div>
+
+  {/* Due Date */}
+  <div>
+    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+      Due
+    </p>
+
+    <p
+      className={`mt-1 text-xs font-medium ${
+        task.dueDate &&
+        new Date(task.dueDate) < new Date() &&
+        task.status !== "DONE"
+          ? "text-red-500"
+          : "text-slate-600"
+      }`}
+    >
+      {task.dueDate
+        ? new Date(task.dueDate).toLocaleDateString(
+            "en-GB",
+          )
+        : "--"}
+    </p>
+  </div>
+</div>
                         </div>
                       </div>
                     </div>

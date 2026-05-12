@@ -426,9 +426,10 @@ export default function QADashboard() {
     }
   };
 
-  const handleLogout = () => {
-    toast.custom((t) => (
-      <div className="w-90 rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
+const handleLogout = () => {
+  toast.custom(
+    (t) => (
+      <div className="w-[360px] rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
         {/* Header */}
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shrink-0">
@@ -484,8 +485,13 @@ export default function QADashboard() {
           </button>
         </div>
       </div>
-    ));
-  };
+    ),
+    {
+      position: "bottom-left",
+      duration: 5000,
+    },
+  );
+};
   const counts = {
     total: bugs.length,
     open: bugs.filter((b) => b.status === "OPEN").length,
