@@ -39,7 +39,7 @@ export const NotificationProvider = ({ children }) => {
   /* Fetch full notifications           */
   /* ---------------------------------- */
   const fetchNotifications = useCallback(
-    async ({ unreadOnly = false } = {}) => {
+    async ({ unreadOnly = false, readOnly = false } = {}) => {
       if (!isAuthenticated || authLoading) return;
 
       try {
@@ -50,6 +50,7 @@ export const NotificationProvider = ({ children }) => {
           page: 1,
           limit: 20,
           unreadOnly,
+          readOnly,
         });
 
         setNotifications(response?.data?.data || []);
@@ -163,11 +164,10 @@ export const NotificationProvider = ({ children }) => {
 
     const interval = setInterval(async () => {
       await fetchUnreadCount();
-      await fetchNotifications({ unreadOnly: true });
     }, 30000); // 30 seconds
 
     return () => clearInterval(interval);
-  }, [isAuthenticated, authLoading, initialized, fetchUnreadCount, fetchNotifications]);
+  }, [isAuthenticated, authLoading, initialized, fetchUnreadCount]);
 
   /* ---------------------------------- */
   /* WebSocket real-time notifications  */

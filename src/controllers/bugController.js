@@ -1,4 +1,4 @@
- import Bug from "../models/bugModel.js";
+import Bug from "../models/bugModel.js";
 import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
@@ -34,9 +34,7 @@ export const createBug = async (req, res) => {
     const isMember =
       project.createdBy?.toString() === req.user.id ||
       project.projectLead?.toString() === req.user.id ||
-      project.teamMembers.some(
-        (m) => m.toString() === req.user.id
-      );
+      project.teamMembers.some((m) => m.toString() === req.user.id);
 
     if (!isMember && req.user.role !== "ADMIN") {
       return res.status(403).json({
@@ -53,20 +51,26 @@ export const createBug = async (req, res) => {
     });
 
     // 🔔 NOTIFY DEVELOPER/PM about new bug
-    const { default: createNotification } = await import('../utils/createNotification.js');
-    const { getNotificationTargets } = await import('../utils/notificationTargets.js');
-    const targetUserIds = await getNotificationTargets(project._id, task._id, 'bugReported');
+    const { default: createNotification } =
+      await import("../utils/createNotification.js");
+    const { getNotificationTargets } =
+      await import("../utils/notificationTargets.js");
+    const targetUserIds = await getNotificationTargets(
+      project._id,
+      task._id,
+      "bugReported",
+    );
     await createNotification({
       title: `New Bug Reported: ${title}`,
       message: `QA reported bug "${title}" on task "${task.title}" (Severity: ${bug.severity})`,
-      type: "bugCreated", 
+      type: "bugCreated",
       activityType: "create",
       targetUserIds,
       taskId: bug.taskId,
       projectId: project._id,
       bugId: bug._id,
       performedBy: reportedBy,
-      metadata: { severity: bug.severity, status: 'OPEN' }
+      metadata: { severity: bug.severity, status: "OPEN" },
     });
 
     await bug.populate([
@@ -112,12 +116,8 @@ export const getBugs = async (req, res) => {
 
       const taskIds = tasks.map((t) => t._id);
 
-      filter.$or = [
-        { reportedBy: req.user.id },
-        { taskId: { $in: taskIds } },
-      ];
+      filter.$or = [{ reportedBy: req.user.id }, { taskId: { $in: taskIds } }];
     }
-
 
     // Apply filters
     if (status && status !== "ALL") {
@@ -157,10 +157,7 @@ export const updateBug = async (req, res) => {
     const { status } = req.body;
     const bugId = req.params.id;
 
-    const bug = await Bug.findById(bugId).populate(
-      "taskId",
-      "projectId title"
-    );
+    const bug = await Bug.findById(bugId).populate("taskId", "projectId title");
 
     if (!bug) {
       return res.status(404).json({
@@ -168,12 +165,9 @@ export const updateBug = async (req, res) => {
       });
     }
 
-    const isReporter =
-      bug.reportedBy.toString() === req.user.id;
+    const isReporter = bug.reportedBy.toString() === req.user.id;
 
-    const project = await Project.findById(
-      bug.taskId.projectId
-    );
+    const project = await Project.findById(bug.taskId.projectId);
 
     if (!project) {
       return res.status(404).json({
@@ -184,20 +178,15 @@ export const updateBug = async (req, res) => {
     const isMember =
       project.createdBy?.toString() === req.user.id ||
       project.projectLead?.toString() === req.user.id ||
-      project.teamMembers.some(
-        (m) => m.toString() === req.user.id
-      );
+      project.teamMembers.some((m) => m.toString() === req.user.id);
 
-    if (
-      !isReporter &&
-      !isMember &&
-      req.user.role !== "ADMIN"
-    ) {
+    if (!isReporter && !isMember && req.user.role !== "ADMIN") {
       return res.status(403).json({
         message: "Access denied: Cannot update this bug",
       });
     }
 
+    const oldStatus = bug.status;
     bug.status = status || bug.status;
 
     await bug.save();
@@ -216,6 +205,40 @@ export const updateBug = async (req, res) => {
         select: "name",
       },
     ]);
+
+    if (status && status !== oldStatus) {
+      try {
+        const { default: createNotification } =
+          await import("../utils/createNotification.js");
+        const { getNotificationTargets } =
+          await import("../utils/notificationTargets.js");
+        const projectId = bug.taskId?.projectId?._id || bug.taskId?.projectId;
+        const targetUserIds = await getNotificationTargets(
+          projectId,
+          bug.taskId?._id,
+          "bugStatusChanged",
+        );
+
+        await createNotification({
+          title: `Bug Status Updated: ${bug.title}`,
+          message: `${req.user.name} changed bug "${bug.title}" from "${oldStatus}" to "${bug.status}" on task "${bug.taskId?.title}"`,
+          type: "bugStatusChanged",
+          activityType: "status_change",
+          targetUserIds,
+          taskId: bug.taskId?._id,
+          projectId,
+          bugId: bug._id,
+          performedBy: req.user.id,
+          metadata: {
+            oldStatus,
+            newStatus: bug.status,
+            taskTitle: bug.taskId?.title,
+          },
+        });
+      } catch (notifError) {
+        console.warn("Bug update notification failed:", notifError.message);
+      }
+    }
 
     res.json({
       message: "Bug updated successfully",
@@ -252,7 +275,8 @@ export const deleteBug = async (req, res) => {
     await Bug.findByIdAndDelete(bugId);
 
     // 🔔 Optional: notify reporter about deletion
-    const { default: createNotification } = await import('../utils/createNotification.js');
+    const { default: createNotification } =
+      await import("../utils/createNotification.js");
     await createNotification({
       title: `Bug Deleted: ${bug.title}`,
       message: `Bug "${bug.title}" has been deleted by an administrator.`,

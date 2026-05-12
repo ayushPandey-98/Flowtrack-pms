@@ -144,7 +144,7 @@ export const getTasks = async (req, res) => {
     let tasks = [];
 
     // Admin sees all tasks
-    if (req.user.role === "ADMIN" || req.user.role === "PM") {
+    if (req.user.role === "ADMIN") {
       const filter = {};
 
       if (projectId) {
@@ -158,7 +158,42 @@ export const getTasks = async (req, res) => {
         .sort({ createdAt: -1 });
     }
 
-    // ================= DEVELOPER / QA =================
+    // ================= PM =================
+    else if (req.user.role === "PM") {
+      // PM can see tasks in projects they lead, created, or are team members of
+      const pmProjects = await Project.find({
+        $or: [
+          { createdBy: req.user.id },
+          { projectLead: req.user.id },
+          { teamMembers: req.user.id },
+        ],
+      }).select("_id");
+
+      const pmProjectIds = pmProjects.map((p) => p._id);
+
+      const filter = {
+        projectId: { $in: pmProjectIds },
+      };
+
+      // If a specific projectId is requested, verify PM has access to it
+      if (projectId) {
+        if (!pmProjectIds.some(id => id.toString() === projectId)) {
+          return res.status(403).json({
+            success: false,
+            message: "Access denied. You are not assigned to this project.",
+          });
+        }
+        filter.projectId = projectId;
+      }
+
+      tasks = await Task.find(filter)
+        .populate("assignees", "name email role")
+        .populate("projectId", "name")
+        .populate("createdBy", "name email")
+        .sort({ createdAt: -1 });
+    }
+
+    // ================= DEVELOPER / QA / BUSINESS_USER =================
     else {
       // Assigned tasks
       const assignedFilter = {

@@ -930,7 +930,7 @@ export default function EmployeesPage() {
                           </>
                         )}
 
-                        {isEdited && (
+                        {/* {isEdited && (
                           <>
                             <button
                               onClick={() => handleEdit(u.id || u._id)}
@@ -946,7 +946,7 @@ export default function EmployeesPage() {
                               ✏️
                             </span>
                           </>
-                        )}
+                        )} */}
 
                         {!isPending && !isRejected && !isEdited && (
                           <span

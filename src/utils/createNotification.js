@@ -2,17 +2,6 @@ import Notification from "../models/notificationModel.js";
 import User from "../models/userModel.js";
 import getNotificationTargets from "./notificationTargets.js";
 
-/**
- * =====================================================
- * Universal Notification Creator
- * =====================================================
- * Supports:
- * ✅ Specific users
- * ✅ Role based users
- * ✅ Project scoped users
- * ✅ Real-time Socket.IO push
- */
-
 export const createNotification = async (options = {}) => {
   let userIds = [];
 
@@ -39,20 +28,14 @@ export const createNotification = async (options = {}) => {
     // Validation
     // =====================================================
     if (!title || !message || !type) {
-      throw new Error(
-        "Missing required fields: title, message, type"
-      );
+      throw new Error("Missing required fields: title, message, type");
     }
 
     if (
-      (!Array.isArray(targetUserIds) ||
-        targetUserIds.length === 0) &&
-      (!Array.isArray(roleTargets) ||
-        roleTargets.length === 0)
+      (!Array.isArray(targetUserIds) || targetUserIds.length === 0) &&
+      (!Array.isArray(roleTargets) || roleTargets.length === 0)
     ) {
-      throw new Error(
-        "Either targetUserIds or roleTargets required"
-      );
+      throw new Error("Either targetUserIds or roleTargets required");
     }
 
     const userRolesMap = new Map();
@@ -60,10 +43,7 @@ export const createNotification = async (options = {}) => {
     // =====================================================
     // Specific Users
     // =====================================================
-    if (
-      Array.isArray(targetUserIds) &&
-      targetUserIds.length > 0
-    ) {
+    if (Array.isArray(targetUserIds) && targetUserIds.length > 0) {
       const users = await User.find({
         _id: { $in: targetUserIds },
         approvalStatus: "Approved",
@@ -75,18 +55,13 @@ export const createNotification = async (options = {}) => {
         userRolesMap.set(user._id.toString(), [user.role]);
       });
 
-      console.log(
-        `🎯 Specific targets → ${userIds.length} users`
-      );
+      console.log(`🎯 Specific targets → ${userIds.length} users`);
     }
 
     // =====================================================
     // Role Based Users
     // =====================================================
-    else if (
-      Array.isArray(roleTargets) &&
-      roleTargets.length > 0
-    ) {
+    else if (Array.isArray(roleTargets) && roleTargets.length > 0) {
       const users = await User.find({
         role: { $in: roleTargets },
         approvalStatus: "Approved",
@@ -99,9 +74,7 @@ export const createNotification = async (options = {}) => {
       });
 
       console.log(
-        `👥 Role targets (${roleTargets.join(
-          ", "
-        )}) → ${userIds.length} users`
+        `👥 Role targets (${roleTargets.join(", ")}) → ${userIds.length} users`,
       );
     }
 
@@ -113,18 +86,34 @@ export const createNotification = async (options = {}) => {
       return;
     }
 
+    const actor = performedBy
+      ? await User.findById(performedBy).select("name email role")
+      : null;
+    const actorName =
+      actor?.name ||
+      metadata?.performedByName ||
+      metadata?.actorName ||
+      metadata?.updatedBy ||
+      metadata?.updater ||
+      "System";
+    const cleanActorText = (value) =>
+      String(value)
+        .replace(/\bundefined\b/g, actorName)
+        .replace(/^\s*Someone\b/i, actorName);
+    const cleanTitle = cleanActorText(title);
+    const cleanMessage = cleanActorText(message);
+
     // =====================================================
     // Prepare Notifications
     // =====================================================
     const notifications = userIds.map((userId) => ({
       userId,
-      title,
-      message,
+      title: cleanTitle,
+      message: cleanMessage,
       type,
       activityType,
 
-      roleTargets:
-        userRolesMap.get(userId.toString()) || ["USER"],
+      roleTargets: userRolesMap.get(userId.toString()) || ["USER"],
 
       taskId,
       projectId,
@@ -135,6 +124,8 @@ export const createNotification = async (options = {}) => {
 
       metadata: {
         ...metadata,
+        performedByName: actorName || metadata?.performedByName || "System",
+        performedByRole: actor?.role || metadata?.performedByRole || null,
         generatedAt: new Date(),
       },
 
@@ -144,33 +135,37 @@ export const createNotification = async (options = {}) => {
     // =====================================================
     // Save Notifications
     // =====================================================
-    await Notification.insertMany(notifications, {
+    const savedNotifications = await Notification.insertMany(notifications, {
       ordered: false,
     });
+
+    const populatedNotifications = await Notification.find({
+      _id: { $in: savedNotifications.map((notification) => notification._id) },
+    })
+      .populate("userId", "name email role")
+      .populate("performedBy", "name email role")
+      .populate("taskId", "title status assignees projectId")
+      .populate("projectId", "name status")
+      .populate("sprintId", "name status")
+      .populate("bugId", "title status");
 
     // =====================================================
     // Real-time Push
     // =====================================================
     if (global.io) {
-      notifications.forEach((notification) => {
+      populatedNotifications.forEach((notification) => {
+        const socketUserId = notification.userId?._id || notification.userId;
         global.io
-          .to(`user_${notification.userId.toString()}`)
+          .to(`user_${socketUserId.toString()}`)
           .emit("newNotification", notification);
       });
 
-      console.log(
-        `🚀 Real-time pushed ${notifications.length}`
-      );
+      console.log(`🚀 Real-time pushed ${notifications.length}`);
     }
 
-    console.log(
-      `🔔 Created ${notifications.length} notifications`
-    );
+    console.log(`🔔 Created ${notifications.length} notifications`);
   } catch (error) {
-    console.error(
-      "❌ Notification creation failed:",
-      error.message
-    );
+    console.error("❌ Notification creation failed:", error.message);
   }
 };
 
@@ -182,13 +177,9 @@ export const createNotification = async (options = {}) => {
 export const getNotificationTargetsHelper = async (
   projectId,
   taskId = null,
-  eventType = "general"
+  eventType = "general",
 ) => {
-  return await getNotificationTargets(
-    projectId,
-    taskId,
-    eventType
-  );
+  return await getNotificationTargets(projectId, taskId, eventType);
 };
 
 /**
@@ -213,11 +204,7 @@ export const notify = {
   /**
    * PM + Admin
    */
-  projectManagers: (
-    title,
-    message,
-    opts = {}
-  ) =>
+  projectManagers: (title, message, opts = {}) =>
     createNotification({
       title,
       message,
@@ -229,12 +216,7 @@ export const notify = {
   /**
    * Specific Developer
    */
-  developer: (
-    userId,
-    title,
-    message,
-    opts = {}
-  ) =>
+  developer: (userId, title, message, opts = {}) =>
     createNotification({
       title,
       message,
@@ -258,11 +240,7 @@ export const notify = {
   /**
    * Business Users
    */
-  businessUsers: (
-    title,
-    message,
-    opts = {}
-  ) =>
+  businessUsers: (title, message, opts = {}) =>
     createNotification({
       title,
       message,

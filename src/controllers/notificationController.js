@@ -80,7 +80,12 @@ export const getNotifications = async (req, res) => {
   try {
     const userId = req.user.id;
     const userRole = req.user.role;
-    const { page = 1, limit = 20, unreadOnly = "false" } = req.query;
+    const {
+      page = 1,
+      limit = 20,
+      unreadOnly = "false",
+      readOnly = "false",
+    } = req.query;
     const skip = (page - 1) * limit;
 
     // Build role-based filter
@@ -89,6 +94,8 @@ export const getNotifications = async (req, res) => {
     // Add unread filter if requested
     if (unreadOnly === "true") {
       baseFilter.isRead = false;
+    } else if (readOnly === "true") {
+      baseFilter.isRead = true;
     }
 
     // console.log(`🔍 [${userRole}] Notification filter:`, JSON.stringify(baseFilter, null, 2));

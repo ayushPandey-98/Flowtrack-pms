@@ -49,6 +49,22 @@ const canAccessProjectDirectly = (user, project) => {
   return isAdmin || isLeadOrCreator || isTeamMember;
 };
 
+const canPMAccessProject = (user, project) => {
+  // PMs can access projects if they are: creator, lead, or team member
+  const isLeadOrCreator =
+    user.id.toString() === project.createdBy?.toString() ||
+    user.id.toString() === project.projectLead?.toString() ||
+    user.id.toString() === project.projectLead?._id?.toString();
+
+  const isTeamMember = project.teamMembers?.some(
+    (member) =>
+      member?.toString?.() === user.id.toString() ||
+      member?._id?.toString() === user.id.toString(),
+  );
+
+  return isLeadOrCreator || isTeamMember;
+};
+
 const hasProjectAssignedTasks = async (projectId, userId) => {
   const task = await Task.exists({
     projectId,
@@ -179,16 +195,29 @@ export const getProjectById = async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    let isAuthorized = canAccessProjectDirectly(req.user, project);
+    // Authorization check based on user role
+    let isAuthorized = false;
 
-    if (!isAuthorized) {
-      isAuthorized = await hasProjectAssignedTasks(id, req.user.id);
+    if (req.user.role === "ADMIN") {
+      // Admins can access any project
+      isAuthorized = true;
+    } else if (req.user.role === "PM") {
+      // PMs can access projects they lead, created, or are team members of
+      isAuthorized = canPMAccessProject(req.user, project);
+    } else {
+      // Other roles (Developer, QA, Business User) can access if they are team members
+      isAuthorized = canAccessProjectDirectly(req.user, project);
+
+      // Also check if they have assigned tasks in this project
+      if (!isAuthorized) {
+        isAuthorized = await hasProjectAssignedTasks(id, req.user.id);
+      }
     }
 
     if (!isAuthorized) {
       return res.status(403).json({
         message:
-          "Access denied. You must be team member, project lead, or have assigned tasks.",
+          "Access denied. You must be project lead, creator, or have assigned tasks.",
       });
     }
 
@@ -230,6 +259,13 @@ export const getProjectEmployees = async (req, res) => {
 
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
+    }
+
+    // PMs can only access employees from projects they are associated with
+    if (req.user.role === "PM" && !canPMAccessProject(req.user, project)) {
+      return res.status(403).json({
+        message: "Access denied. You are not assigned to this project.",
+      });
     }
 
     const employees = project.teamMembers.filter(
@@ -331,10 +367,22 @@ export const getProjectSprints = async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    let isAuthorized = canAccessProjectDirectly(req.user, project);
+    // Authorization check based on user role
+    let isAuthorized = false;
 
-    if (!isAuthorized) {
-      isAuthorized = await hasProjectAssignedTasks(projectId, req.user.id);
+    if (req.user.role === "ADMIN") {
+      // Admins can access sprints from any project
+      isAuthorized = true;
+    } else if (req.user.role === "PM") {
+      // PMs can access sprints from projects they lead, created, or are team members of
+      isAuthorized = canPMAccessProject(req.user, project);
+    } else {
+      // Other roles can access if they are team members or have assigned tasks
+      isAuthorized = canAccessProjectDirectly(req.user, project);
+
+      if (!isAuthorized) {
+        isAuthorized = await hasProjectAssignedTasks(projectId, req.user.id);
+      }
     }
 
     if (!isAuthorized) {

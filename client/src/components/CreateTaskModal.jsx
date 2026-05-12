@@ -52,7 +52,13 @@ function Field({ label, required, children }) {
 const inputCls =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10";
 
-export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userProjects, editingTask = null }) {
+export default function CreateTaskModal({
+  isOpen,
+  onClose,
+  onTaskCreated,
+  userProjects,
+  editingTask = null,
+}) {
   const { user } = useAuth();
   const [formData, setFormData] = useState({
     title: "",
@@ -74,7 +80,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userPr
         description: editingTask.description || "",
         projectId: editingTask.projectId || "",
         priority: editingTask.priority || "Medium",
-        dueDate: editingTask.dueDate ? editingTask.dueDate.split('T')[0] : "",
+        dueDate: editingTask.dueDate ? editingTask.dueDate.split("T")[0] : "",
       });
     } else {
       setFormData({
@@ -87,14 +93,18 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userPr
     }
   }, [editingTask, isOpen]);
 
-  const selectedProject = userProjects.find(p => p._id === formData.projectId);
+  const selectedProject = userProjects.find(
+    (p) => p._id === formData.projectId,
+  );
 
   useEffect(() => {
     if (formData.dueDate && selectedProject?.startDate) {
       const due = new Date(formData.dueDate);
       const start = new Date(selectedProject.startDate);
       if (due < start) {
-        setDueDateError(`Due date cannot be before project start date (${start.toLocaleDateString()})`);
+        setDueDateError(
+          `Due date cannot be before project start date (${start.toLocaleDateString()})`,
+        );
       } else {
         setDueDateError("");
       }
@@ -136,7 +146,10 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userPr
       });
     } catch (err) {
       console.error("Task operation error:", err);
-      toast.error(err.response?.data?.message || (isEditMode ? "Failed to update task" : "Failed to create task"));
+      toast.error(
+        err.response?.data?.message ||
+          (isEditMode ? "Failed to update task" : "Failed to create task"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -150,9 +163,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userPr
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-6 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-800">{isEditMode ? "Edit Task" : "Create New Task"}</h2>
+            <h2 className="text-lg font-bold text-slate-800">
+              {isEditMode ? "Edit Task" : "Create New Task"}
+            </h2>
             <p className="text-sm text-slate-500 mt-0.5">
-              {isEditMode ? "Update task details" : "Create a task for yourself in one of your assigned projects"}
+              {isEditMode
+                ? "Update task details"
+                : "Create a task for yourself in one of your assigned projects"}
             </p>
           </div>
           <button
@@ -235,7 +252,11 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userPr
                   onChange={(e) =>
                     setFormData({ ...formData, dueDate: e.target.value })
                   }
-                  min={selectedProject?.startDate ? selectedProject.startDate.split('T')[0] : undefined}
+                  min={
+                    selectedProject?.startDate
+                      ? selectedProject.startDate.split("T")[0]
+                      : undefined
+                  }
                   required
                 />
                 {dueDateError && (
@@ -264,7 +285,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, userPr
               ) : (
                 <Icon.Plus />
               )}
-              {submitting ? (isEditMode ? "Updating..." : "Creating...") : (isEditMode ? "Update Task" : "Create Task")}
+              {submitting
+                ? isEditMode
+                  ? "Updating..."
+                  : "Creating..."
+                : isEditMode
+                  ? "Update Task"
+                  : "Create Task"}
             </button>
           </div>
         </form>

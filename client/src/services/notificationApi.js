@@ -2,9 +2,19 @@ import { API } from "./api.js";
 
 export const notificationAPI = {
   // Get paginated notifications
-  getNotifications: ({ page = 1, limit = 10, unreadOnly = false } = {}) =>
+  getNotifications: ({
+    page = 1,
+    limit = 10,
+    unreadOnly = false,
+    readOnly = false,
+  } = {}) =>
     API.get("/notifications", {
-      params: { page, limit, unreadOnly: unreadOnly ? "true" : "false" },
+      params: {
+        page,
+        limit,
+        unreadOnly: unreadOnly ? "true" : "false",
+        readOnly: readOnly ? "true" : "false",
+      },
     }),
 
   // Get unread count for badge

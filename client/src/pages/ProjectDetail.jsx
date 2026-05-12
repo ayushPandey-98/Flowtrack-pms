@@ -5,289 +5,7 @@ import { toast } from "sonner";
 import { useParams } from "react-router-dom";
 import CloneProjectModal from "../components/CloneProjectModal.jsx";
 
-// ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  Back: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="19" y1="12" x2="5" y2="12" />
-      <polyline points="12 19 5 12 12 5" />
-    </svg>
-  ),
-  Tasks: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="8" y1="6" x2="21" y2="6" />
-      <line x1="8" y1="12" x2="21" y2="12" />
-      <line x1="8" y1="18" x2="21" y2="18" />
-      <polyline points="3 6 4 7 6 5" />
-      <polyline points="3 12 4 13 6 11" />
-      <polyline points="3 18 4 19 6 17" />
-    </svg>
-  ),
-  Timeline: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  ),
-  Analytics: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="20" x2="18" y2="10" />
-      <line x1="12" y1="20" x2="12" y2="4" />
-      <line x1="6" y1="20" x2="6" y2="14" />
-      <line x1="2" y1="20" x2="22" y2="20" />
-    </svg>
-  ),
-  Settings: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2" />
-    </svg>
-  ),
-  Plus: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  ),
-  Edit: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  User: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  Users: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
-  Calendar: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  ),
-  Alert: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  ),
-  ChevronDown: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  ),
-  Save: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
-  ),
-  Shield: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  ),
-  Arrow: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="5" y1="12" x2="19" y2="12" />
-      <polyline points="12 5 19 12 12 19" />
-    </svg>
-  ),
-  Folder: () => (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-};
+import Icons from "../components/Icons.jsx";
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
@@ -473,6 +191,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     description: "",
     assignees: [],
     priority: "Medium",
+    Created: "",
     dueDate: "",
     status: "TODO",
   });
@@ -488,6 +207,11 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   const [sprintsCount, setSprintsCount] = useState(0);
   const [membersCount, setMembersCount] = useState(0);
 
+  const [memberSearch, setMemberSearch] = useState("");
+  {
+    /* state */
+  }
+  const [teamSearch, setTeamSearch] = useState("");
   const [projectForm, setProjectForm] = useState({
     name: "",
     description: "",
@@ -847,20 +571,20 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
   // New tab structure per plan
   const baseTabs = [
-    { id: "overview", label: "Overview", Ic: Icon.Shield },
-    { id: "sprints", label: "Sprints", Ic: Icon.Calendar },
-    { id: "tasks", label: "Tasks", Ic: Icon.Tasks },
-    { id: "timeline", label: "Timeline", Ic: Icon.Timeline },
-    { id: "members", label: "Members", Ic: Icon.Users },
+    { id: "overview", label: "Overview", Ic: Icons.Shield },
+    { id: "sprints", label: "Sprints", Ic: Icons.Calendar },
+    { id: "tasks", label: "Tasks", Ic: Icons.Tasks },
+    { id: "timeline", label: "Timeline", Ic: Icons.Timeline },
+    { id: "members", label: "Members", Ic: Icons.User },
   ];
 
   const adminTabs = [
-    { id: "analytics", label: "Analytics", Ic: Icon.Analytics },
+    { id: "analytics", label: "Analytics", Ic: Icons.Analytics },
   ];
 
   let tabs = [...baseTabs, ...(isLead ? adminTabs : [])];
   if (isLead) {
-    tabs.push({ id: "edit", label: "Edit & Delete", Ic: Icon.Edit });
+    tabs.push({ id: "edit", label: "Edit & Delete", Ic: Icons.Edit });
   }
 
   return (
@@ -877,7 +601,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               onClick={onBack}
               className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition border border-slate-200 rounded-lg px-2.5 py-1.5 hover:bg-slate-50"
             >
-              <Icon.Back />
+              <Icons.Back />
               Back
             </button>
             <div className="w-px h-5 bg-slate-200" />
@@ -903,8 +627,8 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
           {/* Quick stats */}
           <div className="flex items-center gap-4 text-[11px] text-slate-500">
             {(project.startDate || project.endDate) && (
-            <div className="flex items-center gap-1">
-                <Icon.Calendar />
+              <div className="flex items-center gap-1">
+                <Icons.Calendar />
                 <span>
                   {project.startDate
                     ? new Date(project.startDate).toLocaleDateString("en-US", {
@@ -925,13 +649,13 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               </div>
             )}
             <div className="flex items-center gap-1">
-              <Icon.User />
+              <Icons.User />
               <span className="font-medium text-slate-700">
                 {projectLeadName}
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <Icon.Users />
+              <Icons.User />
               <span>{teamMembers.length} members</span>
             </div>
             {isLead && (
@@ -1065,7 +789,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   }}
                   className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                 >
-                  <Icon.Plus />
+                  <Icons.Plus />
                   Add Task
                 </button>
               )}
@@ -1075,7 +799,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             {tasks.length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200 p-14 text-center">
                 <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
-                  <Icon.Tasks />
+                  <Icons.Tasks />
                 </div>
                 <p className="text-sm font-semibold text-slate-600">
                   No tasks yet
@@ -1093,6 +817,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                         "Task",
                         "Assignee",
                         "Priority",
+                        "Created",
                         "Due Date",
                         "Status",
                       ].map((h) => (
@@ -1162,12 +887,29 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                               )}
                             </div>
                           </td>
+
+                          {/* Priority */}
                           <td className="px-4 py-3">
                             <Badge
                               label={task.priority}
                               variant={getPriorityVariant(task.priority)}
                             />
                           </td>
+
+                          {/* Created date  */}
+                          <td className="px-2 py-3 text-[10px] text-slate-500 whitespace-nowrap">
+                            {task.createdAt
+                              ? new Date(task.createdAt).toLocaleDateString(
+                                  "en-US",
+                                  {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  },
+                                )
+                              : "-"}
+                          </td>
+                          {/* Due DATE */}
                           <td className="px-4 py-3">
                             <span
                               className={
@@ -1228,7 +970,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   <div className="flex-1">
                     <div className="flex items-center gap-3 flex-wrap">
                       <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
-                        <Icon.Folder />
+                        <Icons.Folder />
                       </div>
 
                       <div>
@@ -1464,7 +1206,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             ) : sprints.length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
                 <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <Icon.Calendar />
+                  <Icons.Calendar />
                 </div>
 
                 <p className="text-sm font-bold text-slate-700">
@@ -1493,7 +1235,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                       }}
                       className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                     >
-                      <Icon.Plus />
+                      <Icons.Plus />
                       Add Sprint
                     </button>
                   )}
@@ -1575,124 +1317,304 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         )}
         {/* ── TIMELINE ─────────────────────────────────────────── */}
         {activeTab === "timeline" && (
-          <div className="max-w-5xl space-y-6">
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-              {/* Header */}
-              <div className="border-b border-slate-100 px-6 py-4">
-                <h3 className="text-base font-bold text-slate-800">
-                  Project Timeline
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Project dates, sprint schedule and created tasks
-                </p>
+          <div className="space-y-4">
+            {/* TOP STATS */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Start */}
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600">
+                      Start
+                    </p>
+
+                    <h3 className="mt-1 text-sm font-bold text-slate-900">
+                      {project.startDate
+                        ? new Date(project.startDate).toLocaleDateString(
+                            "en-GB",
+                            {
+                              day: "2-digit",
+
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )
+                        : "--"}
+                    </h3>
+                  </div>
+
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-white">
+                    <Icons.Flag />
+                  </div>
+                </div>
               </div>
 
-              {/* Timeline */}
-              <div className="p-6">
-                <div className="relative ml-2 border-l-2 border-slate-200 space-y-6">
-                  {/* Project Start */}
-                  {project.startDate && (
-                    <div className="relative pl-7">
-                      <div className="absolute -left-[9px] top-1 h-4 w-4 rounded-full border-4 border-white bg-emerald-500 shadow-sm" />
+              {/* Sprints */}
+              <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-blue-600">
+                      Sprints
+                    </p>
 
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                        Project Start
-                      </p>
+                    <h3 className="mt-1 text-sm font-bold text-slate-900">
+                      {sprints.length}
+                    </h3>
+                  </div>
 
-                      <p className="mt-1 text-sm font-semibold text-slate-800">
-                        {new Date(project.startDate).toLocaleDateString(
-                          "en-GB",
-                          {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
-                      </p>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white">
+                    <Icons.Calendar />
+                  </div>
+                </div>
+              </div>
+
+              {/* Tasks */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      Tasks
+                    </p>
+
+                    <h3 className="mt-1 text-sm font-bold text-slate-900">
+                      {tasks.length}
+                    </h3>
+                  </div>
+
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+                    <Icons.Tasks />
+                  </div>
+                </div>
+              </div>
+
+              {/* Deadline */}
+              <div className="rounded-2xl border border-red-100 bg-red-50 p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-red-600">
+                      Deadline
+                    </p>
+
+                    <h3 className="mt-1 text-sm font-bold text-slate-900">
+                      {project.endDate
+                        ? new Date(project.endDate).toLocaleDateString(
+                            "en-GB",
+                            {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )
+                        : "--"}
+                    </h3>
+                  </div>
+
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500 text-white">
+                    <Icons.Alert />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* TIMELINE */}
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              {/* Header */}
+              <div className="mb-6 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-white">
+                  <Icons.Timeline />
+                </div>
+
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Project Timeline
+                  </h2>
+
+                  <p className="text-xs text-slate-500">
+                    Activity history & milestones
+                  </p>
+                </div>
+              </div>
+
+              {/* Timeline Body */}
+              <div className="relative">
+                {/* Line */}
+                <div className="absolute left-[15px] top-0 bottom-0 w-[2px] bg-slate-200" />
+
+                <div className="space-y-4">
+                  {/* CREATED */}
+                  {project.createdAt && (
+                    <div className="relative flex gap-4">
+                      <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white">
+                        <Icons.Plus />
+                      </div>
+
+                      <div className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                              Project Created
+                            </p>
+
+                            <h3 className="mt-1 text-sm font-semibold text-slate-800">
+                              {project.name}
+                            </h3>
+                          </div>
+
+                          <span className="text-xs font-medium text-slate-500">
+                            {new Date(project.createdAt).toLocaleDateString(
+                              "en-GB",
+                            )}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   )}
 
-                  {/* Sprints */}
-                  {sprints.map((sprint) => (
-                    <div key={sprint._id} className="relative pl-7">
-                      <div className="absolute -left-[9px] top-1 h-4 w-4 rounded-full border-4 border-white bg-blue-500 shadow-sm" />
-
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                        Sprint
-                      </p>
-
-                      <p className="mt-1 text-sm font-semibold text-slate-800">
-                        {sprint.name}
-                      </p>
-
-                      <p className="mt-1 text-xs text-slate-500">
-                        {sprint.startDate
-                          ? new Date(sprint.startDate).toLocaleDateString(
-                              "en-GB",
-                            )
-                          : "—"}{" "}
-                        →{" "}
-                        {sprint.endDate
-                          ? new Date(sprint.endDate).toLocaleDateString("en-GB")
-                          : "—"}
-                      </p>
-                    </div>
-                  ))}
-
-                  {/* Tasks */}
-                  {tasks.map((task) => (
-                    <div key={task._id} className="relative pl-7">
-                      <div className="absolute -left-[9px] top-1 h-4 w-4 rounded-full border-4 border-white bg-violet-500 shadow-sm" />
-
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                        Task Created
-                      </p>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-800">
-                          {task.title}
-                        </p>
-
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            task.status === "DONE"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : task.status === "IN_PROGRESS"
-                                ? "bg-blue-50 text-blue-700"
-                                : task.status === "QA_TESTING"
-                                  ? "bg-violet-50 text-violet-700"
-                                  : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {task.status?.replaceAll("_", " ")}
-                        </span>
+                  {/* START */}
+                  {project.startDate && (
+                    <div className="relative flex gap-4">
+                      <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                        <Icons.Flag />
                       </div>
 
-                      <p className="mt-1 text-xs text-slate-500">
-                        Due:{" "}
-                        {task.dueDate
-                          ? new Date(task.dueDate).toLocaleDateString("en-GB")
-                          : "No Date"}
-                      </p>
+                      <div className="flex-1 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600">
+                              Project Started
+                            </p>
+
+                            <h3 className="mt-1 text-sm font-semibold text-slate-800">
+                              Development Started
+                            </h3>
+                          </div>
+
+                          <span className="text-xs font-medium text-emerald-700">
+                            {new Date(project.startDate).toLocaleDateString(
+                              "en-GB",
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SPRINTS */}
+                  {(sprints || []).map((sprint) => (
+                    <div key={sprint._id} className="relative flex gap-4">
+                      <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500 text-white">
+                        <Icons.Calendar />
+                      </div>
+
+                      <div className="flex-1 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-blue-600">
+                              Sprint
+                            </p>
+
+                            <h3 className="mt-1 text-sm font-semibold text-slate-800">
+                              {sprint.name}
+                            </h3>
+                          </div>
+
+                          <span className="text-xs font-medium text-blue-700">
+                            {sprint.startDate
+                              ? new Date(sprint.startDate).toLocaleDateString(
+                                  "en-GB",
+                                )
+                              : "--"}
+                            {" → "}
+                            {sprint.endDate
+                              ? new Date(sprint.endDate).toLocaleDateString(
+                                  "en-GB",
+                                )
+                              : "--"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   ))}
 
-                  {/* Project End */}
+                  {/* TASKS */}
+                  {(tasks || []).map((task) => (
+                    <div key={task._id} className="relative flex gap-4">
+                      <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white">
+                        <Icons.Tasks />
+                      </div>
+
+                      <div className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-sm font-semibold text-slate-800">
+                                {task.title}
+                              </h3>
+
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  task.status === "DONE"
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : task.status === "IN_PROGRESS"
+                                      ? "bg-blue-100 text-blue-700"
+                                      : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {task.status?.replaceAll("_", " ")}
+                              </span>
+                            </div>
+
+                            {task.description && (
+                              <p className="mt-1 line-clamp-1 text-xs text-slate-500">
+                                {task.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="text-right">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                              Created
+                            </p>
+
+                            <p className="mt-1 text-xs font-medium text-slate-600">
+                              {task.createdAt
+                                ? new Date(task.createdAt).toLocaleDateString(
+                                    "en-GB",
+                                  )
+                                : "--"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* DEADLINE */}
                   {project.endDate && (
-                    <div className="relative pl-7">
-                      <div className="absolute -left-[9px] top-1 h-4 w-4 rounded-full border-4 border-white bg-red-500 shadow-sm" />
+                    <div className="relative flex gap-4">
+                      <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500 text-white">
+                        <Icons.Alert />
+                      </div>
 
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                        Deadline
-                      </p>
+                      <div className="flex-1 rounded-2xl border border-red-100 bg-red-50 px-4 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-red-600">
+                              Deadline
+                            </p>
 
-                      <p className="mt-1 text-sm font-semibold text-slate-800">
-                        {new Date(project.endDate).toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </p>
+                            <h3 className="mt-1 text-sm font-semibold text-slate-800">
+                              Final Delivery Date
+                            </h3>
+                          </div>
+
+                          <span className="text-xs font-medium text-red-700">
+                            {new Date(project.endDate).toLocaleDateString(
+                              "en-GB",
+                            )}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1751,7 +1673,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               </div>
               {teamMembers.length === 0 ? (
                 <div className="p-12 text-center text-slate-500">
-                  <Icon.Users className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                  <Icons.User className="w-12 h-12 text-slate-300 mx-auto mb-4" />
                   <p className="text-lg font-semibold">No team members yet</p>
                   <p className="text-sm mt-1">
                     Add members to collaborate on this project
@@ -1825,7 +1747,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                       {/* Header */}
                                       <div className="flex items-start gap-3">
                                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                                          <Icon.Alert />
+                                          <Icons.Alert />
                                         </div>
 
                                         <div className="flex-1">
@@ -1872,7 +1794,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                 className="rounded-lg p-1.5 text-red-500 transition hover:bg-red-50"
                                 title="Remove from project"
                               >
-                                <Icon.X />
+                                <Icons.X />
                               </button>
                             </td>
                           )}
@@ -1986,7 +1908,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               (t) => new Date(t.dueDate) < today && t.status !== "DONE",
             ).length > 0 && (
               <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-xs text-red-700">
-                <Icon.Alert />
+                <Icons.Alert />
                 <span className="font-bold">
                   {
                     tasks.filter(
@@ -2014,473 +1936,634 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
           </div>
         )}
         {/* ── SETTINGS ───────────────────────────────────────────────────── */}
+
         {activeTab === "edit" && (
-          <div className="max-w-2xl space-y-6">
-            {/* Success message */}
+          <div
+            className="space-y-5"
+            style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
+          >
+            {/* ── Success toast ─────────────────────────────────────────────── */}
             {saveSuccess && (
-              <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-lg text-xs font-medium">
-                <Icon.Check />
-                Project saved successfully!
+              <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-sm font-semibold shadow-sm">
+                <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-white shrink-0">
+                  <Icons.Check />
+                </div>
+                Project updated successfully!
               </div>
             )}
 
-            {/* ⚠️ DANGER: Delete Project */}
-            {isLead && (
-              <div className="bg-red-50 border border-red-200 rounded-xl p-5">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
-                    <Icon.X />
+            {/* ══════════════════════════════════════════════════════════════════
+        TWO-COLUMN GRID  ·  left = form  ·  right = team panel
+    ══════════════════════════════════════════════════════════════════ */}
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-5 items-start">
+              {/* ── LEFT — Edit form ──────────────────────────────────────── */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                {/* Card header */}
+                <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100 bg-slate-50">
+                  <div className="w-9 h-9 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
+                    <Icons.Edit />
                   </div>
                   <div>
-                    <h3 className="font-bold text-red-800 text-sm">
-                      Delete Project
-                    </h3>
-                    <p className="text-xs text-red-700 mt-1">
-                      This action cannot be undone. All associated sprints and
-                      tasks will also be deleted.
+                    <p className="text-sm font-bold text-slate-900">
+                      Edit Project
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Update project details, timeline and leadership
                     </p>
                   </div>
                 </div>
-                <button
-                  onClick={() => {
-                    toast.custom((t) => (
-                      <div className="w-[380px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
-                        {/* Header */}
-                        <div className="flex items-start gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                            <Icon.Alert />
-                          </div>
 
-                          <div className="flex-1">
-                            <h3 className="text-sm font-bold text-slate-800">
-                              Delete Project
-                            </h3>
+                {/* Form body */}
+                <div className="p-6 space-y-5">
+                  {/* Row 1 — Name + Status */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                        Project Name <span className="text-red-400">*</span>
+                      </label>
+                      <input
+                        className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent placeholder-slate-400 transition-all hover:border-slate-300 hover:bg-white"
+                        value={projectForm.name}
+                        onChange={(e) =>
+                          setProjectForm({
+                            ...projectForm,
+                            name: e.target.value,
+                          })
+                        }
+                        placeholder="e.g. Website Redesign"
+                      />
+                    </div>
 
-                            <p className="mt-1 text-xs text-slate-500 leading-5">
-                              Delete{" "}
-                              <span className="font-semibold text-slate-700">
-                                "{project.name}"
-                              </span>{" "}
-                              permanently?
-                            </p>
-
-                            <p className="mt-1 text-[11px] text-red-500 font-medium">
-                              This action cannot be undone.
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="mt-4 flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => toast.dismiss(t)}
-                            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
-                          >
-                            Cancel
-                          </button>
-
-                          <button
-                            onClick={async () => {
-                              toast.dismiss(t);
-
-                              try {
-                                await API.delete(`/projects/${project._id}`);
-
-                                toast.success("Project deleted successfully!");
-
-                                setTimeout(() => {
-                                  window.location.href = "/projects";
-                                }, 800);
-                              } catch (e) {
-                                toast.error(
-                                  e.response?.data?.message ||
-                                    "Failed to delete project",
-                                );
-                              }
-                            }}
-                            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
-                          >
-                            Delete
-                          </button>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                        Status
+                      </label>
+                      <div className="relative">
+                        <select
+                          className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white pr-9"
+                          value={projectForm.status}
+                          onChange={(e) =>
+                            setProjectForm({
+                              ...projectForm,
+                              status: e.target.value,
+                            })
+                          }
+                        >
+                          <option>Planning</option>
+                          <option>Active</option>
+                          <option>Completed</option>
+                        </select>
+                        {/* Status color dot */}
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                          <div
+                            className={`w-2 h-2 rounded-full ${
+                              projectForm.status === "Active"
+                                ? "bg-emerald-500"
+                                : projectForm.status === "Planning"
+                                  ? "bg-violet-500"
+                                  : "bg-slate-400"
+                            }`}
+                          />
                         </div>
                       </div>
-                    ));
-                  }}
-                  className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold py-3 px-4 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.98]"
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6l-1 14H6L5 6" />
-                    <path d="M10 11v6" />
-                    <path d="M14 11v6" />
-                    <path d="M9 6V4h6v2" />
-                  </svg>
-                  Permanently Delete Project
-                </button>
+                    </div>
+                  </div>
+
+                  {/* Row 2 — Priority + Project Lead */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                        Priority
+                      </label>
+                      <div className="relative">
+                        <select
+                          className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white pr-9"
+                          value={projectForm.priority}
+                          onChange={(e) =>
+                            setProjectForm({
+                              ...projectForm,
+                              priority: e.target.value,
+                            })
+                          }
+                        >
+                          <option>Low</option>
+                          <option>Medium</option>
+                          <option>High</option>
+                        </select>
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                          <div
+                            className={`w-2 h-2 rounded-full ${
+                              projectForm.priority === "High"
+                                ? "bg-red-500"
+                                : projectForm.priority === "Medium"
+                                  ? "bg-amber-500"
+                                  : "bg-green-500"
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                        Project Lead
+                      </label>
+                      <select
+                        className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white"
+                        value={projectForm.projectLead}
+                        onChange={(e) =>
+                          setProjectForm({
+                            ...projectForm,
+                            projectLead: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="">No lead assigned</option>
+                        {projectUsers
+                          ?.filter((u) => ["PM", "ADMIN"].includes(u.role))
+                          ?.map((u) => (
+                            <option key={u._id} value={u._id}>
+                              {u.name} · {u.role}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Row 3 — Dates */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                        Start Date
+                      </label>
+                      <div className="relative">
+                        <svg
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect
+                            x="3"
+                            y="4"
+                            width="18"
+                            height="18"
+                            rx="2"
+                            ry="2"
+                          />
+                          <line x1="16" y1="2" x2="16" y2="6" />
+                          <line x1="8" y1="2" x2="8" y2="6" />
+                          <line x1="3" y1="10" x2="21" y2="10" />
+                        </svg>
+                        <input
+                          type="date"
+                          className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent transition-all hover:border-slate-300 hover:bg-white"
+                          value={projectForm.startDate}
+                          onChange={(e) =>
+                            setProjectForm({
+                              ...projectForm,
+                              startDate: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                        End Date
+                      </label>
+                      <div className="relative">
+                        <svg
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect
+                            x="3"
+                            y="4"
+                            width="18"
+                            height="18"
+                            rx="2"
+                            ry="2"
+                          />
+                          <line x1="16" y1="2" x2="16" y2="6" />
+                          <line x1="8" y1="2" x2="8" y2="6" />
+                          <line x1="3" y1="10" x2="21" y2="10" />
+                        </svg>
+                        <input
+                          type="date"
+                          className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent transition-all hover:border-slate-300 hover:bg-white"
+                          value={projectForm.endDate}
+                          onChange={(e) =>
+                            setProjectForm({
+                              ...projectForm,
+                              endDate: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                      Description
+                    </label>
+                    <textarea
+                      rows="5"
+                      className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent placeholder-slate-400 resize-none transition-all hover:border-slate-300 hover:bg-white leading-relaxed"
+                      placeholder="Describe project goals, objectives and deliverables…"
+                      value={projectForm.description}
+                      onChange={(e) =>
+                        setProjectForm({
+                          ...projectForm,
+                          description: e.target.value,
+                        })
+                      }
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1 text-right">
+                      {projectForm.description?.length || 0} chars
+                    </p>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="border-t border-slate-100" />
+
+                  {/* Action buttons */}
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={handleSaveProject}
+                      disabled={saving || !projectForm.name?.trim()}
+                      className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold py-3 rounded-xl transition-all shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
+                    >
+                      {saving ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Saving…
+                        </>
+                      ) : (
+                        <>
+                          <Icons.Save />
+                          Update Project
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => {
+                        populateForm(project);
+                        setEditingProject(false);
+                      }}
+                      disabled={saving}
+                      className="px-5 py-3 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
               </div>
-            )}
 
-            {/* Project Edit Form */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                  <Icon.Edit />
-                  Edit Project Details
-                </h3>
-              </div>
+         {/* ── RIGHT SIDE ───────────────────────────────────── */}
+<div className="space-y-4">
+  {/* ================================================= */}
+  {/* CURRENT TEAM */}
+  {/* ================================================= */}
+  <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+    {/* Header */}
+    <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500 text-white">
+          <Icons.Team />
+        </div>
 
-              <div className="p-5 space-y-4">
-                {/* Inline Edit Form */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Field label="Project Name *">
-                    <input
-                      className={inputCls}
-                      value={projectForm.name}
-                      onChange={(e) =>
-                        setProjectForm({ ...projectForm, name: e.target.value })
-                      }
-                    />
-                  </Field>
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">
+            Current Team
+          </h3>
 
-                  <Field label="Status">
-                    <select
-                      className={inputCls}
-                      value={projectForm.status}
-                      onChange={(e) =>
-                        setProjectForm({
-                          ...projectForm,
-                          status: e.target.value,
-                        })
-                      }
+          <p className="text-[11px] text-slate-500">
+            Active project members
+          </p>
+        </div>
+      </div>
+
+      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+        {teamMembers.length}
+      </span>
+    </div>
+
+    {usersLoading ? (
+      <div className="flex items-center justify-center py-12">
+        <div className="h-5 w-5 rounded-full border-2 border-slate-200 border-t-slate-900 animate-spin" />
+      </div>
+    ) : (
+      <div className="p-4">
+        {/* SEARCH */}
+        <div className="relative mb-4">
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <Icons.Search />
+          </div>
+
+          <input
+            type="text"
+            placeholder="Search team..."
+            value={teamSearch}
+            onChange={(e) => setTeamSearch(e.target.value)}
+            className="h-10 w-full rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-200"
+          />
+        </div>
+
+        {/* MEMBERS */}
+        <div className="space-y-2 max-h-[320px] overflow-y-auto">
+          {teamMembers
+            .filter((m) =>
+              m.name
+                .toLowerCase()
+                .includes(teamSearch.toLowerCase()),
+            )
+            .map((member) => (
+              <div
+                key={member._id}
+                className="flex items-center justify-between rounded-2xl border border-emerald-100 bg-emerald-50 px-3 py-2.5"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* Avatar */}
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-800">
+                    {member.name.charAt(0).toUpperCase()}
+                  </div>
+
+                  {/* Info */}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-800">
+                      {member.name}
+                    </p>
+
+                    <span
+                      className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold ${roleColor(
+                        member.role,
+                      )}`}
                     >
-                      <option>Planning</option>
-                      <option>Active</option>
-                      <option>Completed</option>
-                    </select>
-                  </Field>
-
-                  <Field label="Priority">
-                    <select
-                      className={inputCls}
-                      value={projectForm.priority}
-                      onChange={(e) =>
-                        setProjectForm({
-                          ...projectForm,
-                          priority: e.target.value,
-                        })
-                      }
-                    >
-                      <option>Low</option>
-                      <option>Medium</option>
-                      <option>High</option>
-                    </select>
-                  </Field>
-
-                  <Field label="Project Lead">
-                    <select
-                      className={inputCls}
-                      value={projectForm.projectLead}
-                      onChange={(e) =>
-                        setProjectForm({
-                          ...projectForm,
-                          projectLead: e.target.value,
-                        })
-                      }
-                    >
-                      <option value="">No lead assigned</option>
-                      {projectUsers
-                        ?.filter((u) => ["PM", "ADMIN"].includes(u.role))
-                        ?.map((u) => (
-                          <option key={u._id} value={u._id}>
-                            {u.name} ({u.role})
-                          </option>
-                        ))}
-                    </select>
-                  </Field>
-
-                  <Field label="Start Date">
-                    <input
-                      type="date"
-                      className={inputCls}
-                      value={projectForm.startDate}
-                      onChange={(e) =>
-                        setProjectForm({
-                          ...projectForm,
-                          startDate: e.target.value,
-                        })
-                      }
-                    />
-                  </Field>
-
-                  <Field label="End Date">
-                    <input
-                      type="date"
-                      className={inputCls}
-                      value={projectForm.endDate}
-                      onChange={(e) =>
-                        setProjectForm({
-                          ...projectForm,
-                          endDate: e.target.value,
-                        })
-                      }
-                    />
-                  </Field>
+                      {member.role}
+                    </span>
+                  </div>
                 </div>
 
-                <Field label="Description">
-                  <textarea
-                    rows="4"
-                    className={`${inputCls} resize-none`}
-                    placeholder="Describe the project goals and deliverables..."
-                    value={projectForm.description}
-                    onChange={(e) =>
-                      setProjectForm({
-                        ...projectForm,
-                        description: e.target.value,
-                      })
-                    }
-                  />
-                </Field>
+                {/* Remove */}
+                <button
+                  onClick={() =>
+                    toggleTeamMember(member._id)
+                  }
+                  disabled={teamUpdating[member._id]}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-red-100 text-red-500 hover:bg-red-200"
+                >
+                  {teamUpdating[member._id] ? (
+                    <div className="h-3 w-3 rounded-full border-2 border-red-400 border-t-transparent animate-spin" />
+                  ) : (
+                    <Icons.X />
+                  )}
+                </button>
+              </div>
+            ))}
 
-                {/* Action Buttons */}
-                <div className="flex gap-3 pt-2">
-                  <button
-                    onClick={handleSaveProject}
-                    disabled={saving || !projectForm.name.trim()}
-                    className="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3 px-6 rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {saving ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Saving...
-                      </>
+          {teamMembers.length === 0 && (
+            <div className="py-6 text-center text-xs text-slate-400">
+              No team members found
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+  </div>
+
+  {/* ================================================= */}
+  {/* ADD MEMBERS */}
+  {/* ================================================= */}
+  <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+    {/* Header */}
+    <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500 text-white">
+          <Icons.Employees />
+        </div>
+
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">
+            Add Members
+          </h3>
+
+          <p className="text-[11px] text-slate-500">
+            Invite users to project
+          </p>
+        </div>
+      </div>
+
+      <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-bold text-blue-700">
+        {
+          projectUsers.filter(
+            (u) => !selectedUsers.includes(u._id),
+          ).length
+        }
+      </span>
+    </div>
+
+    <div className="p-4">
+      {/* SEARCH */}
+      <div className="relative mb-4">
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+          <Icons.Search />
+        </div>
+
+        <input
+          type="text"
+          placeholder="Search users..."
+          value={memberSearch}
+          onChange={(e) =>
+            setMemberSearch(e.target.value)
+          }
+          className="h-10 w-full rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200"
+        />
+      </div>
+
+      {/* USERS */}
+      <div className="grid grid-cols-3 gap-2 max-h-[340px] overflow-y-auto">
+        {projectUsers
+          .filter(
+            (u) =>
+              !selectedUsers.includes(u._id) &&
+              u.name
+                .toLowerCase()
+                .includes(memberSearch.toLowerCase()),
+          )
+          .map((u) => (
+            <button
+              key={u._id}
+              onClick={() => toggleTeamMember(u._id)}
+              disabled={teamUpdating[u._id]}
+              className="rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-blue-300 hover:bg-blue-50"
+            >
+              <div className="flex flex-col items-center text-center">
+                {/* Avatar */}
+                <div className="relative">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-100 text-sm font-bold text-slate-800">
+                    {u.name.charAt(0).toUpperCase()}
+                  </div>
+
+                  <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white">
+                    {teamUpdating[u._id] ? (
+                      <div className="h-2.5 w-2.5 rounded-full border border-white border-t-transparent animate-spin" />
                     ) : (
-                      <>
-                        <Icon.Save />
-                        Update Project
-                      </>
+                      <Icons.Plus />
                     )}
-                  </button>
+                  </div>
+                </div>
+
+                {/* Info */}
+                <p className="mt-2 truncate text-xs font-semibold text-slate-800">
+                  {u.name}
+                </p>
+
+                <span
+                  className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold ${roleColor(
+                    u.role,
+                  )}`}
+                >
+                  {u.role}
+                </span>
+              </div>
+            </button>
+          ))}
+      </div>
+
+      {/* EMPTY */}
+      {projectUsers.filter(
+        (u) => !selectedUsers.includes(u._id),
+      ).length === 0 && (
+        <div className="py-6 text-center text-xs text-slate-400">
+          All users already added
+        </div>
+      )}
+    </div>
+  </div>
+</div>
+            </div>
+
+            {/* ══════════════════════════════════════════════════════════════════
+        DANGER ZONE  (full width, below the two columns)
+    ══════════════════════════════════════════════════════════════════ */}
+            {isLead && (
+              <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
+                <div className="flex items-center gap-3 px-6 py-4 border-b border-red-100 bg-red-50/60">
+                  <div className="w-9 h-9 bg-red-100 rounded-xl flex items-center justify-center text-red-600 shrink-0">
+                    <Icons.Alert />
+                  </div>
+                </div>
+
+                <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">
+                      Delete this project
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xl">
+                      Permanently removes the project, all sprints, tasks,
+                      activity logs and member assignments.
+                      <span className="font-semibold text-red-600">
+                        {" "}
+                        This cannot be undone.
+                      </span>
+                    </p>
+                  </div>
 
                   <button
                     onClick={() => {
-                      populateForm(project);
-                      setEditingProject(false);
+                      toast.custom(
+                        (t) => (
+                          <div
+                            className="w-[360px] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+                            style={{
+                              fontFamily:
+                                "'DM Sans','Helvetica Neue',sans-serif",
+                            }}
+                          >
+                            {/* Modal header */}
+                            <div className="px-5 py-4 bg-red-50 border-b border-red-100 flex items-center gap-3">
+                              <div className="w-9 h-9 bg-red-100 rounded-xl flex items-center justify-center text-red-600 shrink-0">
+                                <Icons.Alert />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-slate-900">
+                                  Delete Project?
+                                </p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  This action cannot be reversed
+                                </p>
+                              </div>
+                            </div>
+                            {/* Modal body */}
+                            <div className="px-5 py-4">
+                              <p className="text-sm text-slate-600 leading-relaxed">
+                                You are about to permanently delete{" "}
+                                <span className="font-bold text-slate-900">
+                                  "{project.name}"
+                                </span>
+                                . All sprints, tasks and data will be lost.
+                              </p>
+                            </div>
+                            {/* Modal footer */}
+                            <div className="px-5 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+                              <button
+                                onClick={() => toast.dismiss(t)}
+                                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  toast.dismiss(t);
+                                  try {
+                                    await API.delete(
+                                      `/projects/${project._id}`,
+                                    );
+                                    toast.success("Project deleted");
+                                    setTimeout(() => {
+                                      window.location.href = "/projects";
+                                    }, 800);
+                                  } catch (e) {
+                                    toast.error(
+                                      e.response?.data?.message ||
+                                        "Failed to delete project",
+                                    );
+                                  }
+                                }}
+                                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 transition shadow-sm"
+                              >
+                                Delete Permanently
+                              </button>
+                            </div>
+                          </div>
+                        ),
+                        { duration: Infinity },
+                      );
                     }}
-                    disabled={saving}
-                    className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-lg transition"
+                    className="shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-red-600 bg-red-50 border border-red-200 hover:bg-red-100 hover:border-red-300 transition active:scale-[0.98]"
                   >
-                    Cancel
+                    <Icons.Alert />
+                    Delete Project
                   </button>
                 </div>
               </div>
-            </div>
-
-            {/* 👇 Employee Management Section */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                  <Icon.Users />
-                  Manage Team & Employees
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Add/remove team members. Employees have special task
-                  assignment permissions.
-                </p>
-              </div>
-
-              {usersLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <div className="w-6 h-6 border-2 border-slate-900/50 border-t-slate-900 rounded-full animate-spin" />
-                  <span className="ml-2 text-sm text-slate-500">
-                    Loading team...
-                  </span>
-                </div>
-              ) : (
-                <div className="p-5">
-                  {/* Current Team */}
-                  <div className="mb-6">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-3 flex items-center gap-2">
-                      <Icon.Users /> Current Team ({teamMembers.length})
-                    </h4>
-                    {teamMembers.length === 0 ? (
-                      <div className="text-center py-8 bg-slate-50 rounded-lg border-2 border-dashed border-slate-200">
-                        <Icon.Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                        <p className="text-slate-500">No team members</p>
-                        <p className="text-xs text-slate-400">
-                          Add members below
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {teamMembers.map((member) => (
-                          <div
-                            key={member._id}
-                            className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border hover:bg-slate-100 transition"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-slate-200 to-slate-300 flex items-center justify-center">
-                                <span className="font-semibold text-slate-700 text-sm">
-                                  {member.name.charAt(0).toUpperCase()}
-                                </span>
-                              </div>
-                              <div>
-                                <p className="font-medium text-slate-800 text-sm">
-                                  {member.name}
-                                </p>
-                                <span
-                                  className={`text-xs px-2 py-1 rounded-full font-medium ${roleColor(member.role)}`}
-                                >
-                                  {member.role}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => {
-                                toast.custom((t) => (
-                                  <div className="w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
-                                    {/* Header */}
-                                    <div className="flex items-start gap-3">
-                                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                                        <Icon.Alert />
-                                      </div>
-
-                                      <div className="flex-1">
-                                        <h3 className="text-sm font-bold text-slate-800">
-                                          Remove Member
-                                        </h3>
-
-                                        <p className="mt-1 text-xs leading-5 text-slate-500">
-                                          Remove{" "}
-                                          <span className="font-semibold text-slate-700">
-                                            {member.name}
-                                          </span>{" "}
-                                          from this project?
-                                        </p>
-
-                                        <p className="mt-1 text-[11px] text-slate-400">
-                                          They can be added again later.
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    {/* Actions */}
-                                    <div className="mt-4 flex items-center justify-end gap-2">
-                                      <button
-                                        onClick={() => toast.dismiss(t)}
-                                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
-                                      >
-                                        Cancel
-                                      </button>
-
-                                      <button
-                                        onClick={() => {
-                                          toast.dismiss(t);
-                                          toggleTeamMember(member._id);
-                                        }}
-                                        className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 transition"
-                                      >
-                                        Remove
-                                      </button>
-                                    </div>
-                                  </div>
-                                ));
-                              }}
-                              disabled={teamUpdating[member._id]}
-                              className="ml-auto rounded-full bg-red-100 p-1.5 text-red-600 transition hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-50"
-                              title={
-                                teamUpdating[member._id]
-                                  ? "Updating..."
-                                  : "Remove from project"
-                              }
-                            >
-                              {teamUpdating[member._id] ? (
-                                <div className="mx-auto h-3 w-3 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
-                              ) : (
-                                <Icon.X />
-                              )}
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Available Users */}
-                  <div>
-                    <h4 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-                        <Icon.Users />
-                      </span>
-                      Add New Members (
-                      {
-                        projectUsers.filter(
-                          (u) => !selectedUsers.includes(u._id),
-                        ).length
-                      }
-                      )
-                    </h4>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-                      {projectUsers
-                        .filter((u) => !selectedUsers.includes(u._id))
-                        .map((u) => (
-                          <button
-                            key={u._id}
-                            onClick={() => toggleTeamMember(u._id)}
-                            disabled={teamUpdating[u._id]}
-                            className="group relative p-3 bg-gradient-to-br from-emerald-50 to-blue-50 border border-slate-200 hover:border-slate-300 rounded-lg hover:shadow-md transition-all hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed disabled:group-hover:scale-100"
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-r from-slate-200 group-hover:from-emerald-200 flex items-center justify-center">
-                                <span className="font-bold text-slate-700 text-xs">
-                                  {u.name.charAt(0).toUpperCase()}
-                                </span>
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="font-medium text-slate-800 text-xs truncate">
-                                  {u.name}
-                                </p>
-                                <span
-                                  className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${roleColor(u.role)}`}
-                                >
-                                  {u.role}
-                                </span>
-                              </div>
-                            </div>
-                            {teamUpdating[u._id] ? (
-                              <div className="absolute -top-1 -right-1 w-5 h-5 bg-blue-500 text-white rounded-full flex items-center justify-center">
-                                <div className="w-2.5 h-2.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                              </div>
-                            ) : (
-                              <div className="absolute -top-1 -right-1 w-5 h-5 bg-emerald-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-                                <Icon.Plus />
-                              </div>
-                            )}
-                          </button>
-                        ))}
-                      {projectUsers.filter(
-                        (u) => !selectedUsers.includes(u._id),
-                      ).length === 0 && (
-                        <div className="col-span-full text-center py-8 text-slate-400">
-                          <p className="text-sm">
-                            ✅ All available users added
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
           </div>
         )}
       </div>

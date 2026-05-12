@@ -208,12 +208,32 @@ export const getSprints = async (req, res) => {
       .populate("projectId", "name")
       .sort({ createdAt: -1 });
 
-    // RBAC:
-    if (
-      req.user.role !== "ADMIN" &&
-      req.user.role !== "PM"
-    ) {
-      // Only assigned/member projects
+    // RBAC: Filter sprints based on user role and project access
+    if (req.user.role === "PM") {
+      // PM can see sprints in projects they lead, created, or are team members of
+      const pmProjects = await Project.find({
+        $or: [
+          { createdBy: req.user.id },
+          { projectLead: req.user.id },
+          { teamMembers: req.user.id },
+        ],
+      }).select("_id");
+
+      const allowedIds = pmProjects.map((p) => p._id.toString());
+
+      sprints = sprints.filter((s) =>
+        allowedIds.includes(s.projectId?._id?.toString() || s.projectId?.toString())
+      );
+
+      // If specific projectId requested, verify PM has access
+      if (projectId && !allowedIds.includes(projectId)) {
+        return res.status(403).json({
+          success: false,
+          message: "Access denied. You are not assigned to this project.",
+        });
+      }
+    } else if (req.user.role !== "ADMIN") {
+      // Non-admin, non-PM users (Developer, QA, Business User)
       const projects = await Project.find({
         $or: [
           { createdBy: req.user.id },
@@ -222,15 +242,10 @@ export const getSprints = async (req, res) => {
         ],
       }).select("_id");
 
-      const allowedIds = projects.map((p) =>
-        p._id.toString()
-      );
+      const allowedIds = projects.map((p) => p._id.toString());
 
       sprints = sprints.filter((s) =>
-        allowedIds.includes(
-          s.projectId?._id?.toString() ||
-          s.projectId?.toString()
-        )
+        allowedIds.includes(s.projectId?._id?.toString() || s.projectId?.toString())
       );
     }
 

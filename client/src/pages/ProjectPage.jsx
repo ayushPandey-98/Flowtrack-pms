@@ -175,6 +175,27 @@ function getPriorityVariant(p) {
   return m[p] || "default";
 }
 
+function getUserName(value, users) {
+  if (!value) return "";
+  if (typeof value === "object") {
+    return value.name || users.find((u) => u._id === value._id)?.name || "";
+  }
+  return users.find((u) => u._id === value)?.name || "";
+}
+
+function formatProjectDate(value) {
+  if (!value) return "Not set";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not set";
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 // ── Field wrapper ─────────────────────────────────────────────────────────────
 function Field({ label, error, children }) {
   return (
@@ -634,7 +655,10 @@ export default function ProjectsPage({ onRefresh }) {
       ) : (
         <div className="grid  grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {projects.map((p) => {
-            const lead = users.find((u) => u._id === p.projectLead);
+            const leadName = getUserName(p.projectLead, users);
+            const leadInitial = leadName?.charAt(0)?.toUpperCase() || "N";
+            const startDate = formatProjectDate(p.startDate);
+            const endDate = formatProjectDate(p.endDate);
 
             return (
               <div key={p._id} className="relative">
@@ -682,7 +706,7 @@ export default function ProjectsPage({ onRefresh }) {
                     {/* Lead */}
                     <div className="mt-4 flex items-center gap-2">
                       <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-[11px] font-semibold text-slate-600">
-                        {lead?.name?.charAt(0) || "N"}
+                        {leadInitial}
                       </div>
 
                       <div className="min-w-0">
@@ -690,11 +714,33 @@ export default function ProjectsPage({ onRefresh }) {
                           Lead
                         </p>
                         <p className="text-xs font-medium text-slate-700 truncate">
-                          {lead?.name || "Not Assigned"}
+                          {leadName || "Not Assigned"}
                         </p>
                       </div>
                     </div>
-                    
+
+                    {/* Timeline */}
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-400">
+                          <Icon.Calendar />
+                          Start
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                          {startDate}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-400">
+                          <Icon.Calendar />
+                          End
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                          {endDate}
+                        </p>
+                      </div>
+                    </div>
 
                     {/* Footer */}
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
