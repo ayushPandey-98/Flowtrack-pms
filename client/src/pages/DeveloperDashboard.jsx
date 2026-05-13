@@ -183,15 +183,20 @@ export default function DeveloperDashboard() {
     // For self-created tasks, allow all statuses
     const isSelfCreated =
       task?.createdBy?._id === user?._id || task?.createdBy === user?._id;
+    const isDone = value === "DONE";
     const options = isSelfCreated
       ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
+      : isDone
+      ? ["DONE"]
       : ["TODO", "IN_PROGRESS", "QA_TESTING"];
+    const isDisabled = !isSelfCreated && isDone;
 
     return (
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`text-[11px] font-semibold border rounded px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-6 bg-white ${colors[value] || colors.TODO}`}
+        disabled={isDisabled}
+        className={`text-[11px] font-semibold border rounded px-2 py-1 ${isDisabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"} focus:outline-none appearance-none pr-6 bg-white ${colors[value] || colors.TODO}`}
         style={{
           backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
           backgroundPosition: "right 0.5rem center",
@@ -395,7 +400,12 @@ const handleLogout = () => {
   );
 };
 
-  const today = new Date();
+  const toDay = (d) => {
+    const x = new Date(d);
+    return new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  };
+
+  const today = toDay(new Date());
   const metrics = {
     total: tasks.length,
     done: tasks.filter((t) => t.status === "DONE").length,
@@ -403,7 +413,11 @@ const handleLogout = () => {
     qaTesting: tasks.filter((t) => t.status === "QA_TESTING").length,
     todo: tasks.filter((t) => t.status === "TODO").length,
     overdue: tasks.filter(
-      (t) => new Date(t.dueDate) < today && t.status !== "DONE",
+      (t) => {
+        if (!t.dueDate) return false;
+        const dueDay = toDay(t.dueDate);
+        return dueDay < today && t.status !== "DONE";
+      },
     ).length,
     rate:
       tasks.length > 0
@@ -858,23 +872,86 @@ const handleLogout = () => {
             <>
               <div className="max-w-6xl">
                 {loading ? (
-                  <div className="flex items-center justify-center py-16">
+                  <div className="flex items-center justify-center py-12">
                     <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
                   </div>
                 ) : (
                   <>
-                    {/* Create Task Button */}
-                    {userProjects.length > 0 && (
-                      <div className="mb-6 right-0 flex justify-end">
-                        <button
-                          onClick={() => setShowCreateModal(true)}
-                          className="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 transition shadow-sm"
-                        >
-                          <Icons.Plus />
-                          Create Task
-                        </button>
-                      </div>
-                    )}
+                    {/* Create Task Button + Refresh */}
+             {/* Top Actions */}
+<div className="mb-2 flex items-center justify-end gap-2">
+  
+  {/* Refresh */}
+  <button
+    onClick={async () => {
+      try {
+        setLoading(true);
+
+        const tasksRes = await API.get("/tasks");
+
+        const allTasks =
+          tasksRes.data?.data ||
+          tasksRes.data ||
+          [];
+
+        const employeeTasks = allTasks.filter(
+          (task) => {
+            const assigneeIds =
+              task.assignees?.map((a) =>
+                typeof a === "object"
+                  ? a._id
+                  : a,
+              ) || [];
+
+            const createdById =
+              typeof task.createdBy === "object"
+                ? task.createdBy?._id
+                : task.createdBy;
+
+            return (
+              assigneeIds.includes(user?._id) ||
+              createdById === user?._id
+            );
+          },
+        );
+
+        setTasks(employeeTasks);
+      } catch (err) {
+        console.error(
+          "Failed to refresh tasks:",
+          err,
+        );
+      } finally {
+        setLoading(false);
+      }
+    }}
+    disabled={loading}
+    title="Refresh Tasks"
+    className="flex h-10 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+  >
+    <div
+      className={`transition ${
+        loading ? "animate-spin" : ""
+      }`}
+    >
+      <Icons.Refresh />
+    </div>
+
+    Refresh
+  </button>
+
+  {/* Create */}
+  {userProjects.length > 0 && (
+    <button
+      onClick={() => setShowCreateModal(true)}
+      className="flex h-10 items-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+    >
+      <Icons.Plus />
+      Create Task
+    </button>
+  )}
+</div>
+
 
                     {/* Empty State */}
                     {tasks.length === 0 ? (
@@ -964,9 +1041,12 @@ const handleLogout = () => {
 
                             <tbody className="divide-y divide-slate-50">
                               {tasks.map((task) => {
-                                const isOverdue =
-                                  new Date(task.dueDate) < today &&
-                                  task.status !== "DONE";
+                                const isOverdue = (() => {
+                                  if (!task.dueDate) return false;
+                                  const dueDay = toDay(task.dueDate);
+                                  return dueDay < today &&
+                                    task.status !== "DONE";
+                                })();
 
                                 const isSelfCreated =
                                   task?.createdBy?._id === user?._id ||

@@ -46,11 +46,21 @@ export const createTask = async (req, res) => {
       });
     }
 
-    const invalid = users.filter((u) => u.role === "ADMIN" || u.role === "PM");
+    // Allow ADMIN/PM to assign tasks to themselves, but not to other ADMIN/PM users
+    const invalid = users.filter((u) => {
+      if (u.role === "ADMIN" || u.role === "PM") {
+        // Allow only if they're assigning the task to themselves
+        // Use .equals() for proper MongoDB ObjectId comparison
+        const isSelfAssignment = u._id.equals(req.user.id);
+        return !isSelfAssignment; // Invalid if NOT self-assignment
+      }
+      return false; // DEVELOPER/QA are always valid
+    });
 
     if (invalid.length > 0) {
       return res.status(400).json({
-        message: "Invalid assignees: Must be DEVELOPER / QA / BUSINESS_USER",
+        message:
+          "Invalid assignees: ADMIN/PM can only assign tasks to themselves. Other assignees must be DEVELOPER / QA / BUSINESS_USER",
       });
     }
 
@@ -63,7 +73,8 @@ export const createTask = async (req, res) => {
     if (req.user.role === "DEVELOPER" || req.user.role === "QA") {
       if (!project.teamMembers.includes(req.user.id)) {
         return res.status(403).json({
-          message: "Access denied: You can only create tasks in projects you are assigned to",
+          message:
+            "Access denied: You can only create tasks in projects you are assigned to",
         });
       }
     }
@@ -108,9 +119,15 @@ export const createTask = async (req, res) => {
     ]);
 
     // 🔔 NOTIFICATION: Notify assignees + PM about new task
-    const { default: createNotification } = await import("../utils/createNotification.js");
-    const { getNotificationTargets } = await import("../utils/notificationTargets.js");
-    const targetUserIds = await getNotificationTargets(task.projectId._id, task._id, 'taskCreated');
+    const { default: createNotification } =
+      await import("../utils/createNotification.js");
+    const { getNotificationTargets } =
+      await import("../utils/notificationTargets.js");
+    const targetUserIds = await getNotificationTargets(
+      task.projectId._id,
+      task._id,
+      "taskCreated",
+    );
     await createNotification({
       title: `New Task Created: ${task.title}`,
       message: `${req.user.name} created "${task.title}" in "${task.projectId.name}"`,
@@ -177,7 +194,7 @@ export const getTasks = async (req, res) => {
 
       // If a specific projectId is requested, verify PM has access to it
       if (projectId) {
-        if (!pmProjectIds.some(id => id.toString() === projectId)) {
+        if (!pmProjectIds.some((id) => id.toString() === projectId)) {
           return res.status(403).json({
             success: false,
             message: "Access denied. You are not assigned to this project.",
@@ -307,7 +324,7 @@ export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const task = await Task.findById(id).populate('assignees');
+    const task = await Task.findById(id).populate("assignees");
 
     if (!task) {
       return res.status(404).json({
@@ -315,12 +332,16 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    const isAssignee = task.assignees.some((a) => a._id?.toString() === req.user.id.toString());
+    const isAssignee = task.assignees.some(
+      (a) => a._id?.toString() === req.user.id.toString(),
+    );
     const isCreator = task.createdBy?.toString() === req.user.id.toString();
     const isAdmin = req.user.role === "ADMIN";
     const isPM = req.user.role === "PM";
 
-    console.log(`🔧 Task ${id} auth: isAssignee=${isAssignee}, isCreator=${isCreator}, role=${req.user.role}`);
+    console.log(
+      `🔧 Task ${id} auth: isAssignee=${isAssignee}, isCreator=${isCreator}, role=${req.user.role}`,
+    );
 
     if (!isAssignee && !isCreator && !isAdmin && !isPM) {
       return res.status(403).json({
@@ -339,12 +360,44 @@ export const updateTask = async (req, res) => {
       status,
     } = req.body;
 
+    // Validate assignees if being updated
+    if (assignees) {
+      const assigneeUsers = await User.find({
+        _id: { $in: assignees },
+      });
+
+      if (assigneeUsers.length !== assignees.length) {
+        return res.status(400).json({
+          message: "One or more assignees not found",
+        });
+      }
+
+      // Allow ADMIN/PM to assign tasks to themselves, but not to other ADMIN/PM users
+      const invalid = assigneeUsers.filter((u) => {
+        if (u.role === "ADMIN" || u.role === "PM") {
+          // Allow only if they're assigning the task to themselves
+          // Use .equals() for proper MongoDB ObjectId comparison
+          const isSelfAssignment = u._id.equals(req.user.id);
+          return !isSelfAssignment; // Invalid if NOT self-assignment
+        }
+        return false; // DEVELOPER/QA are always valid
+      });
+
+      if (invalid.length > 0) {
+        return res.status(400).json({
+          message:
+            "Invalid assignees: ADMIN/PM can only assign tasks to themselves. Other assignees must be DEVELOPER / QA / BUSINESS_USER",
+        });
+      }
+    }
+
     const project = await Project.findById(projectId || task.projectId);
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    const effectiveStartDate = startDate !== undefined ? startDate : task.startDate;
+    const effectiveStartDate =
+      startDate !== undefined ? startDate : task.startDate;
     const effectiveDueDate = dueDate !== undefined ? dueDate : task.dueDate;
 
     if (effectiveStartDate && project.startDate) {
@@ -370,14 +423,15 @@ export const updateTask = async (req, res) => {
     // Capture old values BEFORE applying updates
     const oldStatus = task.status;
     const oldDueDate = task.dueDate?.toISOString();
-    const oldAssignees = [...task.assignees.map(a => a.toString())];
+    const oldAssignees = [...task.assignees.map((a) => a.toString())];
 
     if (title !== undefined) task.title = title;
     if (description !== undefined) task.description = description;
     if (projectId) task.projectId = projectId;
     if (assignees) task.assignees = assignees;
     if (priority) task.priority = priority;
-    if (startDate !== undefined) task.startDate = startDate ? new Date(startDate) : null;
+    if (startDate !== undefined)
+      task.startDate = startDate ? new Date(startDate) : null;
     if (dueDate) task.dueDate = new Date(dueDate);
     if (status) task.status = status;
 
@@ -391,15 +445,21 @@ export const updateTask = async (req, res) => {
 
     // 🔔 NOTIFICATIONS - AFTER SAVE & POPULATE (FIX 500 ERROR)
     try {
-      const { default: createNotification } = await import("../utils/createNotification.js");
-      const { getNotificationTargets } = await import("../utils/notificationTargets.js");
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
       const projectIdStr = task.projectId._id.toString();
       const projectName = task.projectId.name;
       const updaterName = req.user.name || "Someone";
 
       // Status change
       if (req.body.status && req.body.status !== oldStatus) {
-        const targetUserIds = await getNotificationTargets(projectIdStr, task._id.toString(), 'taskStatusChanged');
+        const targetUserIds = await getNotificationTargets(
+          projectIdStr,
+          task._id.toString(),
+          "taskStatusChanged",
+        );
         await createNotification({
           title: `Task Status Updated: ${task.title}`,
           message: `${updaterName} changed status to "${req.body.status}" in "${projectName}"`,
@@ -415,11 +475,17 @@ export const updateTask = async (req, res) => {
 
       // New assignees
       if (req.body.assignees) {
-        const newAssignees = req.body.assignees.map(id => id.toString());
-        const addedAssignees = newAssignees.filter(id => !oldAssignees.includes(id));
-        
+        const newAssignees = req.body.assignees.map((id) => id.toString());
+        const addedAssignees = newAssignees.filter(
+          (id) => !oldAssignees.includes(id),
+        );
+
         for (const newAssigneeId of addedAssignees) {
-          const assigneeTargets = await getNotificationTargets(projectIdStr, task._id.toString(), 'taskAssigned');
+          const assigneeTargets = await getNotificationTargets(
+            projectIdStr,
+            task._id.toString(),
+            "taskAssigned",
+          );
           await createNotification({
             title: `Task Assigned to You: ${task.title}`,
             message: `${updaterName} assigned you "${task.title}" in "${projectName}"`,
@@ -436,7 +502,11 @@ export const updateTask = async (req, res) => {
 
       // Deadline update
       if (req.body.dueDate && req.body.dueDate !== oldDueDate) {
-        const deadlineTargets = await getNotificationTargets(projectIdStr, task._id.toString(), 'taskDeadlineUpdated');
+        const deadlineTargets = await getNotificationTargets(
+          projectIdStr,
+          task._id.toString(),
+          "taskDeadlineUpdated",
+        );
         await createNotification({
           title: `Task Deadline Changed: ${task.title}`,
           message: `${updaterName} updated deadline for "${task.title}" in "${projectName}"`,
@@ -452,7 +522,11 @@ export const updateTask = async (req, res) => {
 
       // Generic update (always)
       if (Object.keys(req.body).length > 0) {
-        const updateTargets = await getNotificationTargets(projectIdStr, task._id.toString(), 'taskUpdated');
+        const updateTargets = await getNotificationTargets(
+          projectIdStr,
+          task._id.toString(),
+          "taskUpdated",
+        );
         await createNotification({
           title: `Task Updated: ${task.title}`,
           message: `${updaterName} updated "${task.title}" in "${projectName}"`,
@@ -512,12 +586,18 @@ export const addComment = async (req, res) => {
 
     // 🔔 NOTIFICATION: Notify assignees about new comment (using createNotification)
     try {
-      const { default: createNotification } = await import('../utils/createNotification.js');
-      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
       const project = await Project.findById(task.projectId).select("name");
       const commenterName = req.user.name || "Someone";
-      
-      const targetUserIds = await getNotificationTargets(task.projectId, task._id, 'taskCommentAdded');
+
+      const targetUserIds = await getNotificationTargets(
+        task.projectId,
+        task._id,
+        "taskCommentAdded",
+      );
       await createNotification({
         title: `New Comment on ${task.title}`,
         message: `${commenterName} commented on your task "${task.title}"`,
@@ -527,10 +607,10 @@ export const addComment = async (req, res) => {
         taskId: task._id,
         projectId: task.projectId,
         performedBy: req.user.id,
-        metadata: { 
+        metadata: {
           commenter: commenterName,
           commentPreview: text.substring(0, 100),
-          projectName: project.name
+          projectName: project.name,
         },
       });
     } catch (notifError) {
@@ -587,22 +667,22 @@ export const importTasks = async (req, res) => {
     if (allIdentifiers.size > 0) {
       // Try to match by name OR email
       const allUsers = await User.find({}).select("_id email name role");
-      
+
       for (const identifier of allIdentifiers) {
         const identifierLower = identifier.toLowerCase();
-        
+
         // Try exact name match first (case-insensitive)
         let matchedUser = allUsers.find(
-          (u) => u.name && u.name.toLowerCase() === identifierLower
+          (u) => u.name && u.name.toLowerCase() === identifierLower,
         );
-        
+
         // If not found by name, try email match
         if (!matchedUser) {
           matchedUser = allUsers.find(
-            (u) => u.email && u.email.toLowerCase() === identifierLower
+            (u) => u.email && u.email.toLowerCase() === identifierLower,
           );
         }
-        
+
         if (matchedUser) {
           identifierToUser.set(identifier, matchedUser);
         }
@@ -620,12 +700,10 @@ export const importTasks = async (req, res) => {
     const results = [];
     const createdTasks = [];
 
-    const { default: createNotification } = await import(
-      "../utils/createNotification.js"
-    );
-    const { getNotificationTargets } = await import(
-      "../utils/notificationTargets.js"
-    );
+    const { default: createNotification } =
+      await import("../utils/createNotification.js");
+    const { getNotificationTargets } =
+      await import("../utils/notificationTargets.js");
 
     const parseImportDate = (value) => {
       // Accept:
@@ -665,7 +743,9 @@ export const importTasks = async (req, res) => {
       return isNaN(d.getTime()) ? null : d;
     };
 
-    const projectStart = project?.startDate ? parseImportDate(project.startDate) : null;
+    const projectStart = project?.startDate
+      ? parseImportDate(project.startDate)
+      : null;
 
     for (let i = 0; i < taskRows.length; i++) {
       const row = taskRows[i];

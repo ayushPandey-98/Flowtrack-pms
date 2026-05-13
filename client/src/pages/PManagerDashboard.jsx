@@ -318,7 +318,12 @@ const handleLogout = () => {
   );
 };
 
-  const today = new Date();
+  const toDay = (d) => {
+    const x = new Date(d);
+    return new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  };
+
+  const today = toDay(new Date());
   const m = {
     totalTasks: tasks.length,
     todoTasks: tasks.filter((t) => t.status === "TODO").length,
@@ -326,7 +331,11 @@ const handleLogout = () => {
     qaTestingTasks: tasks.filter((t) => t.status === "QA_TESTING").length,
     completedTasks: tasks.filter((t) => t.status === "DONE").length,
     overdueTasks: tasks.filter(
-      (t) => new Date(t.dueDate) < today && t.status !== "DONE",
+      (t) => {
+        if (!t.dueDate) return false;
+        const dueDay = toDay(t.dueDate);
+        return dueDay < today && t.status !== "DONE";
+      },
     ).length,
     totalProjects: projects.length,
     activeProjects: projects.filter((p) => p.status === "Active").length,

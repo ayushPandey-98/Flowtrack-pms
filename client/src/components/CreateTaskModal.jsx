@@ -2,40 +2,9 @@ import { useState, useEffect } from "react";
 import { API } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
+import Icons from "./Icons";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  X: () => (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Plus: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  ),
-};
 
 function Field({ label, required, children }) {
   return (
@@ -176,49 +145,49 @@ export default function CreateTaskModal({
             onClick={onClose}
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition"
           >
-            <Icon.X />
+            <Icons.X />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {/* ================================================= */}
+          {/* ROW 1 */}
+          {/* Task Title + Project */}
+          {/* ================================================= */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Task Title */}
             <Field label="Task Title" required>
               <input
-                className={inputCls}
+                className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
                 placeholder="Enter task title"
                 value={formData.title}
                 onChange={(e) =>
-                  setFormData({ ...formData, title: e.target.value })
+                  setFormData({
+                    ...formData,
+                    title: e.target.value,
+                  })
                 }
                 required
-              />
-            </Field>
-
-            {/* Description */}
-            <Field label="Description">
-              <input
-                className={inputCls}
-                placeholder="Optional short description"
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
               />
             </Field>
 
             {/* Project */}
-            <Field label="Project" required>
+            <Field label="Select Project" required>
               <select
-                className={inputCls}
+                className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
                 value={formData.projectId}
                 onChange={(e) =>
-                  setFormData({ ...formData, projectId: e.target.value })
+                  setFormData({
+                    ...formData,
+                    projectId: e.target.value,
+                  })
                 }
                 required
               >
                 <option value="">Select Project</option>
+
                 {userProjects.map((p) => (
                   <option key={p._id} value={p._id}>
                     {p.name}
@@ -226,14 +195,54 @@ export default function CreateTaskModal({
                 ))}
               </select>
             </Field>
+          </div>
 
+          {/* ================================================= */}
+          {/* ROW 2 */}
+          {/* DESCRIPTION */}
+          {/* ================================================= */}
+          <Field label="Description">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3">
+              <textarea
+                rows={4}
+                placeholder="Write task details or Add Notes here..."
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    description: e.target.value,
+                  })
+                }
+                className="w-full resize-none rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-200 focus:bg-white focus:outline-none"
+              />
+
+              <div className="mt-2 flex items-center justify-between">
+                <p className="text-[11px] text-slate-400">
+                  Supports long descriptions
+                </p>
+
+                <span className="text-[11px] font-medium text-slate-500">
+                  {formData.description?.length || 0} chars
+                </span>
+              </div>
+            </div>
+          </Field>
+
+          {/* ================================================= */}
+          {/* ROW 3 */}
+          {/* PRIORITY + DUE DATE */}
+          {/* ================================================= */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Priority */}
             <Field label="Priority">
               <select
-                className={inputCls}
+                className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
                 value={formData.priority}
                 onChange={(e) =>
-                  setFormData({ ...formData, priority: e.target.value })
+                  setFormData({
+                    ...formData,
+                    priority: e.target.value,
+                  })
                 }
               >
                 <option value="Low">Low</option>
@@ -243,14 +252,17 @@ export default function CreateTaskModal({
             </Field>
 
             {/* Due Date */}
-            <div className="md:col-span-2">
-              <Field label="Due Date" required>
+            <Field label="Due Date" required>
+              <div className="relative">
+                {/* REAL INPUT */}
                 <input
                   type="date"
-                  className={inputCls}
                   value={formData.dueDate}
                   onChange={(e) =>
-                    setFormData({ ...formData, dueDate: e.target.value })
+                    setFormData({
+                      ...formData,
+                      dueDate: e.target.value,
+                    })
                   }
                   min={
                     selectedProject?.startDate
@@ -258,33 +270,97 @@ export default function CreateTaskModal({
                       : undefined
                   }
                   required
+                  className="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer"
                 />
-                {dueDateError && (
-                  <p className="mt-1 text-xs text-red-500">{dueDateError}</p>
-                )}
-              </Field>
-            </div>
+
+                {/* CUSTOM UI */}
+                <div className="flex h-11 w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 transition hover:border-slate-300 hover:bg-slate-50">
+                  {/* LEFT */}
+                  <div className="flex items-center gap-3">
+                    {/* Icon */}
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                        <line x1="16" y1="2" x2="16" y2="6" />
+                        <line x1="8" y1="2" x2="8" y2="6" />
+                        <line x1="3" y1="10" x2="21" y2="10" />
+                      </svg>
+                    </div>
+
+                    {/* Text */}
+                    <span
+                      className={`text-sm font-medium ${
+                        formData.dueDate ? "text-slate-700" : "text-slate-400"
+                      }`}
+                    >
+                      {formData.dueDate
+                        ? new Date(formData.dueDate).toLocaleDateString(
+                            "en-GB",
+                            {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )
+                        : "Select due date"}
+                    </span>
+                  </div>
+
+                  {/* Arrow */}
+                  <div className="text-slate-400">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              {/* Error */}
+              {dueDateError && (
+                <p className="mt-1 text-[11px] text-red-500">{dueDateError}</p>
+              )}
+            </Field>
           </div>
 
-          {/* Buttons */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          {/* ================================================= */}
+          {/* BUTTONS */}
+          {/* ================================================= */}
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 transition"
+              className="h-10 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
               Cancel
             </button>
+
             <button
               type="submit"
               disabled={submitting || dueDateError}
-              className="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="flex h-10 items-center gap-2 rounded-2xl bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
               ) : (
-                <Icon.Plus />
+                <Icons.Plus />
               )}
+
               {submitting
                 ? isEditMode
                   ? "Updating..."

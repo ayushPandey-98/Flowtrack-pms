@@ -231,16 +231,7 @@ function TaskViewModal({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                  Due Date
-                </label>
-                <p className="font-mono text-sm text-slate-800">
-                  {selectedTask.dueDate
-                    ? new Date(selectedTask.dueDate).toLocaleDateString()
-                    : "—"}
-                </p>
-              </div>
+           
 
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
@@ -248,6 +239,16 @@ function TaskViewModal({
                 </label>
                 <p className="font-mono text-sm text-slate-800">
                   {new Date(selectedTask.createdAt).toLocaleDateString()}
+                </p>
+              </div>
+                 <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  Due Date
+                </label>
+                <p className="font-mono text-sm text-slate-800">
+                  {selectedTask.dueDate
+                    ? new Date(selectedTask.dueDate).toLocaleDateString()
+                    : "—"}
                 </p>
               </div>
             </div>
