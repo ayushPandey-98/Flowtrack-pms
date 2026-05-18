@@ -696,7 +696,7 @@ export default function Login() {
             >
               <InputField
                 label="Name"
-                placeholder="Ayush Pandey"
+                placeholder="Enter Username"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={loading}
@@ -772,20 +772,19 @@ export default function Login() {
                 <button
                   type="button"
                   disabled={loading || msLoading}
-             onClick={() => {
-  setMsLoading(true);
+                  onClick={() => {
+                    setMsLoading(true);
 
-  localStorage.setItem(
-    "ms_login_start",
-    Date.now().toString()
-  );
+                    localStorage.setItem(
+                      "ms_login_start",
+                      Date.now().toString(),
+                    );
 
-  const apiBase =
-    import.meta.env.VITE_API_URL ||
-    window.location.origin;
+                    const apiBase =
+                      import.meta.env.VITE_API_URL || window.location.origin;
 
-  window.location.href = `${apiBase}/api/auth/azure`;
-}}
+                    window.location.href = `${apiBase}/api/auth/azure`;
+                  }}
                   className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 font-bold text-sm flex items-center justify-center gap-3 hover:bg-slate-50 transition"
                 >
                   <div

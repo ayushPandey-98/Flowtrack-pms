@@ -2,6 +2,9 @@
 
 import React from "react";
 import { toast } from "sonner";
+import { API } from "../services/api";
+import Icons from "./Icons.jsx";
+
 
 // ================= SEVERITY CONFIG =================
 export const SEVERITY = {
@@ -133,12 +136,65 @@ export const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
 // ================= BUG DETAIL MODAL =================
-export function BugDetailModal({ bug, isOpen, onClose, onDelete, canDelete }) {
+export function BugDetailModal({
+  bug,
+  isOpen,
+  onClose,
+  onDelete,
+  canDelete,
+  canEdit = false,
+  onUpdateBug,
+}) {
+  const [draft, setDraft] = React.useState({
+    title: "",
+    description: "",
+    severity: "MEDIUM",
+    status: "OPEN",
+  });
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  React.useEffect(() => {
+    if (!bug) return;
+    setDraft({
+      title: bug.title || "",
+      description: bug.description || "",
+      severity: bug.severity || "MEDIUM",
+      status: bug.status || "OPEN",
+    });
+    setIsEditing(false);
+  }, [bug]);
+
+  const handleSave = async () => {
+    if (!canEdit || !bug?._id) return;
+    setSaving(true);
+    try {
+      const res = await API.put(`/bugs/${bug._id}`, {
+        title: draft.title,
+        description: draft.description,
+        severity: draft.severity,
+        status: draft.status,
+      });
+      const updated = res.data?.data || res.data;
+      if (onUpdateBug) onUpdateBug(updated);
+      setIsEditing(false);
+      toast.success("Bug updated successfully");
+    } catch (e) {
+      const msg =
+        e?.response?.data?.message || e?.message || "Failed to update bug";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (!isOpen || !bug) return null;
 
   const sev = SEVERITY[bug.severity] || SEVERITY.MEDIUM;
   const statusStyle = STATUS_STYLES[bug.status] || STATUS_STYLES.OPEN;
 
+  // NOTE: don’t gate Edit button further in this component.
+  // Permission is calculated by parent and canEdit may be true even if
+  // reportedBy is missing in the list response.
   const handleDelete = () => {
     toast.custom((t) => (
       <div className="w-[390px] rounded-2xl border border-slate-200 bg-white shadow-xl p-4">
@@ -267,6 +323,57 @@ export function BugDetailModal({ bug, isOpen, onClose, onDelete, canDelete }) {
             </div>
           )}
 
+          {/* Attachments */}
+          <div className="mb-5">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+              Attachments
+            </p>
+            {Array.isArray(bug.attachments) && bug.attachments.length > 0 ? (
+              <div className="space-y-2">
+                {bug.attachments.map((att, idx) => {
+                  const hasData =
+                    typeof att?.contentBase64 === "string" &&
+                    att.contentBase64.startsWith("data:");
+                  const href = hasData ? att.contentBase64 : att?.url;
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-800 truncate">
+                          {att?.fileName || `Attachment ${idx + 1}`}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {att?.fileSize
+                            ? `${Math.round(att.fileSize / 1024)} KB`
+                            : ""}
+                        </p>
+                      </div>
+                      {href ? (
+                        <a
+                          href={href}
+                          download={att?.fileName || undefined}
+                          className="text-[11px] font-semibold text-slate-700 hover:text-slate-900 border border-slate-200 bg-white px-3 py-2 rounded-lg hover:bg-slate-50 transition"
+                        >
+                          Download
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">
+                          No file data
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
+                No attachments
+              </div>
+            )}
+          </div>
+
           {/* Details grid */}
           <div className="grid grid-cols-2 gap-3 mb-5">
             <div className="bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
@@ -297,11 +404,10 @@ export function BugDetailModal({ bug, isOpen, onClose, onDelete, canDelete }) {
                 Project
               </p>
               <span className="text-xs font-semibold text-slate-800 truncate block">
-                {bug.taskId?.projectId?.name ||
-                  (typeof bug.taskId?.projectId === "string"
-                    ? bug.taskId?.projectId
-                    : "N/A")}
-              </span>
+  {typeof bug.taskId?.projectId === "object"
+    ? bug.taskId?.projectId?.name || "N/A"
+    : bug.taskId?.project?.name || "N/A"}
+</span>
             </div>
 
             <div className="bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
@@ -321,6 +427,138 @@ export function BugDetailModal({ bug, isOpen, onClose, onDelete, canDelete }) {
               </span>
             </div>
           </div>
+
+          {/* Edit form (QA/Admin) */}
+          {canEdit && (
+            <div className="mb-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                  Edit Bug Report
+                </p>
+                <div className="flex items-center gap-2">
+                  {!isEditing ? (
+                    <button
+                      onClick={() => setIsEditing(true)}
+                      className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition"
+                    >
+                      <Icons.Edit />
+                      Edit
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setIsEditing(false);
+                          setDraft({
+                            title: bug.title || "",
+                            description: bug.description || "",
+                            severity: bug.severity || "MEDIUM",
+                            status: bug.status || "OPEN",
+                          });
+                        }}
+                        className="bg-white border border-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-50 transition"
+                        disabled={saving}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleSave}
+                        className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition disabled:opacity-50"
+                        disabled={saving}
+                      >
+                        {saving ? "Saving..." : "Save"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {isEditing && (
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">
+                      Title
+                    </p>
+                    <input
+                      value={draft.title}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, title: e.target.value }))
+                      }
+                      className={inputCls}
+                      placeholder="Bug title"
+                      maxLength={200}
+                      disabled={saving}
+                    />
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">
+                      Description
+                    </p>
+                    <textarea
+                      value={draft.description}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          description: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      placeholder="Bug description"
+                      rows={4}
+                      disabled={saving}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">
+                        Severity
+                      </p>
+                      <select
+                        value={draft.severity}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            severity: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                        disabled={saving}
+                      >
+                        <option value="LOW">Low</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="HIGH">High</option>
+                        <option value="CRITICAL">Critical</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">
+                        Status
+                      </p>
+                      <select
+                        value={draft.status}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            status: e.target.value,
+                          }))
+                        }
+                        className={inputCls}
+                        disabled={saving}
+                      >
+                        <option value="OPEN">Open</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="RESOLVED">Resolved</option>
+                        <option value="WONT_FIX">Won't Fix</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Bug ID footer */}
           <div className="flex items-center justify-between pt-4 border-t border-slate-100">

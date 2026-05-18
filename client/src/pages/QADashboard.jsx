@@ -16,6 +16,7 @@ import {
   ROLE_SETTINGS_CONFIG,
 } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
+import ReportsPage from "./ReportsPage";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 const SEVERITY = {
@@ -60,45 +61,82 @@ function getTaskPriorityVariant(p) {
   return { High: "high", Medium: "medium", Low: "low" }[p] || "default";
 }
 
-// ── Inline status select ──────────────────────────────────────────────────────
-// ── Task Components (copied from ProjectDetail) ─────────────────────────────
 function TaskStatusSelect({ value, onChange, task, user }) {
-  const colors = {
-    TODO: "bg-slate-50 text-slate-600 border-slate-200",
-    IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
-    QA_TESTING: "bg-purple-50 text-purple-700 border-purple-200",
-    DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  };
-
   // For self-created tasks, allow all statuses
   const isSelfCreated =
     task?.createdBy?._id === user?._id || task?.createdBy === user?._id;
+
   const options = isSelfCreated
     ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
     : ["TODO", "IN_PROGRESS", "DONE"];
 
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`text-[11px] font-semibold border rounded px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-6 ${colors[value] || colors.TODO}`}
-      style={{
-        backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-        backgroundPosition: "right 0.5rem center",
-        backgroundRepeat: "no-repeat",
-        backgroundSize: "1.2em 1.2em",
-      }}
-    >
-      {options.map((opt) => (
-        <option key={opt} value={opt}>
-          {opt === "IN_PROGRESS"
-            ? "In Progress"
-            : opt === "QA_TESTING"
-              ? "QA Testing"
-              : opt}
-        </option>
-      ))}
-    </select>
+    <div className="relative w-full min-w-[120px]">
+      {/* Status Dot */}
+      <div className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
+        <div
+          className={`h-2 w-2 rounded-full ${
+            value === "DONE"
+              ? "bg-emerald-500"
+              : value === "IN_PROGRESS"
+                ? "bg-blue-500"
+                : value === "QA_TESTING"
+                  ? "bg-purple-500"
+                  : "bg-slate-400"
+          }`}
+        />
+      </div>
+
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`
+          h-8 w-full appearance-none rounded-xl border
+          pl-6 pr-7 text-[11px] font-semibold
+          transition-all focus:outline-none
+          focus:ring-2 focus:ring-slate-200
+          cursor-pointer
+
+          ${
+            value === "DONE"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : value === "IN_PROGRESS"
+                ? "border-blue-200 bg-blue-50 text-blue-700"
+                : value === "QA_TESTING"
+                  ? "border-purple-200 bg-purple-50 text-purple-700"
+                  : "border-slate-200 bg-slate-50 text-slate-600"
+          }
+        `}
+      >
+        {options.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt === "IN_PROGRESS"
+              ? "In Progress"
+              : opt === "QA_TESTING"
+                ? "QA Testing"
+                : opt === "TODO"
+                  ? "Todo"
+                  : opt}
+          </option>
+        ))}
+      </select>
+
+      {/* Chevron */}
+      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </div>
+    </div>
   );
 }
 
@@ -205,7 +243,7 @@ export default function QADashboard() {
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [tasks, setTasks] = useState([]);
   const [taskLoading, setTaskLoading] = useState(false);
-
+  const [taskSearch, setTaskSearch] = useState("");
   const [newTask, setNewTask] = useState({
     title: "",
     description: "",
@@ -221,6 +259,8 @@ export default function QADashboard() {
     title: "",
     description: "",
     severity: "MEDIUM",
+    status: "OPEN",
+    attachments: [],
   });
 
   const [projects, setProjects] = useState([]);
@@ -237,6 +277,8 @@ export default function QADashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Bug detail modal state
+  const [selectedBug, setSelectedBug] = useState(null);
+  const [showBugModal, setShowBugModal] = useState(false);
 
   useEffect(() => {
     window.history.replaceState(null, "", window.location.href);
@@ -383,13 +425,17 @@ export default function QADashboard() {
     setError("");
 
     try {
+      // attachments: [{fileName,fileSize,mimeType,contentBase64,url,uploadedAt}] (optional)
       const res = await API.post("/bugs", {
         title: newBug.title,
         description: newBug.description,
         severity: newBug.severity,
+        status: newBug.status,
         taskId: newBug.taskId,
-        status: "OPEN",
         reportedBy: user?._id,
+        attachments: Array.isArray(newBug.attachments)
+          ? newBug.attachments
+          : undefined,
       });
 
       const created = res.data?.data || res.data;
@@ -404,7 +450,9 @@ export default function QADashboard() {
         title: "",
         description: "",
         severity: "MEDIUM",
+        status: "OPEN",
         taskId: "",
+        attachments: [],
       });
 
       setShowForm(false);
@@ -417,7 +465,21 @@ export default function QADashboard() {
 
   const handleUpdateStatus = async (bugId, newStatus) => {
     try {
-      await API.put(`/bugs/${bugId}`, { status: newStatus });
+      const payload = { status: newStatus };
+
+      // If bug.status update is blocked due to missing reporterId in some responses,
+      // include the current bug payload fields for safer server-side permission checks.
+      // (No harm if server ignores extra fields.)
+      const bug = bugs.find((b) => b._id === bugId);
+      if (bug?._id) {
+        payload.title = bug.title;
+        payload.description = bug.description;
+        payload.severity = bug.severity;
+        payload.attachments = bug.attachments;
+      }
+
+      await API.put(`/bugs/${bugId}`, payload);
+
       setBugs((prev) =>
         prev.map((b) => (b._id === bugId ? { ...b, status: newStatus } : b)),
       );
@@ -426,74 +488,75 @@ export default function QADashboard() {
     }
   };
 
-const handleLogout = () => {
-  toast.custom(
-    (t) => (
-      <div className="w-[360px] rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shrink-0">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+  const handleLogout = () => {
+    toast.custom(
+      (t) => (
+        <div className="w-[360px] rounded-3xl border border-slate-200 bg-white shadow-2xl p-5">
+          {/* Header */}
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shrink-0">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </div>
+
+            <div className="flex-1">
+              <h3 className="text-sm font-bold text-slate-900">
+                Logout Account?
+              </h3>
+
+              <p className="text-xs text-slate-500 mt-1 leading-5">
+                Are you sure you want to sign out from your account?
+              </p>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="mt-5 flex gap-2">
+            <button
+              onClick={() => toast.dismiss(t)}
+              className="flex-1 h-10 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-          </div>
+              Cancel
+            </button>
 
-          <div className="flex-1">
-            <h3 className="text-sm font-bold text-slate-900">
-              Logout Account?
-            </h3>
+            <button
+              onClick={() => {
+                toast.dismiss(t);
+                toast.success("Logged out successfully");
 
-            <p className="text-xs text-slate-500 mt-1 leading-5">
-              Are you sure you want to sign out from your account?
-            </p>
+                setTimeout(() => {
+                  logout();
+                  navigate("/");
+                }, 600);
+              }}
+              className="flex-1 h-10 rounded-2xl bg-slate-900 text-white text-sm font-semibold hover:bg-black transition"
+            >
+              Logout
+            </button>
           </div>
         </div>
-
-        {/* Actions */}
-        <div className="mt-5 flex gap-2">
-          <button
-            onClick={() => toast.dismiss(t)}
-            className="flex-1 h-10 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
-          >
-            Cancel
-          </button>
-
-          <button
-            onClick={() => {
-              toast.dismiss(t);
-              toast.success("Logged out successfully");
-
-              setTimeout(() => {
-                logout();
-                navigate("/");
-              }, 600);
-            }}
-            className="flex-1 h-10 rounded-2xl bg-slate-900 text-white text-sm font-semibold hover:bg-black transition"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
-    ),
-    {
-      position: "bottom-left",
-      duration: 5000,
-    },
-  );
-};
+      ),
+      {
+        position: "bottom-left",
+        duration: 5000,
+      },
+    );
+  };
   const counts = {
     total: bugs.length,
+    totalproject: projects.length,
     open: bugs.filter((b) => b.status === "OPEN").length,
     progress: bugs.filter((b) => b.status === "IN_PROGRESS").length,
     resolved: bugs.filter((b) => b.status === "RESOLVED").length,
@@ -527,10 +590,56 @@ const handleLogout = () => {
 
   // 👇 Task filtering & analytics
   const filteredTasks = tasks.filter((task) => {
-    if (filterTaskStatus !== "ALL" && task.status !== filterTaskStatus)
+    /* Status Filter */
+    if (filterTaskStatus !== "ALL" && task.status !== filterTaskStatus) {
       return false;
-    if (filterPriority !== "ALL" && task.priority !== filterPriority)
+    }
+
+    /* Priority Filter */
+    if (filterPriority !== "ALL" && task.priority !== filterPriority) {
       return false;
+    }
+
+    /* Search */
+    if (taskSearch.trim()) {
+      const query = taskSearch.toLowerCase();
+
+      const projectName =
+        typeof task.projectId === "object"
+          ? task.projectId?.name || ""
+          : typeof task.project === "object"
+            ? task.project?.name || ""
+            : "";
+
+      const title = task.title?.toLowerCase() || "";
+
+      const description = task.description?.toLowerCase() || "";
+
+      const project = projectName.toLowerCase();
+
+      const assignees =
+        task.assignees
+          ?.map((a) => (typeof a === "object" ? a.name : ""))
+          .join(" ")
+          .toLowerCase() || "";
+
+      const createdBy =
+        typeof task.createdBy === "object"
+          ? task.createdBy?.name?.toLowerCase() || ""
+          : "";
+
+      const matches =
+        title.includes(query) ||
+        description.includes(query) ||
+        project.includes(query) ||
+        assignees.includes(query) ||
+        createdBy.includes(query);
+
+      if (!matches) {
+        return false;
+      }
+    }
+
     return true;
   });
 
@@ -578,8 +687,9 @@ const handleLogout = () => {
     { id: "dashboard", label: "Dashboard", Ic: Icons.Dashboard },
 
     { id: "projects", label: "Projects", Ic: Icons.Projects },
-    { id: "sprints", label: "Sprints", Ic: Icons.SprintBoardIcon },
+
     { id: "tasks", label: "My Tasks", Ic: Icons.Tasks },
+    { id: "sprints", label: "Sprints", Ic: Icons.SprintBoardIcon },
     { id: "bugs", label: "Bug Reports", Ic: Icons.Bug },
     { id: "reports", label: "Reports", Ic: Icons.Reports },
     { id: "settings", label: "Settings", Ic: Icons.Settings },
@@ -710,7 +820,7 @@ const handleLogout = () => {
 
               {activeTab === "bugs" && "Bug Reports"}
               {activeTab === "projects" && "My Projects"}
-              {activeTab === "reports" && "Reports"}
+
               {activeTab === "settings" && "Access & Permissions"}
             </h1>
             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -745,296 +855,367 @@ const handleLogout = () => {
           )}
 
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
-          {activeTab === "dashboard" && (
-            <div className="space-y-5 max-w-5xl">
-              {/* Metric cards */}
-              <div className="grid grid-cols-4 gap-4">
-                {[
-                  {
-                    label: "Total Bugs",
-                    value: counts.total,
-                    sub: "all time",
-                    dark: true,
-                  },
-                  {
-                    label: "Open",
-                    value: counts.open,
-                    sub: "need attention",
-                    dark: false,
-                    warn: counts.open > 0,
-                  },
-                  {
-                    label: "In Progress",
-                    value: counts.progress,
-                    sub: "being worked on",
-                    dark: false,
-                  },
-                  {
-                    label: "Resolved",
-                    value: counts.resolved,
-                    sub: "fixed & closed",
-                    dark: false,
-                    ok: true,
-                  },
-                ].map((c, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-xl p-4 border shadow-sm ${c.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}
-                  >
-                    <p
-                      className={`text-[11px] font-semibold uppercase tracking-wide mb-2 ${c.dark ? "text-slate-400" : "text-slate-500"}`}
-                    >
-                      {c.label}
-                    </p>
-                    <p
-                      className={`text-3xl font-bold ${c.dark ? "text-white" : c.warn ? "text-red-600" : c.ok ? "text-emerald-600" : "text-slate-800"}`}
-                    >
-                      {c.value}
-                    </p>
-                    <p
-                      className={`text-[11px] mt-1 ${c.dark ? "text-slate-400" : "text-slate-400"}`}
-                    >
-                      {c.sub}
-                    </p>
-                  </div>
-                ))}
-              </div>
 
-              {/* Task summary */}
-              <div className="grid grid-cols-4 gap-4">
-                {[
-                  {
-                    label: "QA Tasks",
-                    value: taskCounts.total,
-                    sub: "assigned to you",
-                    dark: true,
-                  },
-                  {
-                    label: "Todo",
-                    value: taskCounts.todo,
-                    sub: "waiting work",
-                    dark: false,
-                  },
-                  {
-                    label: "In Progress",
-                    value: taskCounts.inProgress,
-                    sub: "currently active",
-                    dark: false,
-                  },
-                  {
-                    label: "Done",
-                    value: taskCounts.done,
-                    sub: "completed",
-                    dark: false,
-                    ok: true,
-                  },
-                ].map((c, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-xl p-4 border shadow-sm ${c.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}
-                  >
-                    <p
-                      className={`text-[11px] font-semibold uppercase tracking-wide mb-2 ${c.dark ? "text-slate-400" : "text-slate-500"}`}
-                    >
-                      {c.label}
-                    </p>
-                    <p
-                      className={`text-3xl font-bold ${c.dark ? "text-white" : c.ok ? "text-emerald-600" : "text-slate-800"}`}
-                    >
-                      {c.value}
-                    </p>
-                    <p className="text-[11px] mt-1 text-slate-400">{c.sub}</p>
-                  </div>
-                ))}
-              </div>
 
-              {/* Charts row */}
-              <div className="grid grid-cols-2 gap-4">
-                {/* Severity breakdown */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
-                    Bugs by Severity
-                  </p>
-                  <div className="space-y-2.5">
-                    {Object.entries(SEVERITY).map(([key, cfg]) => {
-                      const count = bugs.filter(
-                        (b) => b.severity === key,
-                      ).length;
-                      const pct =
-                        counts.total > 0 ? (count / counts.total) * 100 : 0;
-                      return (
-                        <div key={key}>
-                          <div className="flex justify-between text-xs mb-1">
-                            <span className="text-slate-600">{cfg.label}</span>
-                            <span className="font-bold text-slate-800">
-                              {count}
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-1.5">
-                            <div
-                              className={`h-1.5 rounded-full ${cfg.bar} transition-all duration-700`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+{activeTab === "dashboard" && (
+  <div className="space-y-4 max-w-6xl"
+    style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}>
 
-                {/* Status breakdown */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
-                    Bugs by Status
-                  </p>
-                  <div className="space-y-2.5">
-                    {[
-                      { label: "Open", count: counts.open, color: "#dc2626" },
-                      {
-                        label: "In Progress",
-                        count: counts.progress,
-                        color: "#3b82f6",
-                      },
-                      {
-                        label: "Resolved",
-                        count: counts.resolved,
-                        color: "#059669",
-                      },
-                      {
-                        label: "Won't Fix",
-                        count: bugs.filter((b) => b.status === "WONT_FIX")
-                          .length,
-                        color: "#94a3b8",
-                      },
-                    ].map((row, i) => {
-                      const pct =
-                        counts.total > 0 ? (row.count / counts.total) * 100 : 0;
-                      return (
-                        <div key={i}>
-                          <div className="flex justify-between text-xs mb-1">
-                            <span className="text-slate-600">{row.label}</span>
-                            <span className="font-bold text-slate-800">
-                              {row.count}
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-1.5">
-                            <div
-                              className="h-1.5 rounded-full transition-all duration-700"
-                              style={{
-                                width: `${pct}%`,
-                                backgroundColor: row.color,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Critical/High alert */}
-              {(counts.critical > 0 || counts.high > 0) && (
-                <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-                  <div className="text-red-500 shrink-0">
-                    <Icons.Alert />
-                  </div>
-                  <p className="text-xs text-red-700 font-medium">
-                    {counts.critical > 0 && (
-                      <>
-                        <span className="font-bold">
-                          {counts.critical} critical
-                        </span>{" "}
-                        bug{counts.critical > 1 ? "s" : ""}
-                      </>
-                    )}
-                    {counts.critical > 0 && counts.high > 0 && " and "}
-                    {counts.high > 0 && (
-                      <>
-                        <span className="font-bold">
-                          {counts.high} high-severity
-                        </span>{" "}
-                        bug{counts.high > 1 ? "s" : ""}
-                      </>
-                    )}
-                    {" require immediate attention."}
-                  </p>
-                  <button
-                    onClick={() => {
-                      setActiveTab("bugs");
-                      setFilterSeverity("CRITICAL");
-                    }}
-                    className="ml-auto text-[11px] text-red-600 font-semibold hover:underline shrink-0"
-                  >
-                    View Critical →
-                  </button>
-                </div>
-              )}
-
-              {/* Recent bugs */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-700">
-                    Recent Bug Reports
-                  </p>
-                  <button
-                    onClick={() => setActiveTab("bugs")}
-                    className="text-[11px] text-slate-400 hover:text-slate-700 transition"
-                  >
-                    View all →
-                  </button>
-                </div>
-                {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
-                  </div>
-                ) : bugs.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
-                    No bugs reported yet
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-50">
-                    {bugs.slice(0, 5).map((bug) => (
-                      <div
-                        key={bug._id}
-                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50 transition gap-4"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              bug.severity === "CRITICAL"
-                                ? "bg-red-500"
-                                : bug.severity === "HIGH"
-                                  ? "bg-orange-500"
-                                  : bug.severity === "MEDIUM"
-                                    ? "bg-amber-400"
-                                    : "bg-green-500"
-                            }`}
-                          />
-                          <p className="text-xs font-medium text-slate-700 truncate">
-                            {bug.title}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${SEVERITY[bug.severity]?.badge || ""}`}
-                          >
-                            {SEVERITY[bug.severity]?.label || bug.severity}
-                          </span>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded ${STATUS_STYLES[bug.status] || ""}`}
-                          >
-                            {bug.status?.replace("_", " ")}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+    {/* ── Metric cards ──────────────────────────────────────────────── */}
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {[
+        {
+          label: "Assigned Projects",
+          value: counts.totalproject,
+          sub:   "overall projects",
+          Icon:  Icons.Folder,
+          dark:  true,
+        },
+        {
+          label: "Total Bugs",
+          value: counts.total,
+          sub:   "reported bugs",
+          Icon:  Icons.Bug,
+          warn:  counts.open > 0,
+        },
+        {
+          label: "Total Tasks",
+          value: taskCounts.total,
+          sub:   "assigned tasks",
+          Icon:  Icons.Tasks,
+        },
+        {
+          label: "Open Issues",
+          value: counts.open + counts.progress,
+          sub:   "need attention",
+          Icon:  Icons.Alert,
+          warn:  (counts.open + counts.progress) > 0,
+        },
+      ].map((card) => (
+        <div key={card.label}
+          className={`rounded-xl p-4 border shadow-sm ${card.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
+          <div className="flex items-center justify-between mb-2">
+            <p className={`text-[10px] font-bold uppercase tracking-widest ${card.dark ? "text-slate-400" : "text-slate-500"}`}>
+              {card.label}
+            </p>
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+              card.dark ? "bg-slate-700 text-slate-300"
+              : card.warn ? "bg-red-50 text-red-500"
+              : "bg-slate-100 text-slate-500"
+            }`}>
+              <card.Icon/>
             </div>
-          )}
+          </div>
+          <p className={`text-3xl font-bold ${card.dark ? "text-white" : card.warn ? "text-red-600" : "text-slate-900"}`}>
+            {card.value}
+          </p>
+          <p className={`text-[11px] mt-0.5 ${card.dark ? "text-slate-400" : "text-slate-400"}`}>
+            {card.sub}
+          </p>
+        </div>
+      ))}
+    </div>
 
+    {/* ── Charts row ────────────────────────────────────────────────── */}
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+      {/* Bug Analytics */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+              <Icons.Bug/>
+            </div>
+            <p className="text-sm font-bold text-slate-800">Bug Analytics</p>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+            {counts.total} total
+          </span>
+        </div>
+        <div className="p-4 space-y-3.5">
+          {[
+            { label: "Open",        value: counts.open,                                         color: "#dc2626" },
+            { label: "In Progress", value: counts.progress,                                     color: "#3b82f6" },
+            { label: "Resolved",    value: counts.resolved,                                     color: "#059669" },
+            { label: "Won't Fix",   value: bugs.filter(b => b.status === "WONT_FIX").length,    color: "#94a3b8" },
+          ].map(item => {
+            const pct = counts.total > 0 ? Math.round((item.value / counts.total) * 100) : 0;
+            return (
+              <div key={item.label}>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }}/>
+                    <p className="text-[11px] font-medium text-slate-600">{item.label}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400">{pct}%</span>
+                    <span className="text-[11px] font-bold text-slate-800 w-5 text-right">{item.value}</span>
+                  </div>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-slate-100">
+                  <div className="h-1.5 rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, backgroundColor: item.color }}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Task Analytics */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+              <Icons.Tasks/>
+            </div>
+            <p className="text-sm font-bold text-slate-800">Task Analytics</p>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+            {taskCounts.total} total
+          </span>
+        </div>
+        <div className="p-4 space-y-3.5">
+          {[
+            { label: "Todo",        value: tasks.filter(t => t.status === "TODO").length,        color: "#94a3b8" },
+            { label: "In Progress", value: tasks.filter(t => t.status === "IN_PROGRESS").length, color: "#3b82f6" },
+            { label: "QA Testing",  value: tasks.filter(t => t.status === "QA_TESTING").length,  color: "#7c3aed" },
+            { label: "Done",        value: tasks.filter(t => t.status === "DONE").length,        color: "#059669" },
+          ].map(item => {
+            const pct = taskCounts.total > 0 ? Math.round((item.value / taskCounts.total) * 100) : 0;
+            return (
+              <div key={item.label}>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }}/>
+                    <p className="text-[11px] font-medium text-slate-600">{item.label}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400">{pct}%</span>
+                    <span className="text-[11px] font-bold text-slate-800 w-5 text-right">{item.value}</span>
+                  </div>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-slate-100">
+                  <div className="h-1.5 rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, backgroundColor: item.color }}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    {/* ── Severity + Priority ───────────────────────────────────────── */}
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+      {/* Bugs by Severity */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="flex items-center gap-2 px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+          <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+            <Icons.Alert/>
+          </div>
+          <p className="text-sm font-bold text-slate-800">Bugs by Severity</p>
+        </div>
+        <div className="p-4 space-y-2">
+          {Object.entries(SEVERITY).map(([key, cfg]) => {
+            const count = bugs.filter(b => b.severity === key).length;
+            const pct   = counts.total > 0 ? Math.round((count / counts.total) * 100) : 0;
+            const dotColor = {
+              CRITICAL: "#dc2626",
+              HIGH:     "#ea580c",
+              MEDIUM:   "#f59e0b",
+              LOW:      "#22c55e",
+            }[key] || "#94a3b8";
+            const badgeCls = {
+              CRITICAL: "bg-red-50 text-red-700 border-red-200",
+              HIGH:     "bg-orange-50 text-orange-700 border-orange-200",
+              MEDIUM:   "bg-amber-50 text-amber-700 border-amber-200",
+              LOW:      "bg-green-50 text-green-700 border-green-200",
+            }[key] || "bg-slate-50 text-slate-600 border-slate-200";
+
+            return (
+              <div key={key}
+                className="flex items-center gap-3 px-3 py-2.5 border border-slate-100 rounded-xl bg-slate-50/60 hover:bg-slate-50 transition">
+                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }}/>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badgeCls}`}>
+                  {cfg.label}
+                </span>
+                <div className="flex-1 bg-slate-200 rounded-full h-1.5 mx-1">
+                  <div className="h-1.5 rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, backgroundColor: dotColor }}/>
+                </div>
+                <span className="text-[10px] text-slate-400 w-6 text-right">{pct}%</span>
+                <span className="text-xs font-bold text-slate-800 w-5 text-right">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tasks by Priority */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="flex items-center gap-2 px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+          <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+            <Icons.Tasks/>
+          </div>
+          <p className="text-sm font-bold text-slate-800">Tasks by Priority</p>
+        </div>
+        <div className="p-4 space-y-2">
+          {[
+            { key: "High",   dotColor: "#dc2626", badge: "bg-red-50 text-red-700 border-red-200"   },
+            { key: "Medium", dotColor: "#f59e0b", badge: "bg-amber-50 text-amber-700 border-amber-200" },
+            { key: "Low",    dotColor: "#22c55e", badge: "bg-green-50 text-green-700 border-green-200" },
+          ].map(({ key, dotColor, badge }) => {
+            const count = tasks.filter(t => t.priority === key || t.priority === key.toUpperCase()).length;
+            const pct   = taskCounts.total > 0 ? Math.round((count / taskCounts.total) * 100) : 0;
+            return (
+              <div key={key}
+                className="flex items-center gap-3 px-3 py-2.5 border border-slate-100 rounded-xl bg-slate-50/60 hover:bg-slate-50 transition">
+                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }}/>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badge}`}>{key}</span>
+                <div className="flex-1 bg-slate-200 rounded-full h-1.5 mx-1">
+                  <div className="h-1.5 rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, backgroundColor: dotColor }}/>
+                </div>
+                <span className="text-[10px] text-slate-400 w-6 text-right">{pct}%</span>
+                <span className="text-xs font-bold text-slate-800 w-5 text-right">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    {/* ── Recent data ───────────────────────────────────────────────── */}
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+      {/* Recent Bugs */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+              <Icons.Bug/>
+            </div>
+            <p className="text-sm font-bold text-slate-800">Recent Bugs</p>
+          </div>
+          <button onClick={() => setActiveTab("bugs")}
+            className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition">
+            View all →
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-10">
+            <div className="w-5 h-5 border-2 border-slate-200 border-t-slate-900 rounded-full animate-spin"/>
+          </div>
+        ) : bugs.length === 0 ? (
+          <div className="py-10 text-center text-xs text-slate-400">No bugs yet</div>
+        ) : (
+          <div className="divide-y divide-slate-50">
+            {bugs.slice(0, 5).map(bug => {
+              const sevColor = {
+                CRITICAL: "#dc2626", HIGH: "#ea580c", MEDIUM: "#f59e0b", LOW: "#22c55e",
+              }[bug.severity] || "#94a3b8";
+              const statusBadge = {
+                OPEN:        "bg-red-50 text-red-700 border-red-200",
+                IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
+                RESOLVED:    "bg-emerald-50 text-emerald-700 border-emerald-200",
+                WONT_FIX:    "bg-slate-100 text-slate-600 border-slate-200",
+              }[bug.status] || "bg-slate-100 text-slate-600 border-slate-200";
+              return (
+                <div key={bug._id}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition group">
+                  <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: sevColor }}/>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 truncate">{bug.title}</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      {bug.createdAt
+                        ? new Date(bug.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge}`}>
+                      {bug.status?.replace("_", " ")}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 border border-slate-200 bg-slate-50 px-2 py-0.5 rounded">
+                      {bug.severity}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Recent Tasks */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+              <Icons.Tasks/>
+            </div>
+            <p className="text-sm font-bold text-slate-800">Recent Tasks</p>
+          </div>
+          <button onClick={() => setActiveTab("tasks")}
+            className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition">
+            View all →
+          </button>
+        </div>
+
+        {tasks.length === 0 ? (
+          <div className="py-10 text-center text-xs text-slate-400">No tasks yet</div>
+        ) : (
+          <div className="divide-y divide-slate-50">
+            {tasks.slice(0, 5).map(task => {
+              const statusDot = {
+                DONE:        "bg-emerald-500",
+                IN_PROGRESS: "bg-blue-500",
+                QA_TESTING:  "bg-purple-500",
+                TODO:        "bg-slate-300",
+              }[task.status] || "bg-slate-300";
+              const priorityBadge = {
+                High:   "bg-red-50 text-red-700 border-red-200",
+                Medium: "bg-amber-50 text-amber-700 border-amber-200",
+                Low:    "bg-green-50 text-green-700 border-green-200",
+              }[task.priority] || "bg-slate-100 text-slate-600 border-slate-200";
+              const statusBadge = {
+                DONE:        "bg-emerald-50 text-emerald-700 border-emerald-200",
+                IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
+                QA_TESTING:  "bg-purple-50 text-purple-700 border-purple-200",
+                TODO:        "bg-slate-50 text-slate-600 border-slate-200",
+              }[task.status] || "bg-slate-50 text-slate-600 border-slate-200";
+              return (
+                <div key={task._id}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition">
+                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`}/>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 truncate">{task.title}</p>
+                    {task.dueDate && (
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        Due {new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge}`}>
+                      {task.status?.replace(/_/g, " ")}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${priorityBadge}`}>
+                      {task.priority}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+)}
           {/* ── BUG REPORTS ────────────────────────────────────────────── */}
           {activeTab === "bugs" && (
             <div className="max-w-5xl space-y-4">
@@ -1068,11 +1249,18 @@ const handleLogout = () => {
 
               {/* Report form */}
               {showForm && (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                    <p className="text-sm font-bold text-slate-800">
-                      Report New Bug
-                    </p>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {/* Header */}
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-bold text-slate-800">
+                        Report New Bug
+                      </p>
+
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        Create and assign a bug report
+                      </p>
+                    </div>
 
                     <button
                       type="button"
@@ -1080,121 +1268,392 @@ const handleLogout = () => {
                         setShowForm(false);
                         setError("");
                       }}
-                      className="text-slate-400 hover:text-slate-700 transition p-1 rounded-md hover:bg-slate-200"
+                      className="
+          rounded-lg p-1.5 text-slate-400
+          transition hover:bg-slate-200
+          hover:text-slate-700
+        "
                     >
                       <Icons.X />
                     </button>
                   </div>
 
-                  <form onSubmit={handleReportBug} className="p-5 space-y-3">
-                    <Field label="Bug Title" required>
-                      <input
-                        type="text"
-                        className={inputCls}
-                        placeholder="e.g. Login button unresponsive on mobile"
-                        value={newBug.title}
-                        onChange={(e) =>
-                          setNewBug({
-                            ...newBug,
-                            title: e.target.value,
-                          })
-                        }
-                        required
-                      />
-                    </Field>
+                  {/* Form */}
+                  <form onSubmit={handleReportBug} className="space-y-4 p-4">
+                    {/* Top Grid */}
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-start">
+                      {/* Title */}
+                      <Field label="Bug Title" required>
+                        <input
+                          type="text"
+                          className={inputCls}
+                          placeholder="e.g. Login button broken on mobile"
+                          value={newBug.title}
+                          onChange={(e) =>
+                            setNewBug({
+                              ...newBug,
+                              title: e.target.value,
+                            })
+                          }
+                          required
+                        />
+                      </Field>
 
-                    <Field label="Description">
-                      <textarea
-                        rows="3"
-                        className={`${inputCls} resize-none`}
-                        placeholder="Steps to reproduce, expected vs actual behavior..."
-                        value={newBug.description}
-                        onChange={(e) =>
-                          setNewBug({
-                            ...newBug,
-                            description: e.target.value,
-                          })
-                        }
-                      />
-                    </Field>
+                      {/* Severity */}
+                      <Field label="Severity">
+                        <div className="relative">
+                          <select
+                            className={`
+                ${inputCls}
+                ${
+                  newBug.severity === "CRITICAL"
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : newBug.severity === "HIGH"
+                      ? "border-orange-200 bg-orange-50 text-orange-700"
+                      : newBug.severity === "MEDIUM"
+                        ? "border-yellow-200 bg-yellow-50 text-yellow-700"
+                        : "border-slate-200 bg-slate-50 text-slate-700"
+                }
+              `}
+                            value={newBug.severity}
+                            onChange={(e) =>
+                              setNewBug({
+                                ...newBug,
+                                severity: e.target.value,
+                              })
+                            }
+                          >
+                            <option value="LOW">Low</option>
 
-                    <Field label="Severity">
-                      <select
-                        className={inputCls}
-                        value={newBug.severity}
-                        onChange={(e) =>
-                          setNewBug({
-                            ...newBug,
-                            severity: e.target.value,
-                          })
-                        }
-                      >
-                        <option value="LOW">
-                          Low — Minor issue, cosmetic or edge case
-                        </option>
+                            <option value="MEDIUM">Medium</option>
 
-                        <option value="MEDIUM">
-                          Medium — Functional issue, workaround exists
-                        </option>
+                            <option value="HIGH">High</option>
 
-                        <option value="HIGH">
-                          High — Major feature broken, no workaround
-                        </option>
+                            <option value="CRITICAL">Critical</option>
+                          </select>
+                        </div>
+                      </Field>
 
-                        <option value="CRITICAL">
-                          Critical — System down or data loss risk
-                        </option>
-                      </select>
-                    </Field>
+                      {/* Description */}
+                      <div className="col-span-2">
+                        <Field label="Description">
+                          <div className="relative">
+                            <textarea
+                              rows="3"
+                              className="
+                  w-full resize-none rounded-xl
+                  border border-slate-200 bg-white
+                  px-3 py-2.5 text-[13px]
+                  text-slate-700 leading-5
+                  placeholder:text-slate-400
+                  focus:outline-none focus:ring-2
+                  focus:ring-slate-100
+                  focus:border-slate-300
+                "
+                              placeholder="Steps to reproduce, expected vs actual behavior..."
+                              value={newBug.description}
+                              onChange={(e) =>
+                                setNewBug({
+                                  ...newBug,
+                                  description: e.target.value,
+                                })
+                              }
+                            />
 
+                            <div className="absolute bottom-2 right-3 text-[10px] text-slate-400">
+                              {newBug.description?.length}
+                              /500
+                            </div>
+                          </div>
+                        </Field>
+                      </div>
+
+                      {/* Status */}
+                      <Field label="Status" required>
+                        <div className="relative">
+                          {/* Dot */}
+                          <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+                            <div
+                              className={`h-2 w-2 rounded-full ${
+                                newBug.status === "RESOLVED"
+                                  ? "bg-emerald-500"
+                                  : newBug.status === "IN_PROGRESS"
+                                    ? "bg-blue-500"
+                                    : newBug.status === "WONT_FIX"
+                                      ? "bg-slate-500"
+                                      : "bg-red-500"
+                              }`}
+                            />
+                          </div>
+
+                          <select
+                            className={`
+                h-9 w-full appearance-none rounded-xl border
+                pl-8 pr-8 text-[12px] font-semibold
+                focus:outline-none focus:ring-2
+                focus:ring-slate-100
+
+                ${
+                  newBug.status === "RESOLVED"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : newBug.status === "IN_PROGRESS"
+                      ? "border-blue-200 bg-blue-50 text-blue-700"
+                      : newBug.status === "WONT_FIX"
+                        ? "border-slate-200 bg-slate-100 text-slate-700"
+                        : "border-red-200 bg-red-50 text-red-700"
+                }
+              `}
+                            value={newBug.status}
+                            onChange={(e) =>
+                              setNewBug({
+                                ...newBug,
+                                status: e.target.value,
+                              })
+                            }
+                            required
+                          >
+                            <option value="OPEN">Open</option>
+
+                            <option value="IN_PROGRESS">In Progress</option>
+
+                            <option value="RESOLVED">Resolved</option>
+
+                            <option value="WONT_FIX">Won't Fix</option>
+                          </select>
+                        </div>
+                      </Field>
+                      {/* Attachment */}
+                      <Field label="Attachments">
+                        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3">
+                          <input
+                            type="file"
+                            accept=".xlsx,.xls,.csv"
+                            className="
+                w-full text-[11px] text-slate-600
+                file:mr-3 file:rounded-lg
+                file:border-0 file:bg-slate-900
+                file:px-3 file:py-2
+                file:text-[11px]
+                file:font-semibold
+                file:text-white
+                hover:file:bg-slate-800
+              "
+                            multiple
+                            onChange={async (e) => {
+                              const files = Array.from(e.target.files || []);
+
+                              if (!files.length) {
+                                setNewBug((prev) => ({
+                                  ...prev,
+                                  attachments: [],
+                                }));
+
+                                return;
+                              }
+
+                              const allowed = new Set([
+                                ".xlsx",
+                                ".xls",
+                                ".csv",
+                              ]);
+
+                              const bad = files.filter((f) => {
+                                const dot = f.name.lastIndexOf(".");
+
+                                const ext =
+                                  dot >= 0
+                                    ? f.name.slice(dot).toLowerCase()
+                                    : "";
+
+                                return !allowed.has(ext);
+                              });
+
+                              if (bad.length) {
+                                setError("Only Excel files are allowed");
+
+                                return;
+                              }
+
+                              setError("");
+
+                              const toBase64 = (file) =>
+                                new Promise((resolve, reject) => {
+                                  const reader = new FileReader();
+
+                                  reader.onload = () => resolve(reader.result);
+
+                                  reader.onerror = reject;
+
+                                  reader.readAsDataURL(file);
+                                });
+
+                              const attachments = await Promise.all(
+                                files.map(async (file) => {
+                                  const dataUrl = await toBase64(file);
+
+                                  return {
+                                    fileName: file.name,
+                                    fileSize: file.size,
+                                    mimeType: file.type || "",
+                                    contentBase64: dataUrl,
+                                  };
+                                }),
+                              );
+
+                              setNewBug((prev) => ({
+                                ...prev,
+                                attachments,
+                              }));
+                            }}
+                          />
+
+                          <p className="mt-2 text-[10px] text-slate-400">
+                            Supported: .xlsx, .xls, .csv
+                          </p>
+                        </div>
+                      </Field>
+                    </div>
+                    {/* Related Task */}
                     <Field label="Related Task" required>
-                      <select
-                        className={inputCls}
-                        value={newBug.taskId}
-                        onChange={(e) =>
-                          setNewBug({
-                            ...newBug,
-                            taskId: e.target.value,
-                          })
-                        }
-                        required
-                      >
-                        <option value="">Select task...</option>
+                      <div className="space-y-2">
+                        {/* Search */}
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="Search task..."
+                            value={taskSearch}
+                            onChange={(e) => setTaskSearch(e.target.value)}
+                            className="
+                  h-9 w-full rounded-xl border
+                  border-slate-200 bg-white
+                  pl-9 pr-3 text-[12px]
+                  text-slate-700
+                  placeholder:text-slate-400
+                  focus:outline-none
+                  focus:ring-2 focus:ring-slate-100
+                  focus:border-slate-300
+                "
+                          />
 
-                        {tasks.map((task) => (
-                          <option key={task._id} value={task._id}>
-                            {task.title} ({task.status})
-                          </option>
-                        ))}
-                      </select>
+                          <svg
+                            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
+                          </svg>
+                        </div>
+
+                        {/* Task List */}
+                        <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                          {tasks
+                            .filter((task) => {
+                              if (!taskSearch.trim()) return true;
+
+                              const q = taskSearch.toLowerCase();
+
+                              return (
+                                task.title?.toLowerCase().includes(q) ||
+                                task.status?.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((task) => (
+                              <label
+                                key={task._id}
+                                className={`
+                      flex cursor-pointer
+                      items-start gap-3 px-3 py-2
+                      transition hover:bg-slate-50
+
+                      ${newBug.taskId === task._id ? "bg-slate-50" : ""}
+                    `}
+                              >
+                                <input
+                                  type="radio"
+                                  name="taskId"
+                                  checked={newBug.taskId === task._id}
+                                  onChange={() =>
+                                    setNewBug({
+                                      ...newBug,
+                                      taskId: task._id,
+                                    })
+                                  }
+                                  className="mt-1"
+                                />
+
+                                <div className="min-w-0 flex-1">
+                                  <p className="break-words text-[12px] font-semibold text-slate-800">
+                                    {task.title}
+                                  </p>
+
+                                  <div className="mt-1 flex items-center gap-2">
+                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">
+                                      {task.status}
+                                    </span>
+
+                                    {task.priority && (
+                                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[9px] font-semibold text-red-600">
+                                        {task.priority}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </label>
+                            ))}
+                        </div>
+                      </div>
                     </Field>
 
-                    {error && <p className="text-xs text-red-500">{error}</p>}
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="flex items-center gap-1.5 bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 disabled:opacity-60 transition"
-                      >
-                        {submitting ? (
-                          <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <Icons.Bug />
-                        )}
-
-                        {submitting ? "Submitting..." : "Submit Bug Report"}
-                      </button>
-
+                    {/* Error */}
+                    {error && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+                        <p className="text-[11px] font-medium text-red-600">
+                          {error}
+                        </p>
+                      </div>
+                    )}
+                    {/* Footer */}
+                    <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                      {/* Cancel */}
                       <button
                         type="button"
                         onClick={() => {
                           setShowForm(false);
                           setError("");
                         }}
-                        className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
+                        className="
+      inline-flex h-8 items-center justify-center
+      rounded-lg border border-slate-200
+      bg-slate-100 px-3
+      text-[11px] font-semibold text-slate-600
+      transition hover:bg-slate-200
+    "
                       >
                         Cancel
+                      </button>
+
+                      {/* Submit */}
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="
+      inline-flex h-8 items-center justify-center gap-1.5
+      rounded-lg bg-slate-900 px-3.5
+      text-[11px] font-semibold text-white
+      transition hover:bg-slate-800
+      disabled:opacity-60
+    "
+                      >
+                        {submitting ? (
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                        ) : (
+                          <Icons.Bug />
+                        )}
+
+                        {submitting ? "Submitting..." : "Submit Bug"}
                       </button>
                     </div>
                   </form>
@@ -1342,7 +1801,10 @@ const handleLogout = () => {
                               }
                             />
                             <button
-                              onClick={() => handleViewBug(bug)}
+                              onClick={() => {
+                                setSelectedBug(bug);
+                                setShowBugModal(true);
+                              }}
                               className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
                             >
                               View Details
@@ -1364,302 +1826,475 @@ const handleLogout = () => {
 
           {/* ── MY TASKS TAB ───────────────────────────────────────────────── */}
           {activeTab === "tasks" && (
-            <div className="max-w-6xl space-y-4">
-              {/* Header */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    My Tasks
-                  </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {tasks.length} task{tasks.length !== 1 ? "s" : ""}
-                  </p>
+            <div className="max-w-7xl space-y-3">
+              {/* ================================================= */}
+              {/* TOP HEADER */}
+              {/* ================================================= */}
+              <div className="flex items-center justify-between rounded-2xl   px-2 py-2">
+                {/* Left */}
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-white">
+                    <Icons.Tasks />
+                  </div>
+
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">
+                      Task Management
+                    </h2>
+
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      {filteredTasks.length} task
+                      {filteredTasks.length !== 1 ? "s" : ""}
+                    </p>
+                  </div>
                 </div>
+
+                {/* Right */}
                 <div className="flex items-center gap-2">
+                  {/* Refresh */}
+                  <button
+                    onClick={fetchTasks}
+                    disabled={taskLoading}
+                    className="flex h-7 items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                  >
+                    <div className={`${taskLoading ? "animate-spin" : ""}`}>
+                      <Icons.Refresh />
+                    </div>
+                    Refresh
+                  </button>
+
+                  {/* Create */}
                   {userProjects.length > 0 && (
                     <button
                       onClick={() => setShowCreateModal(true)}
-                      className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+                      className="flex h-7 items-center gap-1.5 rounded-sm bg-slate-900 px-2 text-[11px] font-semibold text-white transition hover:bg-slate-800"
                     >
                       <Icons.Plus />
                       Create Task
                     </button>
                   )}
-                  <button
-                    onClick={fetchTasks}
-                    disabled={taskLoading}
-                    className="flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700 disabled:opacity-50"
-                  >
-                    <Icons.Refresh />
-                    Refresh
-                  </button>
                 </div>
               </div>
+              {/* Summary Cards */}
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {[
+                  {
+                    label: "Total",
+                    value: tasks.length,
+                    icon: <Icons.Tasks />,
+                    bg: "bg-slate-900",
+                    text: "text-white",
+                    sub: "All Tasks",
+                  },
 
-              {/* Filters */}
-              <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3">
+                  {
+                    label: "Todo",
+                    value: tasks.filter((t) => t.status === "TODO").length,
+                    icon: <Icons.Alert />,
+                    bg: "bg-slate-100",
+                    text: "text-slate-800",
+                    sub: "Pending",
+                  },
+
+                  {
+                    label: "Progress",
+                    value: tasks.filter((t) => t.status === "IN_PROGRESS")
+                      .length,
+                    icon: <Icons.Refresh />,
+                    bg: "bg-blue-50",
+                    text: "text-blue-700",
+                    sub: "Active",
+                  },
+
+                  {
+                    label: "Done",
+                    value: tasks.filter((t) => t.status === "DONE").length,
+                    icon: <Icons.Check />,
+                    bg: "bg-emerald-50",
+                    text: "text-emerald-700",
+                    sub: "Completed",
+                  },
+                ].map((item, i) => (
+                  <div
+                    key={i}
+                    className={`${item.bg} ${item.text} rounded-xl border border-slate-200 px-2 py-2 `}
+                  >
+                    {/* Top */}
+                    <div className="flex items-center justify-between">
+                      {/* Label */}
+                      <span
+                        className={`text-[10px] font-semibold uppercase tracking-wide ${
+                          item.label === "Total"
+                            ? "text-slate-300"
+                            : "opacity-70"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+
+                      {/* Icon */}
+                      <div className="opacity-80">{item.icon}</div>
+                    </div>
+
+                    {/* Value */}
+                    <div className="mt-2 flex items-end justify-between">
+                      <h3 className="text-xl font-bold leading-none">
+                        {item.value}
+                      </h3>
+
+                      <span
+                        className={`text-[10px] font-medium ${
+                          item.label === "Total"
+                            ? "text-slate-400"
+                            : "opacity-70"
+                        }`}
+                      >
+                        {item.sub}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* ================================================= */}
+              {/* FILTER TOOLBAR */}
+              {/* ================================================= */}
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                {/* Search */}
+                <div className="relative min-w-[240px] flex-1">
+                  <input
+                    type="text"
+                    placeholder="Search task, project, user..."
+                    value={taskSearch}
+                    onChange={(e) => setTaskSearch(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:bg-white focus:outline-none"
+                  />
+
+                  <div className="absolute left-3 top-3 text-slate-400">
+                    <Icons.Search />
+                  </div>
+                </div>
+
+                {/* Status */}
                 <select
-                  className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none"
                   value={filterTaskStatus}
                   onChange={(e) => setFilterTaskStatus(e.target.value)}
                 >
                   <option value="ALL">All Status</option>
+
                   <option value="TODO">Todo</option>
+
                   <option value="IN_PROGRESS">In Progress</option>
+
                   <option value="DONE">Done</option>
                 </select>
+
+                {/* Priority */}
                 <select
-                  className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none"
                   value={filterPriority}
                   onChange={(e) => setFilterPriority(e.target.value)}
                 >
                   <option value="ALL">All Priority</option>
+
                   <option value="Low">Low</option>
+
                   <option value="Medium">Medium</option>
+
                   <option value="High">High</option>
                 </select>
-                {(filterTaskStatus !== "ALL" || filterPriority !== "ALL") && (
+
+                {/* Clear */}
+                {(filterTaskStatus !== "ALL" ||
+                  filterPriority !== "ALL" ||
+                  taskSearch) && (
                   <button
                     onClick={() => {
                       setFilterTaskStatus("ALL");
                       setFilterPriority("ALL");
+                      setTaskSearch("");
                     }}
-                    className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition ml-auto"
+                    className="flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
                   >
                     <Icons.X />
                     Clear
                   </button>
                 )}
-                <span className="ml-auto text-sm text-slate-500 font-medium">
-                  {filteredTasks.length} task
-                  {filteredTasks.length !== 1 ? "s" : ""}
-                </span>
               </div>
 
-              {/* Tasks Table */}
+              {/* ================================================= */}
+              {/* LOADING */}
+              {/* ================================================= */}
               {taskLoading ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-slate-500">Loading tasks...</p>
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-10 shadow-sm">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+
+                  <span className="text-xs font-medium text-slate-500">
+                    Loading tasks...
+                  </span>
                 </div>
               ) : filteredTasks.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <Icons.Tasks className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                  <p className="text-lg font-semibold text-slate-600 mb-1">
-                    No tasks match filters
+                /* EMPTY */
+                <div className="rounded-2xl border border-slate-200 bg-white py-14 text-center shadow-sm">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                    <Icons.Tasks />
+                  </div>
+
+                  <h3 className="mt-4 text-sm font-semibold text-slate-700">
+                    No tasks found
+                  </h3>
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    Try changing filters or create a task
                   </p>
-                  <p className="text-sm text-slate-500 mb-6">
-                    Try adjusting your filters or create a new task
-                  </p>
-                  <button
-                    onClick={() => {
-                      setFilterTaskStatus("ALL");
-                      setFilterPriority("ALL");
-                    }}
-                    className="text-sm text-slate-500 hover:text-slate-900 font-medium"
-                  >
-                    Clear filters
-                  </button>
                 </div>
               ) : (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200">
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Task
-                        </th>
-                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Project
-                        </th>
-                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Priority
-                        </th>
+                /* TABLE */
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[980px] table-fixed">
+                      {/* HEADER */}
+                      <thead className="border-b border-slate-200 bg-slate-50">
+                        <tr>
+                          <th className="w-[28%] px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Task
+                          </th>
 
-                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Created
-                        </th>
-                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Due Date
-                        </th>
-                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Status
-                        </th>
-                        <th className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wide">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredTasks.map((task) => {
-                        const today = new Date();
-                        const dueDate = new Date(task.dueDate);
-                        const isOverdue =
-                          dueDate < today && task.status !== "DONE";
+                          <th className="w-[15%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Project
+                          </th>
 
-                        const projectNameFromTask =
-                          typeof task.projectId === "object"
-                            ? task.projectId?.name
-                            : typeof task.project === "object"
-                              ? task.project?.name
-                              : null;
+                          <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Priority
+                          </th>
 
-                        const project = projectNameFromTask
-                          ? { name: projectNameFromTask }
-                          : projects.find(
-                              (p) =>
-                                p._id === task.projectId ||
-                                p._id?.toString() ===
-                                  task.projectId?.toString() ||
-                                p._id === task.project ||
-                                p._id?.toString() === task.project?.toString(),
-                            );
+                          <th className="w-[12%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Created
+                          </th>
 
-                        const isSelfCreated =
-                          task?.createdBy?._id === user?._id ||
-                          task?.createdBy === user?._id;
+                          <th className="w-[12%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Due
+                          </th>
 
-                        return (
-                          <tr
-                            key={task._id}
-                            className="hover:bg-slate-50 transition-colors"
-                          >
-                            {/* Task */}
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className={`w-2 h-2 rounded-full ${
-                                    task.status === "DONE"
-                                      ? "bg-emerald-500"
-                                      : task.status === "IN_PROGRESS"
-                                        ? "bg-blue-500"
-                                        : "bg-slate-400"
-                                  }`}
-                                />
+                          <th className="w-[15%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Status
+                          </th>
 
-                                <div>
-                                  <p className="font-medium text-sm text-slate-900 line-clamp-1">
-                                    {task.title}
-                                  </p>
+                          <th className="w-[8%] px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
 
-                                  {task.description && (
-                                    <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
-                                      {task.description}
+                      {/* BODY */}
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredTasks.map((task) => {
+                          const today = new Date();
+
+                          today.setHours(0, 0, 0, 0);
+
+                          const dueDate = new Date(task.dueDate);
+
+                          dueDate.setHours(0, 0, 0, 0);
+
+                          const isOverdue =
+                            dueDate < today && task.status !== "DONE";
+
+                          const projectNameFromTask =
+                            typeof task.projectId === "object"
+                              ? task.projectId?.name
+                              : typeof task.project === "object"
+                                ? task.project?.name
+                                : null;
+
+                          const project = projectNameFromTask
+                            ? {
+                                name: projectNameFromTask,
+                              }
+                            : projects.find(
+                                (p) =>
+                                  p._id === task.projectId ||
+                                  p._id?.toString() ===
+                                    task.projectId?.toString() ||
+                                  p._id === task.project ||
+                                  p._id?.toString() ===
+                                    task.project?.toString(),
+                              );
+
+                          const isSelfCreated =
+                            task?.createdBy?._id === user?._id ||
+                            task?.createdBy === user?._id;
+
+                          return (
+                            <tr
+                              key={task._id}
+                              className="transition hover:bg-slate-50"
+                            >
+                              {/* TASK */}
+                              <td className="px-3 py-3 align-top">
+                                <div className="flex items-start gap-2">
+                                  {/* Status Dot */}
+                                  <div
+                                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                                      task.status === "DONE"
+                                        ? "bg-emerald-500"
+                                        : task.status === "IN_PROGRESS"
+                                          ? "bg-blue-500"
+                                          : task.status === "QA_TESTING"
+                                            ? "bg-purple-500"
+                                            : "bg-slate-400"
+                                    }`}
+                                  />
+
+                                  {/* Content */}
+                                  <div className="min-w-0 flex-1">
+                                    {/* Title */}
+                                    <p
+                                      className="
+          break-words whitespace-normal
+          text-[12px] font-semibold
+          leading-5 text-slate-800
+        "
+                                    >
+                                      {task.title}
                                     </p>
-                                  )}
+
+                                    {/* Description */}
+                                    {/* {task.description && (
+        <p
+          className="
+            mt-1 break-words whitespace-normal
+            text-[10px] leading-4
+            text-slate-400
+          "
+        >
+          {task.description}
+        </p>
+      )} */}
+                                  </div>
                                 </div>
-                              </div>
-                            </td>
+                              </td>
 
-                            {/* Project */}
-                            <td className="px-4 py-4">
-                              <span className="px-2 py-1 bg-slate-100 text-xs rounded-full text-slate-700 font-medium">
-                                {project?.name || "No project"}
-                              </span>
-                            </td>
+                              {/* PROJECT */}
+                              <td className="px-2 py-3">
+                                <div className="truncate">
+                                  <span className="inline-flex max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-700">
+                                    {project?.name || "No project"}
+                                  </span>
+                                </div>
+                              </td>
 
-                            {/* Priority */}
-                            <td className="px-4 py-4">
-                              <TaskBadge
-                                label={task.priority}
-                                variant={getTaskPriorityVariant(task.priority)}
-                              />
-                            </td>
+                              {/* PRIORITY */}
+                              <td className="px-2 py-3">
+                                <TaskBadge
+                                  label={task.priority}
+                                  variant={getTaskPriorityVariant(
+                                    task.priority,
+                                  )}
+                                />
+                              </td>
 
-                            {/* Created Date */}
-                            <td className="px-4 py-4 text-xs">
-                              <div className="text-slate-600">
-                                {task.createdAt
-                                  ? new Date(task.createdAt).toLocaleDateString(
+                              {/* CREATED */}
+                              <td className="px-2 py-3">
+                                <p className="text-[10px] text-slate-500">
+                                  {task.createdAt
+                                    ? new Date(
+                                        task.createdAt,
+                                      ).toLocaleDateString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                        year: "numeric",
+                                      })
+                                    : "—"}
+                                </p>
+                              </td>
+
+                              {/* DUE */}
+                              <td className="px-2 py-3">
+                                <div className="flex flex-col">
+                                  <span
+                                    className={`text-[10px] font-semibold ${
+                                      isOverdue
+                                        ? "text-red-600"
+                                        : "text-slate-600"
+                                    }`}
+                                  >
+                                    {new Date(task.dueDate).toLocaleDateString(
                                       "en-US",
                                       {
                                         month: "short",
                                         day: "numeric",
                                         year: "numeric",
                                       },
-                                    )
-                                  : "—"}
-                              </div>
-                            </td>
+                                    )}
+                                  </span>
 
-                            {/* Due Date */}
-                            <td className="px-4 py-4">
-                              <div className="text-xs">
-                                <div
-                                  className={`font-medium ${
-                                    isOverdue
-                                      ? "text-red-600"
-                                      : "text-slate-900"
-                                  }`}
-                                >
-                                  {dueDate.toLocaleDateString("en-US", {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  })}
+                                  {isOverdue && (
+                                    <span className="mt-0.5 text-[9px] font-medium text-red-400">
+                                      Overdue
+                                    </span>
+                                  )}
                                 </div>
+                              </td>
 
-                                {isOverdue && (
-                                  <div className="text-red-500 text-[10px] mt-0.5 font-medium">
-                                    Overdue
-                                  </div>
-                                )}
-                              </div>
-                            </td>
+                              {/* STATUS */}
+                              <td className="px-2 py-3">
+                                <div className="scale-[0.92] origin-left">
+                                  <TaskStatusSelect
+                                    value={task.status}
+                                    onChange={(status) =>
+                                      handleUpdateTaskStatus(task._id, status)
+                                    }
+                                    task={task}
+                                    user={user}
+                                  />
+                                </div>
+                              </td>
 
-                            {/* Status */}
-                            <td className="px-4 py-4">
-                              <TaskStatusSelect
-                                value={task.status}
-                                onChange={(status) =>
-                                  handleUpdateTaskStatus(task._id, status)
-                                }
-                                task={task}
-                                user={user}
-                              />
-                            </td>
+                              {/* ACTIONS */}
+                              <td className="px-2 py-3">
+                                <div className="flex items-center justify-center gap-1">
+                                  {/* Edit */}
+                                  {isSelfCreated && (
+                                    <button
+                                      onClick={() => {
+                                        setSelectedTask(task);
 
-                            {/* Actions */}
-                            <td className="px-4 py-4 text-center">
-                              <div className="flex gap-1.5 justify-center">
-                                {isSelfCreated && (
-                                  <button
-                                    onClick={() => {
-                                      setSelectedTask(task);
-                                      setShowCreateModal(true);
-                                    }}
-                                    className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center"
-                                    title="Edit Task"
-                                  >
-                                    <svg
-                                      width="13"
-                                      height="13"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
+                                        setShowCreateModal(true);
+                                      }}
+                                      className="
+                        flex h-7 w-7 items-center justify-center
+                        rounded-lg border border-slate-200
+                        bg-white text-slate-500
+                        transition hover:bg-slate-100
+                        hover:text-slate-800
+                      "
                                     >
-                                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                                    </svg>
+                                      <Icons.Edit />
+                                    </button>
+                                  )}
+
+                                  {/* View */}
+                                  <button
+                                    onClick={() => handleViewTask(task)}
+                                    className="
+                      flex h-7 w-7 items-center justify-center
+                      rounded-lg border border-slate-200
+                      bg-white text-slate-500
+                      transition hover:bg-slate-100
+                      hover:text-slate-800
+                    "
+                                  >
+                                    <Icons.Eye />
                                   </button>
-                                )}
-                                <button
-                                  onClick={() => handleViewTask(task)}
-                                  className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition flex items-center justify-center mx-auto"
-                                  title="View Task Details"
-                                >
-                                  <Icons.Eye className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -1712,184 +2347,14 @@ const handleLogout = () => {
             editingTask={selectedTask}
           />
 
-          {/* ── REPORTS TAB ───────────────────────────────────────────────── */}
+          {/* ── REPORTS TAB (moved to ReportsPage.jsx) ───────────────────────── */}
           {activeTab === "reports" && (
-            <div className="space-y-4 max-w-6xl">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-                  <p className="text-xs font-bold text-slate-700 mb-4">
-                    Personal QA Progress
-                  </p>
-                  <div className="grid grid-cols-2 gap-3 mb-4">
-                    {[
-                      { label: "Total Tasks", value: taskCounts.total },
-                      { label: "Completed", value: taskCounts.done },
-                      { label: "In Progress", value: taskCounts.inProgress },
-                      { label: "Overdue", value: taskCounts.overdue },
-                    ].map((item) => (
-                      <div
-                        key={item.label}
-                        className="rounded-2xl bg-slate-50 p-4"
-                      >
-                        <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-2">
-                          {item.label}
-                        </p>
-                        <p className="text-2xl font-bold text-slate-900">
-                          {item.value}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="bg-slate-50 rounded-3xl p-4">
-                    <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-3">
-                      Completion Rate
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <DonutChart
-                        completed={taskCounts.done}
-                        total={taskCounts.total}
-                      />
-                      <div className="space-y-2">
-                        <div className="text-sm font-semibold text-slate-800">
-                          {taskCounts.done} of {taskCounts.total} tasks done
-                        </div>
-                        <p className="text-xs text-slate-500">
-                          Tasks in progress, overdue and todo show your current
-                          QA workload in real time.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-                  <p className="text-xs font-bold text-slate-700 mb-4">
-                    Bug Report Summary
-                  </p>
-                  <div className="space-y-3">
-                    {[
-                      { label: "Open", value: counts.open, color: "#dc2626" },
-                      {
-                        label: "In Progress",
-                        value: counts.progress,
-                        color: "#3b82f6",
-                      },
-                      {
-                        label: "Resolved",
-                        value: counts.resolved,
-                        color: "#059669",
-                      },
-                    ].map((item, idx) => {
-                      const pct =
-                        counts.total > 0
-                          ? Math.round((item.value / counts.total) * 100)
-                          : 0;
-                      return (
-                        <div key={idx} className="space-y-2">
-                          <div className="flex justify-between text-[11px] text-slate-500">
-                            <span>{item.label}</span>
-                            <span className="font-semibold text-slate-800">
-                              {item.value}
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-2">
-                            <div
-                              className="h-2 rounded-full"
-                              style={{
-                                width: `${pct}%`,
-                                backgroundColor: item.color,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 border-t border-slate-100 pt-4">
-                    <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-3">
-                      Bug Severity Breakdown
-                    </p>
-                    {Object.entries(SEVERITY).map(([key, cfg]) => {
-                      const value = bugs.filter(
-                        (b) => b.severity === key,
-                      ).length;
-                      const pct =
-                        counts.total > 0
-                          ? Math.round((value / counts.total) * 100)
-                          : 0;
-                      return (
-                        <div key={key} className="mb-3 last:mb-0">
-                          <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                            <span>{cfg.label}</span>
-                            <span className="font-semibold text-slate-800">
-                              {value}
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-2">
-                            <div
-                              className={`h-2 rounded-full ${cfg.bar}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-                <p className="text-xs font-bold text-slate-700 mb-4">
-                  Project Progress by Task
-                </p>
-                {projects.length === 0 ? (
-                  <p className="text-xs text-slate-400">
-                    No assigned projects available yet.
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    {projects.map((project) => {
-                      const projectTaskCount = tasks.filter((t) => {
-                        const projectId =
-                          typeof t.projectId === "object"
-                            ? t.projectId?._id
-                            : t.projectId;
-                        return projectId === project._id;
-                      }).length;
-                      const projectDoneCount = tasks.filter((t) => {
-                        const projectId =
-                          typeof t.projectId === "object"
-                            ? t.projectId?._id
-                            : t.projectId;
-                        return projectId === project._id && t.status === "DONE";
-                      }).length;
-                      const pct =
-                        projectTaskCount > 0
-                          ? Math.round(
-                              (projectDoneCount / projectTaskCount) * 100,
-                            )
-                          : 0;
-                      return (
-                        <div key={project._id} className="space-y-2">
-                          <div className="flex items-center justify-between text-[11px] text-slate-500">
-                            <span className="truncate">{project.name}</span>
-                            <span className="font-semibold text-slate-800">
-                              {pct}%
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-2">
-                            <div
-                              className="h-2 rounded-full bg-slate-900"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ReportsPage
+              metrics={null}
+              projects={userProjects}
+              tasks={tasks}
+              bugs={bugs}
+            />
           )}
 
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}

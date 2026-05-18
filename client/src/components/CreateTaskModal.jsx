@@ -34,6 +34,7 @@ export default function CreateTaskModal({
     description: "",
     projectId: "",
     priority: "Medium",
+    status: "TODO",
     dueDate: "",
   });
   const [submitting, setSubmitting] = useState(false);
@@ -47,20 +48,13 @@ export default function CreateTaskModal({
       setFormData({
         title: editingTask.title || "",
         description: editingTask.description || "",
-        projectId: editingTask.projectId || "",
+        projectId: editingTask.projectId?._id || editingTask.projectId || "",
         priority: editingTask.priority || "Medium",
+        status: editingTask.status || "TODO",
         dueDate: editingTask.dueDate ? editingTask.dueDate.split("T")[0] : "",
       });
-    } else {
-      setFormData({
-        title: "",
-        description: "",
-        projectId: "",
-        priority: "Medium",
-        dueDate: "",
-      });
     }
-  }, [editingTask, isOpen]);
+  }, [editingTask]);
 
   const selectedProject = userProjects.find(
     (p) => p._id === formData.projectId,
@@ -98,8 +92,7 @@ export default function CreateTaskModal({
         // Create new task
         response = await API.post("/tasks", {
           ...formData,
-          assignees: [user._id], // Assign to self
-          status: "TODO",
+          assignees: [user._id],
         });
         toast.success("Task created successfully!");
       }
@@ -111,6 +104,7 @@ export default function CreateTaskModal({
         description: "",
         projectId: "",
         priority: "Medium",
+        status: "TODO",
         dueDate: "",
       });
     } catch (err) {
@@ -127,7 +121,7 @@ export default function CreateTaskModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-2 z-50">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-6 py-4">
@@ -230,13 +224,13 @@ export default function CreateTaskModal({
 
           {/* ================================================= */}
           {/* ROW 3 */}
-          {/* PRIORITY + DUE DATE */}
+          {/* PRIORITY + STATUS + DUE DATE */}
           {/* ================================================= */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Priority */}
             <Field label="Priority">
               <select
-                className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
+                className="h-8 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-500 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
                 value={formData.priority}
                 onChange={(e) =>
                   setFormData({
@@ -249,6 +243,74 @@ export default function CreateTaskModal({
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
               </select>
+            </Field>
+            {/* Status */}
+            <Field label="Status">
+              <div className="relative">
+                {/* Status Dot */}
+                <div className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2">
+                  <div
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      formData.status === "DONE"
+                        ? "bg-emerald-500"
+                        : formData.status === "IN_PROGRESS"
+                          ? "bg-blue-500"
+                          : formData.status === "QA_TESTING"
+                            ? "bg-purple-500"
+                            : "bg-slate-400"
+                    }`}
+                  />
+                </div>
+
+                <select
+                  className={`
+        h-8 w-full appearance-none rounded-xl border
+        pl-8 pr-10 text-sm font-semibold
+        transition-all focus:outline-none
+        focus:ring-2 focus:ring-slate-100
+        ${
+          formData.status === "DONE"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+            : formData.status === "IN_PROGRESS"
+              ? "border-blue-200 bg-blue-50 text-blue-700"
+              : formData.status === "QA_TESTING"
+                ? "border-purple-200 bg-purple-50 text-purple-700"
+                : "border-slate-200 bg-slate-50 text-slate-700"
+        }
+      `}
+                  value={formData.status}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      status: e.target.value,
+                    })
+                  }
+                >
+                  <option value="TODO">Todo</option>
+
+                  <option value="IN_PROGRESS">In Progress</option>
+
+                  <option value="QA_TESTING">QA Testing</option>
+
+                  <option value="DONE">Done</option>
+                </select>
+
+                {/* Chevron */}
+                <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </div>
+              </div>
             </Field>
 
             {/* Due Date */}
@@ -274,7 +336,7 @@ export default function CreateTaskModal({
                 />
 
                 {/* CUSTOM UI */}
-                <div className="flex h-11 w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 transition hover:border-slate-300 hover:bg-slate-50">
+                <div className="flex h-8 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-2 transition hover:border-slate-300 hover:bg-slate-50">
                   {/* LEFT */}
                   <div className="flex items-center gap-3">
                     {/* Icon */}
@@ -345,7 +407,7 @@ export default function CreateTaskModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-10 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -353,7 +415,7 @@ export default function CreateTaskModal({
             <button
               type="submit"
               disabled={submitting || dueDateError}
-              className="flex h-10 items-center gap-2 rounded-2xl bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-8 items-center gap-2 rounded-lg bg-slate-900 px-2  text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
                 <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />

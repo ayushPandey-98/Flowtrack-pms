@@ -7,149 +7,6 @@ import ImportTasksModal from "../components/ImportTasksModal";
 import Icons from "../components/Icons";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  Plus: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  Trash: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-      <path d="M9 6V4h6v2" />
-    </svg>
-  ),
-  Eye: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  ),
-  Edit: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </svg>
-  ),
-  Tasks: () => (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="8" y1="6" x2="21" y2="6" />
-      <line x1="8" y1="12" x2="21" y2="12" />
-      <line x1="8" y1="18" x2="21" y2="18" />
-      <polyline points="3 6 4 7 6 5" />
-      <polyline points="3 12 4 13 6 11" />
-      <polyline points="3 18 4 19 6 17" />
-    </svg>
-  ),
-  Alert: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="8" x2="12" y2="12" />
-      <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
-  ),
-  ChevronDown: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  ),
-};
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
@@ -197,36 +54,109 @@ const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
 // ── Status select (inline, styled) ───────────────────────────────────────────
-function StatusSelect({ value, onChange /*, userRole */ }) {
-  const colors = {
-    TODO: "bg-slate-50 text-slate-600 border-slate-200",
-    IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
-    QA_TESTING: "bg-purple-50 text-purple-700 border-purple-200",
-    DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  };
+// function StatusSelect({ value, onChange /*, userRole */ }) {
+//   const colors = {
+//     TODO: "bg-slate-50 text-slate-600 border-slate-200",
+//     IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
+//     QA_TESTING: "bg-purple-50 text-purple-700 border-purple-200",
+//     DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
+//   };
 
-  const options = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"];
+//   const options = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"];
+
+//   return (
+//     <select
+//       value={value}
+//       onChange={(e) => onChange(e.target.value)}
+//       className={`text-[11px] font-semibold border rounded px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-5 ${colors[value] || colors.TODO}`}
+//       style={{ backgroundImage: "none" }}
+//     >
+//       {options.map((opt) => (
+//         <option key={opt} value={opt}>
+//           {opt === "IN_PROGRESS"
+//             ? "In Progress"
+//             : opt === "QA_TESTING"
+//               ? "QA Testing"
+//               : opt}
+//         </option>
+//       ))}
+//     </select>
+//   );
+// }
+function StatusSelect({ value, onChange }) {
+  const options = [
+    {
+      value: "TODO",
+      label: "Todo",
+      cls: "bg-slate-50 text-slate-600 border-slate-200",
+      dot: "bg-slate-400",
+    },
+    {
+      value: "IN_PROGRESS",
+      label: "In Progress",
+      cls: "bg-blue-50 text-blue-700 border-blue-200",
+      dot: "bg-blue-500",
+    },
+    {
+      value: "QA_TESTING",
+      label: "QA Testing",
+      cls: "bg-purple-50 text-purple-700 border-purple-200",
+      dot: "bg-purple-500",
+    },
+    {
+      value: "DONE",
+      label: "Done",
+      cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      dot: "bg-emerald-500",
+    },
+  ];
+
+  const active = options.find((o) => o.value === value) || options[0];
 
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`text-[11px] font-semibold border rounded px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-5 ${colors[value] || colors.TODO}`}
-      style={{ backgroundImage: "none" }}
-    >
-      {options.map((opt) => (
-        <option key={opt} value={opt}>
-          {opt === "IN_PROGRESS"
-            ? "In Progress"
-            : opt === "QA_TESTING"
-              ? "QA Testing"
-              : opt}
-        </option>
-      ))}
-    </select>
+    <div className="relative w-full">
+      {/* Status dot */}
+      <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10">
+        <div className={`w-2 h-2 rounded-full ${active.dot}`} />
+      </div>
+
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`
+          w-full border rounded-xl pl-7 pr-7 py-2.5 text-xs font-bold
+          cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400
+          focus:border-transparent appearance-none transition-all
+          hover:brightness-95
+          ${active.cls}
+        `}
+        style={{ backgroundImage: "none" }}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+
+      {/* Chevron */}
+      <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </div>
+    </div>
   );
 }
-
 /* eslint-disable-next-line no-unused-vars */
 function getStatusVariant(s) {
   return (
@@ -244,6 +174,12 @@ export default function TasksPage() {
   const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [page, setPage] = useState(1);
+  const limit = 20;
+  const [pages, setPages] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const [employees, setEmployees] = useState([]);
   const [projectEmployees, setProjectEmployees] = useState([]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
@@ -262,8 +198,13 @@ export default function TasksPage() {
   const [taskLoading, setTaskLoading] = useState(false);
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [filterPriority, setFilterPriority] = useState("ALL");
+  const [filterCreated, setFilterCreated] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [userSearch, setUserSearch] = useState("");
+  const [showOverdueOnly, setShowOverdueOnly] = useState(false);
+
+  const [showEmployeeList, setShowEmployeeList] = useState(false);
+  const [globalSearchResults, setGlobalSearchResults] = useState([]);
+
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -280,6 +221,42 @@ export default function TasksPage() {
   const [employeeSearch, setEmployeeSearch] = useState("");
 
   const canCreate = user?.role === "ADMIN" || user?.role === "PM";
+
+  const exportTasksExcel = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (filterStatus !== "ALL") params.set("status", filterStatus);
+      if (filterPriority !== "ALL") params.set("priority", filterPriority);
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+
+      const url = `/tasks/export?${params.toString()}`;
+
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api${url}`, {
+        method: "GET",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new Error(msg || `Export failed (${res.status})`);
+      }
+
+      const blob = await res.blob();
+      const fileName = `tasks_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const link = document.createElement("a");
+      link.href = window.URL.createObjectURL(blob);
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      console.error("Export Excel failed:", err);
+      toast.error(err?.message || "Failed to export tasks");
+    }
+  };
 
   // Fetch project-specific employees when project changes
   useEffect(() => {
@@ -336,20 +313,135 @@ export default function TasksPage() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    // On filter/search change, refetch tasks.
+    // - For ADMIN/PM: use global paginated search API so results are still limited by page.
+    // - For others: keep existing paginated listing.
+    const t = setTimeout(async () => {
+      const shouldUseGlobal =
+        (filterStatus !== "ALL" ||
+          filterPriority !== "ALL" ||
+          searchQuery.trim() ||
+          showOverdueOnly) &&
+        (user?.role === "ADMIN" || user?.role === "PM");
+
+      if (shouldUseGlobal) {
+        await fetchGlobalSearchTasks({ reset: true });
+      } else {
+        setGlobalSearchResults([]);
+        await fetchPaginatedTasks({ reset: true });
+      }
+    }, 250);
+
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterStatus, filterPriority, searchQuery, showOverdueOnly]);
+
+  const fetchInitialMeta = async () => {
+    const [projectsRes, employeesRes] = await Promise.all([
+      API.get("/projects"),
+      API.get("/users"),
+    ]);
+
+    setProjects(projectsRes.data || []);
+    setEmployees(
+      (employeesRes.data || []).filter((u) => u.role === "EMPLOYEE"),
+    );
+    setProjectEmployees([]);
+  };
+
+  const fetchPaginatedTasks = async ({ reset }) => {
+    if (reset) {
+      setPage(1);
+      // setTasks([]);
+
+      setPages(1);
+      setHasMore(false);
+    }
+
+    const currentPage = reset ? 1 : page;
+
+    try {
+      const params = {
+        page: String(currentPage),
+        limit: String(limit),
+      };
+
+      if (filterStatus !== "ALL") params.status = filterStatus;
+      if (filterPriority !== "ALL") params.priority = filterPriority;
+      if (searchQuery.trim()) params.q = searchQuery.trim();
+
+      const tasksRes = await API.get("/tasks", { params });
+
+      const payload = tasksRes.data;
+      const newTasks = payload?.data || payload || [];
+      const pg = payload?.pagination;
+
+      setTasks((prev) => (reset ? newTasks : [...prev, ...newTasks]));
+
+      setPages(pg?.pages ?? 1);
+
+      setHasMore(currentPage < (pg?.pages ?? 1));
+    } catch (err) {
+      console.error("Error fetching paginated tasks:", err);
+    }
+  };
+
+  const fetchGlobalSearchTasks = async ({ reset, pageOverride } = {}) => {
+    if (reset) {
+      setPage(1);
+      // setGlobalSearchResults([]);
+      setPages(1);
+      setHasMore(false);
+    }
+
+    const currentPage = reset ? 1 : pageOverride || page;
+
+    try {
+      const params = {
+        page: String(currentPage),
+        limit: String(limit),
+      };
+
+      if (filterStatus !== "ALL") params.status = filterStatus;
+      if (filterPriority !== "ALL") params.priority = filterPriority;
+      if (searchQuery.trim()) params.q = searchQuery.trim();
+      if (showOverdueOnly) {
+        params.overdue = "true";
+      }
+      if (selectedProject?.projectId) {
+        params.projectId = selectedProject.projectId;
+      }
+
+      const tasksRes = await API.get("/tasks/search/global", { params });
+      const payload = tasksRes.data;
+      const newTasks = payload?.data || payload || [];
+      const pg = payload?.pagination;
+
+      setGlobalSearchResults((prev) =>
+        reset ? newTasks : [...prev, ...newTasks],
+      );
+      setPages(pg?.pages ?? 1);
+      setHasMore(currentPage < (pg?.pages ?? 1));
+      setPage(currentPage);
+
+      // If current filter is status-based, keep the UI consistent even after inline updates.
+      // When updating a task's status, the server-side filtered list would normally be re-fetched.
+      // Since we do optimistic updates, ensure filtered source arrays also reflect the latest status.
+    } catch (err) {
+      console.error("Global search failed:", err);
+      if (reset) {
+        setGlobalSearchResults([]);
+        setHasMore(false);
+      }
+    }
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [projectsRes, tasksRes, employeesRes] = await Promise.all([
-        API.get("/projects"),
-        API.get("/tasks"),
-        API.get("/users"),
-      ]);
-      setProjects(projectsRes.data || []);
-      setTasks(tasksRes.data?.data || tasksRes.data || []);
-      setEmployees(
-        (employeesRes.data || []).filter((u) => u.role === "EMPLOYEE"),
-      );
-      setProjectEmployees([]);
+      await fetchInitialMeta();
+      await fetchPaginatedTasks({ reset: true });
     } catch (err) {
       console.error("Error fetching data:", err);
     } finally {
@@ -428,9 +520,30 @@ export default function TasksPage() {
   const handleUpdateStatus = async (taskId, newStatus) => {
     try {
       await API.put(`/tasks/${taskId}`, { status: newStatus });
+
+      // Always update paginated list
       setTasks((prev) =>
         prev.map((t) => (t._id === taskId ? { ...t, status: newStatus } : t)),
       );
+
+      // Also update global-search list (Admin/PM uses this for table rendering)
+      setGlobalSearchResults((prev) =>
+        prev.map((t) => (t._id === taskId ? { ...t, status: newStatus } : t)),
+      );
+
+      // Refresh summary counts so UI metrics update instantly too
+      try {
+        const params = {};
+        if (filterStatus !== "ALL") params.status = filterStatus;
+        if (filterPriority !== "ALL") params.priority = filterPriority;
+        if (searchQuery.trim()) params.q = searchQuery.trim();
+
+        const res = await API.get("/tasks/summary", { params });
+        const payload = res.data?.data || res.data;
+        if (payload) setCounts(payload);
+      } catch (summaryErr) {
+        console.error("Error refreshing task summary counts:", summaryErr);
+      }
     } catch (err) {
       console.error("Error updating task:", err);
     }
@@ -632,7 +745,7 @@ export default function TasksPage() {
         {/* Header */}
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-            <Icon.Alert />
+            <Icons.Alert />
           </div>
 
           <div className="flex-1">
@@ -713,54 +826,104 @@ export default function TasksPage() {
   };
 
   const today = toDay(new Date());
-  const filtered = tasks.filter((t) => {
-    // Status filter
-    if (filterStatus !== "ALL" && t.status !== filterStatus) return false;
 
-    // Priority filter
-    if (filterPriority !== "ALL" && t.priority !== filterPriority) return false;
+  const toDayOf = (d) => toDay(d);
 
-    // Task title search
-    if (
-      searchQuery &&
-      !t.title?.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-      return false;
+  const isCreatedInRange = (createdAt) => {
+    if (!createdAt) return false;
 
-    // Assignee/User search
-    if (userSearch) {
-      const assigneeNames =
-        t.assignees
-          ?.map((a) =>
-            typeof a === "object"
-              ? a.name
-              : employees.find((e) => e._id === a)?.name,
-          )
-          .join(" ")
-          .toLowerCase() || "";
+    const created = toDayOf(createdAt);
+    const now = today;
 
-      if (!assigneeNames.includes(userSearch.toLowerCase())) {
-        return false;
-      }
+    if (filterCreated === "ALL") return true;
+    if (filterCreated === "TODAY") {
+      return created.getTime() === now.getTime();
+    }
+
+    if (filterCreated === "LAST_7_DAYS") {
+      const from = new Date(now);
+      from.setDate(from.getDate() - 6);
+      return created >= from && created <= now;
+    }
+
+    if (filterCreated === "LAST_30_DAYS") {
+      const from = new Date(now);
+      from.setDate(from.getDate() - 29);
+      return created >= from && created <= now;
+    }
+
+    if (filterCreated === "THIS_MONTH") {
+      return (
+        created.getFullYear() === now.getFullYear() &&
+        created.getMonth() === now.getMonth()
+      );
     }
 
     return true;
+  };
+
+
+  const hasGlobalSearch =
+    (filterStatus !== "ALL" ||
+      filterPriority !== "ALL" ||
+      searchQuery.trim() ||
+      showOverdueOnly) &&
+    (user?.role === "ADMIN" || user?.role === "PM");
+
+  const baseTasks = hasGlobalSearch ? globalSearchResults : tasks;
+
+  const filtered = showOverdueOnly
+    ? [...baseTasks]
+        .filter((t) => isCreatedInRange(t.createdAt))
+        .sort((a, b) => {
+          if (!a?.dueDate && !b?.dueDate) return 0;
+          if (!a?.dueDate) return 1;
+          if (!b?.dueDate) return -1;
+          // Latest due date first (most recently due/overdue)
+          return new Date(b.dueDate) - new Date(a.dueDate);
+        })
+    : baseTasks.filter((t) => isCreatedInRange(t.createdAt));
+
+
+  const [counts, setCounts] = useState({
+    total: 0,
+    todo: 0,
+    progress: 0,
+    qaTesting: 0,
+    done: 0,
+    overdue: 0,
   });
 
-  const counts = {
-    total: tasks.length,
-    todo: tasks.filter((t) => t.status === "TODO").length,
-    progress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    qaTesting: tasks.filter((t) => t.status === "QA_TESTING").length,
-    done: tasks.filter((t) => t.status === "DONE").length,
-    overdue: tasks.filter(
-      (t) => {
-        if (!t.dueDate) return false;
-        const dueDay = toDay(t.dueDate);
-        return dueDay < today && t.status !== "DONE";
-      },
-    ).length,
-  };
+  useEffect(() => {
+    // Summary cards must use ALL matching tasks (NOT the current paginated list page).
+    // /tasks/summary already returns counts for the full result set.
+
+    // When user toggles overdue or changes filters quickly, debounce summary fetch
+    // to avoid hammering backend.
+    const t = setTimeout(async () => {
+      const fetchSummary = async () => {
+        try {
+          const params = {};
+          if (filterStatus !== "ALL") params.status = filterStatus;
+          if (filterPriority !== "ALL") params.priority = filterPriority;
+          if (searchQuery.trim()) params.q = searchQuery.trim();
+
+          const res = await API.get("/tasks/summary", { params });
+          const payload = res.data?.data || res.data;
+          if (payload) setCounts(payload);
+        } catch (err) {
+          console.error("Error fetching task summary counts:", err);
+        }
+      };
+
+      // Summary is for Admin/PM only in this UI.
+      if (user?.role === "ADMIN" || user?.role === "PM") {
+        await fetchSummary();
+      }
+    }, 250);
+
+    return () => clearTimeout(t);
+  }, [user?.role, filterStatus, filterPriority, searchQuery, showOverdueOnly]);
 
   return (
     <div
@@ -774,7 +937,17 @@ export default function TasksPage() {
             Task Management
           </h2>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            {tasks.length} task{tasks.length !== 1 ? "s" : ""} total
+            {showOverdueOnly ? (
+              <>
+                Showing {filtered.length} overdue
+                {filtered.length !== 1 ? "s" : ""}
+              </>
+            ) : (
+              <>
+                {counts.total} total task
+                {counts.total !== 1 ? "s" : ""}
+              </>
+            )}
           </p>
         </div>
         {canCreate && (
@@ -782,7 +955,16 @@ export default function TasksPage() {
             {/* Refresh */}
             <button
               onClick={() => fetchData()}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700  hover:bg-slate-50"
+            >
+              <Icons.Refresh />
+              Refresh
+            </button>
+
+            {/* Export */}
+            <button
+              onClick={exportTasksExcel}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <svg
                 width="14"
@@ -794,18 +976,17 @@ export default function TasksPage() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <polyline points="23 4 23 10 17 10" />
-                <polyline points="1 20 1 14 7 14" />
-                <path d="M3.51 9a9 9 0 0 1 14.13-3.36L23 10" />
-                <path d="M20.49 15A9 9 0 0 1 6.36 18.36L1 14" />
+                <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                <path d="M10 14l2 2 4-4" />
+                <path d="M20 14v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10" />
               </svg>
-              Refresh
+              Export Excel
             </button>
 
             {/* Import */}
             <button
               onClick={() => setShowImportModal(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700  hover:bg-slate-50"
             >
               <svg
                 width="14"
@@ -827,7 +1008,7 @@ export default function TasksPage() {
             {/* Create */}
             <button
               onClick={() => setShowForm(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white  hover:bg-slate-800"
             >
               <Icons.Plus />
               Create Task
@@ -838,481 +1019,549 @@ export default function TasksPage() {
 
       {/* Summary strip */}
 
-      <div className="grid grid-cols-5 gap-3 mb-5">
+      <div className="mb-4 grid grid-cols-5 gap-2">
         {[
-          { label: "Total", val: counts.total, dark: true },
-          { label: "Todo", val: counts.todo, dark: false },
-          { label: "In Progress", val: counts.progress, dark: false },
-          { label: "QA Testing", val: counts.qaTesting, dark: false },
-          { label: "Done", val: counts.done, dark: false },
+          {
+            label: "Total ",
+            val: counts.total,
+            dark: true,
+            icon: <Icons.Tasks />,
+          },
+
+          {
+            label: "Todo",
+            val: counts.todo,
+            dark: false,
+            color: "text-slate-500",
+            bg: "bg-slate-100",
+            icon: <Icons.Alert />,
+          },
+
+          {
+            label: "Progress",
+            val: counts.progress,
+            dark: false,
+            color: "text-blue-600",
+            bg: "bg-blue-50",
+            icon: <Icons.Refresh />,
+          },
+
+          {
+            label: "QA",
+            val: counts.qaTesting,
+            dark: false,
+            color: "text-purple-600",
+            bg: "bg-purple-50",
+            icon: <Icons.Edit />,
+          },
+
+          {
+            label: "Done",
+            val: counts.done,
+            dark: false,
+            color: "text-emerald-600",
+            bg: "bg-emerald-50",
+            icon: <Icons.Check />,
+          },
         ].map((s, i) => (
           <div
             key={i}
-            className={`rounded-xl px-3 py-2.5 flex items-center justify-between border shadow-sm ${
+            className={`flex items-center justify-between rounded-xl border px-3 py-2  ${
               s.dark
-                ? "bg-slate-900 border-slate-800"
-                : "bg-white border-slate-200"
+                ? "border-slate-800 bg-slate-900"
+                : "border-slate-200 bg-white"
             }`}
           >
-            <span
-              className={`text-[11px] font-medium ${s.dark ? "text-slate-400" : "text-slate-500"}`}
-            >
-              {s.label}
-            </span>
-            <span
-              className={`text-lg font-bold ${s.dark ? "text-white" : "text-slate-800"}`}
-            >
-              {s.val}
-            </span>
-          </div>
-        ))}
-      </div>
+            {/* Left */}
+            <div className="min-w-0">
+              <p
+                className={`truncate text-[10px] font-semibold uppercase tracking-wide ${
+                  s.dark ? "text-slate-400" : "text-slate-400"
+                }`}
+              >
+                {s.label}
+              </p>
 
-      {/* Create Task Form */}
-      {/* Create Task Form */}
-      {showForm && (
-        <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-800">
-                Create New Task
-              </h2>
-
-              <p className="mt-0.5 text-xs text-slate-500">
-                Add task details and assign team members
+              <p
+                className={`mt-0.5 text-sm font-bold leading-none ${
+                  s.dark ? "text-white" : "text-slate-800"
+                }`}
+              >
+                {s.val}
               </p>
             </div>
 
+            {/* Icon */}
+            <div
+              className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                s.dark ? "bg-slate-800 text-white" : `${s.bg} ${s.color}`
+              }`}
+            >
+              {s.icon}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Create Task Form */}
+
+      {showForm && (
+        <div
+          className="mb-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"
+          style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
+        >
+          {/* ── Header ──────────────────────────────────────────────────── */}
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
+                {/* task icon */}
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">New Task</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Fill in the details below to create a task
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200 transition"
             >
-              <Icon.X className="h-4 w-4" />
+              <Icons.X />
             </button>
           </div>
 
-          {/* Form */}
-       <form onSubmit={handleCreate} className="space-y-4 p-5">
-  {/* ================================================= */}
-  {/* ROW 1 */}
-  {/* ================================================= */}
-  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-    
-    {/* Title */}
-    <Field label="Task Title" required>
-      <input
-        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
-        placeholder="Enter task title"
-        value={formData.title}
-        onChange={(e) =>
-          setFormData({
-            ...formData,
-            title: e.target.value,
-          })
-        }
-        required
-      />
-    </Field>
-
-    {/* Project */}
-    <Field label="Project" required>
-      <select
-        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
-        value={formData.projectId}
-        onChange={(e) =>
-          setFormData({
-            ...formData,
-            projectId: e.target.value,
-          })
-        }
-        required
-      >
-        <option value="">
-          Select Project
-        </option>
-
-        {projects.map((p) => (
-          <option key={p._id} value={p._id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-    </Field>
-  </div>
-
-  {/* ================================================= */}
-  {/* DESCRIPTION */}
-  {/* ================================================= */}
-  <Field label="Description">
-    <div className="rounded-2xl border border-slate-200 bg-white p-3">
-      <textarea
-        rows={4}
-        placeholder="Write task details or Add notes here..."
-        value={formData.description}
-        onChange={(e) =>
-          setFormData({
-            ...formData,
-            description: e.target.value,
-          })
-        }
-        className="w-full resize-none rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-200 focus:bg-white focus:outline-none"
-      />
-
-      <div className="mt-2 flex items-center justify-between">
-        <p className="text-[11px] text-slate-400">
-          Supports detailed descriptions
-        </p>
-
-        <span className="text-[11px] font-medium text-slate-500">
-          {formData.description?.length || 0} chars
-        </span>
-      </div>
-    </div>
-  </Field>
-
-  {/* ================================================= */}
-  {/* ROW 3 */}
-  {/* ================================================= */}
-  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-    
-    {/* Priority */}
-    <Field label="Priority">
-      <select
-        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
-        value={formData.priority}
-        onChange={(e) =>
-          setFormData({
-            ...formData,
-            priority: e.target.value,
-          })
-        }
-      >
-        <option>Low</option>
-        <option>Medium</option>
-        <option>High</option>
-      </select>
-    </Field>
-
-    {/* Due Date */}
-    <div className="md:col-span-2">
-      <Field label="Due Date" required>
-        <div className="relative">
-          <input
-            type="date"
-            value={formData.dueDate}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                dueDate: e.target.value,
-              })
-            }
-            min={
-              selectedProject?.startDate || undefined
-            }
-            required
-            className="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
-          />
-
-          <div className="flex h-11 items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 hover:border-slate-300 hover:bg-slate-50">
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <Icons.Calendar/>
+          {/* ── Form ────────────────────────────────────────────────────── */}
+          <form onSubmit={handleCreate} className="p-5 space-y-4">
+            {/* Row 1 — Title + Project */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  Task Title <span className="text-red-400">*</span>
+                </label>
+                <input
+                  className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent placeholder-slate-400 transition-all hover:border-slate-300 hover:bg-white"
+                  placeholder="e.g. Design login page"
+                  value={formData.title}
+                  onChange={(e) =>
+                    setFormData({ ...formData, title: e.target.value })
+                  }
+                  required
+                />
               </div>
 
-              <span
-                className={`text-sm font-medium ${
-                  formData.dueDate
-                    ? "text-slate-700"
-                    : "text-slate-400"
-                }`}
-              >
-                {formData.dueDate
-                  ? new Date(
-                      formData.dueDate,
-                    ).toLocaleDateString(
-                      "en-GB",
-                    )
-                  : "Select due date"}
-              </span>
-            </div>
-
-            <Icons.ChevronRight />
-          </div>
-        </div>
-
-        {dueDateError && (
-          <p className="mt-1 text-[11px] text-red-500">
-            {dueDateError}
-          </p>
-        )}
-      </Field>
-    </div>
-  </div>
-
-  {/* ================================================= */}
-  {/* STATUS */}
-  {/* ================================================= */}
-  <Field label="Status">
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-      <StatusSelect
-        value={formData.status}
-        onChange={(val) =>
-          setFormData({
-            ...formData,
-            status: val,
-          })
-        }
-        userRole={user?.role}
-      />
-    </div>
-  </Field>
-
-  {/* ================================================= */}
-  {/* ASSIGNEES */}
-  {/* ================================================= */}
-  <Field label="Assign Members" required>
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      
-      {/* Header */}
-      <div className="border-b border-slate-100 p-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          
-          {/* Search */}
-          <div className="relative flex-1">
-            <input
-              type="text"
-              placeholder="Search employee..."
-              value={employeeSearch}
-              onChange={(e) =>
-                setEmployeeSearch(e.target.value)
-              }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:bg-white focus:outline-none"
-            />
-
-            <div className="absolute left-3 top-3 text-slate-400">
-              <Icons.Search />
-            </div>
-          </div>
-
-          {/* Right Actions */}
-          <div className="flex items-center gap-3">
-            
-            {/* Select All */}
-            {assigneeList.length > 0 && (
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={
-                    assigneeList.length > 0 &&
-                    assigneeList.every((emp) =>
-                      formData.assignees.includes(
-                        emp._id,
-                      ),
-                    )
-                  }
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setFormData({
-                        ...formData,
-                        assignees:
-                          assigneeList.map(
-                            (emp) => emp._id,
-                          ),
-                      });
-                    } else {
-                      setFormData({
-                        ...formData,
-                        assignees: [],
-                      });
-                    }
-                  }}
-                  className="h-4 w-4 rounded"
-                />
-
-                Select All
-              </label>
-            )}
-
-            {/* Count */}
-            <div className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
-              {formData.assignees.length} Selected
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Employees */}
-      <div className="max-h-[260px] overflow-y-auto p-3">
-        {!formData.projectId ? (
-          <div className="py-8 text-center text-sm text-slate-400">
-            Select a project first
-          </div>
-        ) : employeesLoading ? (
-          <div className="py-8 text-center text-sm text-slate-400">
-            Loading employees...
-          </div>
-        ) : assigneeList.length === 0 ? (
-          <div className="py-8 text-center text-sm text-slate-400">
-            No employees found
-          </div>
-        ) : (
-          <div className="grid gap-2 md:grid-cols-2">
-            {assigneeList.map((employee) => {
-              const checked =
-                formData.assignees.includes(
-                  employee._id,
-                );
-
-              return (
-                <label
-                  key={employee._id}
-                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition ${
-                    checked
-                      ? "border-slate-900 bg-slate-50"
-                      : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setFormData({
-                          ...formData,
-                          assignees: [
-                            ...formData.assignees,
-                            employee._id,
-                          ],
-                        });
-                      } else {
-                        setFormData({
-                          ...formData,
-                          assignees:
-                            formData.assignees.filter(
-                              (id) =>
-                                id !== employee._id,
-                            ),
-                        });
-                      }
-                    }}
-                    className="h-4 w-4 rounded"
-                  />
-
-                  {/* Avatar */}
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-700">
-                    {employee.name
-                      ?.charAt(0)
-                      ?.toUpperCase()}
-                  </div>
-
-                  {/* Info */}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-800">
-                      {employee.name}
-                    </p>
-
-                    <p className="truncate text-xs text-slate-500">
-                      {employee.email}
-                    </p>
-                  </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  Project <span className="text-red-400">*</span>
                 </label>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
+                <select
+                  className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white"
+                  value={formData.projectId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, projectId: e.target.value })
+                  }
+                  required
+                >
+                  <option value="">Select project…</option>
+                  {projects.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-    {/* Selected */}
-    {formData.assignees.length > 0 && (
-      <div className="mt-3 flex flex-wrap gap-2">
-        {formData.assignees.map((id) => {
-          const user = projectEmployees.find(
-            (emp) => emp._id === id,
-          );
+            {/* Description */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                Description
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Add task details, acceptance criteria, or notes…"
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent placeholder-slate-400 resize-none transition-all hover:border-slate-300 hover:bg-white leading-relaxed"
+              />
+              <p className="text-[10px] text-slate-400 mt-1 text-right">
+                {formData.description?.length || 0} chars
+              </p>
+            </div>
 
-          return (
-            <div
-              key={id}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700"
-            >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold">
-                {user?.name
-                  ?.charAt(0)
-                  ?.toUpperCase()}
-              </span>
+            {/* Row 3 — Priority + Status + Due Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Priority */}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  Priority
+                </label>
+                <div className="relative">
+                  <select
+                    className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white pr-8"
+                    value={formData.priority}
+                    onChange={(e) =>
+                      setFormData({ ...formData, priority: e.target.value })
+                    }
+                  >
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                  </select>
+                  {/* Priority dot */}
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                    <div
+                      className={`w-2 h-2 rounded-full ${
+                        formData.priority === "High"
+                          ? "bg-red-500"
+                          : formData.priority === "Medium"
+                            ? "bg-amber-500"
+                            : "bg-green-500"
+                      }`}
+                    />
+                  </div>
+                </div>
+              </div>
 
-              {user?.name}
+              {/* Status */}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  Status
+                </label>
+                <div className="border border-slate-200 bg-slate-50 rounded-xl px-1 py-1 hover:border-slate-300 transition">
+                  <StatusSelect
+                    value={formData.status}
+                    onChange={(val) =>
+                      setFormData({ ...formData, status: val })
+                    }
+                    userRole={user?.role}
+                  />
+                </div>
+              </div>
 
+              {/* Due Date */}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  Due Date <span className="text-red-400">*</span>
+                </label>
+                <div className="relative">
+                  {/* Native date input (invisible, handles picker) */}
+                  <input
+                    type="date"
+                    value={formData.dueDate}
+                    onChange={(e) =>
+                      setFormData({ ...formData, dueDate: e.target.value })
+                    }
+                    min={selectedProject?.startDate || undefined}
+                    required
+                    className="absolute inset-0 z-20 w-full h-full opacity-0 cursor-pointer [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full"
+                  />
+                  {/* Styled display */}
+                  <div className="flex items-center gap-2.5 border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl hover:border-slate-300 hover:bg-white transition">
+                    <div className="w-6 h-6 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600 shrink-0">
+                      <Icons.Calendar />
+                    </div>
+                    <span
+                      className={`text-sm flex-1 ${formData.dueDate ? "text-slate-800 font-medium" : "text-slate-400"}`}
+                    >
+                      {formData.dueDate
+                        ? new Date(formData.dueDate).toLocaleDateString(
+                            "en-US",
+                            { month: "short", day: "numeric", year: "numeric" },
+                          )
+                        : "Pick a date"}
+                    </span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-slate-400"
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </div>
+                </div>
+                {dueDateError && (
+                  <p className="text-[11px] text-red-500 mt-1">
+                    {dueDateError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* ── Assignees ─────────────────────────────────────────────── */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                Assign Members <span className="text-red-400">*</span>
+              </label>
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                {/* Assignee toolbar */}
+                <div className="flex items-center gap-2.5 px-3 py-2.5 border-b border-slate-100 bg-slate-50">
+                  {/* Search */}
+                  <div className="relative flex-1">
+                    <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                      <Icons.Search />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search member…"
+                      value={employeeSearch}
+                      onChange={(e) => setEmployeeSearch(e.target.value)}
+                      className="w-full border border-slate-200 bg-white pl-8 pr-3 py-1.5 rounded-lg text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    />
+                  </div>
+
+                  {/* Select all */}
+                  {assigneeList.length > 0 && (
+                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none shrink-0">
+                      <input
+                        type="checkbox"
+                        className="w-3.5 h-3.5 rounded accent-slate-900"
+                        checked={
+                          assigneeList.length > 0 &&
+                          assigneeList.every((e) =>
+                            formData.assignees.includes(e._id),
+                          )
+                        }
+                        onChange={(ev) =>
+                          setFormData({
+                            ...formData,
+                            assignees: ev.target.checked
+                              ? assigneeList.map((e) => e._id)
+                              : [],
+                          })
+                        }
+                      />
+                      All
+                    </label>
+                  )}
+
+                  {/* Count pill */}
+                  <span
+                    className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      formData.assignees.length > 0
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {formData.assignees.length} selected
+                  </span>
+                </div>
+
+                {/* Employee grid */}
+                <div className="max-h-[220px] overflow-y-auto p-2.5">
+                  {!formData.projectId ? (
+                    <div className="py-8 text-center">
+                      <p className="text-xs text-slate-400">
+                        Select a project first to see team members
+                      </p>
+                    </div>
+                  ) : employeesLoading ? (
+                    <div className="flex items-center justify-center py-8 gap-2">
+                      <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
+                      <p className="text-xs text-slate-400">Loading members…</p>
+                    </div>
+                  ) : assigneeList.length === 0 ? (
+                    <div className="py-8 text-center">
+                      <p className="text-xs text-slate-400">
+                        No team members found for this project
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {assigneeList.map((employee) => {
+                        const checked = formData.assignees.includes(
+                          employee._id,
+                        );
+                        return (
+                          <label
+                            key={employee._id}
+                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer transition-all select-none ${
+                              checked
+                                ? "border-slate-900 bg-slate-900 text-white"
+                                : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                            }`}
+                          >
+                            {/* Checkbox */}
+                            <input
+                              type="checkbox"
+                              className="sr-only"
+                              checked={checked}
+                              onChange={(ev) => {
+                                setFormData({
+                                  ...formData,
+                                  assignees: ev.target.checked
+                                    ? [...formData.assignees, employee._id]
+                                    : formData.assignees.filter(
+                                        (id) => id !== employee._id,
+                                      ),
+                                });
+                              }}
+                            />
+
+                            {/* Avatar */}
+                            <div
+                              className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                                checked
+                                  ? "bg-white/20 text-white"
+                                  : "bg-slate-200 text-slate-700"
+                              }`}
+                            >
+                              {employee.name?.charAt(0)?.toUpperCase()}
+                            </div>
+
+                            {/* Name + email */}
+                            <div className="flex-1 min-w-0">
+                              <p
+                                className={`text-xs font-semibold truncate ${checked ? "text-white" : "text-slate-800"}`}
+                              >
+                                {employee.name}
+                              </p>
+                              <p
+                                className={`text-[10px] truncate ${checked ? "text-white/60" : "text-slate-400"}`}
+                              >
+                                {employee.email}
+                              </p>
+                            </div>
+
+                            {/* Check indicator */}
+                            <div
+                              className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
+                                checked
+                                  ? "bg-white border-white"
+                                  : "border-slate-300"
+                              }`}
+                            >
+                              {checked && (
+                                <svg
+                                  width="8"
+                                  height="8"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="#0f172a"
+                                  strokeWidth="3.5"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Selected chips */}
+              {formData.assignees.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                  {formData.assignees.map((id) => {
+                    const emp = projectEmployees.find((e) => e._id === id);
+                    if (!emp) return null;
+                    return (
+                      <div
+                        key={id}
+                        className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                      >
+                        <div className="w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center text-[9px] font-bold">
+                          {emp.name?.charAt(0)?.toUpperCase()}
+                        </div>
+                        {emp.name}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              assignees: formData.assignees.filter(
+                                (x) => x !== id,
+                              ),
+                            })
+                          }
+                          className="text-slate-400 hover:text-red-500 transition ml-0.5 leading-none font-bold text-sm"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* ── Footer ────────────────────────────────────────────────── */}
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() =>
-                  setFormData({
-                    ...formData,
-                    assignees:
-                      formData.assignees.filter(
-                        (x) => x !== id,
-                      ),
-                  })
-                }
-                className="text-slate-400 hover:text-red-500"
+                onClick={() => setShowForm(false)}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
               >
-                ×
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition shadow-sm hover:shadow-md disabled:opacity-60 active:scale-[0.98]"
+              >
+                {submitting ? (
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Icons.Check />
+                )}
+                {submitting ? "Creating…" : "Create Task"}
               </button>
             </div>
-          );
-        })}
-      </div>
-    )}
-  </Field>
-
-  {/* FOOTER */}
-  <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
-    <button
-      type="button"
-      onClick={() => setShowForm(false)}
-      className="h-11 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-    >
-      Cancel
-    </button>
-
-    <button
-      type="submit"
-      disabled={submitting}
-      className="inline-flex h-11 items-center gap-2 rounded-2xl bg-slate-900 px-5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60"
-    >
-      {submitting ? (
-        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-      ) : (
-        <Icon.Check className="h-4 w-4" />
-      )}
-
-      {submitting
-        ? "Creating..."
-        : "Create Task"}
-    </button>
-  </div>
-</form>
+          </form>
         </div>
       )}
 
       {/* Filters */}
       {!loading && tasks.length > 0 && (
-        <div className="mb-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Task Search */}
-            <div className="relative">
+        <div className="mb-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Search */}
+            <div className="relative flex-1 min-w-[220px]">
               <input
-                placeholder="Search task..."
-                className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                placeholder="Search task, project, assignee..."
+                className="
+            h-9 w-full rounded-xl border border-slate-200 bg-white
+            pl-9 pr-3 text-[13px] text-slate-700
+            placeholder:text-slate-400
+            focus:outline-none focus:ring-2 focus:ring-slate-200
+            focus:border-slate-300
+            transition-all
+          "
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
 
+              {/* Search Icon */}
               <svg
-                className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
@@ -1323,30 +1572,15 @@ export default function TasksPage() {
               </svg>
             </div>
 
-            {/* User Search */}
-            <div className="relative">
-              <input
-                placeholder="Search user..."
-                className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-              />
-
-              <svg
-                className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-            </div>
-
-            {/* Status Filter */}
+            {/* Status */}
             <select
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900"
+              className="
+          h-9 rounded-xl border border-slate-200 bg-white
+          px-3 text-[12px] font-medium text-slate-700
+          focus:outline-none focus:ring-2 focus:ring-slate-200
+          focus:border-slate-300
+          transition-all
+        "
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
             >
@@ -1357,9 +1591,15 @@ export default function TasksPage() {
               <option value="DONE">Done</option>
             </select>
 
-            {/* Priority Filter */}
+            {/* Priority */}
             <select
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900"
+              className="
+          h-9 rounded-xl border border-slate-200 bg-white
+          px-3 text-[12px] font-medium text-slate-700
+          focus:outline-none focus:ring-2 focus:ring-slate-200
+          focus:border-slate-300
+          transition-all
+        "
               value={filterPriority}
               onChange={(e) => setFilterPriority(e.target.value)}
             >
@@ -1369,37 +1609,86 @@ export default function TasksPage() {
               <option value="Low">Low</option>
             </select>
 
-            {/* Clear Filters */}
+            {/* Created date */}
+            <select
+              className="
+          h-9 rounded-xl border border-slate-200 bg-white
+          px-3 text-[12px] font-medium text-slate-700
+          focus:outline-none focus:ring-2 focus:ring-slate-200
+          focus:border-slate-300
+          transition-all
+        "
+              value={filterCreated}
+              onChange={(e) => setFilterCreated(e.target.value)}
+              title="Filter by task created date"
+            >
+              <option value="ALL">All Created</option>
+              <option value="TODAY">Created Today</option>
+              <option value="LAST_7_DAYS">Last 7 Days</option>
+              <option value="LAST_30_DAYS">Last 30 Days</option>
+              <option value="THIS_MONTH">This Month</option>
+            </select>
+
+
+            {/* Overdue */}
+            <button
+              onClick={() => setShowOverdueOnly(!showOverdueOnly)}
+              className={`
+          h-9 rounded-xl border px-3
+          text-[12px] font-semibold
+          transition-all
+          flex items-center gap-1.5
+          ${
+            showOverdueOnly
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          }
+        `}
+            >
+              <span>Overdue</span>
+
+              {counts.overdue > 0 && !showOverdueOnly && (
+                <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                  {counts.overdue}
+                </span>
+              )}
+            </button>
+
+            {/* Clear */}
             {(filterStatus !== "ALL" ||
               filterPriority !== "ALL" ||
+              filterCreated !== "ALL" ||
               searchQuery ||
-              userSearch) && (
+              showOverdueOnly) && (
+
               <button
                 onClick={() => {
                   setFilterStatus("ALL");
                   setFilterPriority("ALL");
+                  setFilterCreated("ALL");
                   setSearchQuery("");
-                  setUserSearch("");
+                  setShowOverdueOnly(false);
+
                 }}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+                className="
+            h-9 rounded-xl border border-slate-200
+            bg-slate-50 px-3
+            text-[12px] font-medium text-slate-600
+            transition-all hover:bg-slate-100
+          "
               >
-                Clear Filters
+                Clear
               </button>
             )}
 
-            {/* Result Count */}
-            <div className="ml-auto rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
-              {filtered.length} Result
-              {filtered.length !== 1 ? "s" : ""}
-            </div>
           </div>
         </div>
       )}
-
       {/* Overdue banner */}
-      {counts.overdue > 0 && (
+      {/* {counts.overdue > 0 && ( */}
+      {counts.overdue > 0 && !showOverdueOnly && (
         <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 mb-4 text-xs text-red-700">
-          <Icon.Alert />
+          <Icons.Alert />
           <span className="font-bold">{counts.overdue}</span>
           <span>
             task{counts.overdue > 1 ? "s are" : " is"} past due date and not yet
@@ -1410,13 +1699,30 @@ export default function TasksPage() {
 
       {/* Tasks table */}
       {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+        <div className="flex items-center justify-center py-14">
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            {/* Spinner */}
+            <div className="relative h-4 w-4">
+              <div className="absolute inset-0 rounded-full border-2 border-slate-200" />
+              <div className="absolute inset-0 animate-spin rounded-full border-2 border-slate-900 border-t-transparent" />
+            </div>
+
+            {/* Text */}
+            <div className="flex flex-col leading-none">
+              <span className="text-[12px] font-semibold text-slate-700">
+                Loading tasks
+              </span>
+
+              <span className="mt-1 text-[10px] text-slate-400">
+                Please wait...
+              </span>
+            </div>
+          </div>
         </div>
       ) : tasks.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
           <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
-            <Icon.Tasks />
+            <Icons.Tasks />
           </div>
 
           <p className="text-sm font-semibold text-slate-700">No tasks yet</p>
@@ -1429,7 +1735,7 @@ export default function TasksPage() {
             onClick={() => setShowForm(true)}
             className="inline-flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-semibold hover:bg-slate-800 transition"
           >
-            <Icon.Plus />
+            <Icons.Plus />
             Create Task
           </button>
         </div>
@@ -1443,8 +1749,10 @@ export default function TasksPage() {
             onClick={() => {
               setFilterStatus("ALL");
               setFilterPriority("ALL");
+              setFilterCreated("ALL");
               setSearchQuery("");
             }}
+
             className="mt-2 text-xs text-slate-400 hover:text-slate-700 transition"
           >
             Clear filters
@@ -1487,7 +1795,11 @@ export default function TasksPage() {
                 const isOverdue = (() => {
                   if (!task.dueDate) return false;
                   const dueDay = toDay(task.dueDate);
-                  return dueDay < today && task.status !== "DONE";
+                  return (
+                    dueDay < today &&
+                    task.status !== "DONE" &&
+                    task.status !== "IN_PROGRESS"
+                  );
                 })();
                 return (
                   <tr
@@ -1584,7 +1896,7 @@ export default function TasksPage() {
                         })}
                       </p>
                       {isOverdue && (
-                        <p className="text-[9px] text-red-400">Overdue</p>
+                        <p className="text-[9px] text-red-400">Overdue </p>
                       )}
                     </td>
 
@@ -1612,7 +1924,7 @@ export default function TasksPage() {
                           onClick={() => handleViewTask(task)}
                           className="p-1 text-slate-500 hover:bg-slate-100 rounded-md transition"
                         >
-                          <Icon.Eye />
+                          <Icons.Eye />
                         </button>
 
                         {["ADMIN", "PM"].includes(user?.role || "") && (
@@ -1621,13 +1933,13 @@ export default function TasksPage() {
                               onClick={() => handleEditTask(task)}
                               className="p-1 text-blue-500 hover:bg-blue-50 rounded-md transition"
                             >
-                              <Icon.Edit />
+                              <Icons.Edit />
                             </button>
                             <button
                               onClick={() => handleDelete(task._id)}
                               className="p-1 text-red-500 hover:bg-red-50 rounded-md transition"
                             >
-                              <Icon.Trash />
+                              <Icons.Trash />
                             </button>
                           </>
                         )}
@@ -1638,6 +1950,71 @@ export default function TasksPage() {
               })}
             </tbody>
           </table>
+
+          {/* Load more (pagination) */}
+          {hasMore && !loading && (
+            <div className="px-6 py-4 bg-white border-t border-slate-200 text-center">
+              <button
+                disabled={loadingMore}
+                onClick={async () => {
+                  try {
+                    setLoadingMore(true);
+                    const nextPage = page + 1;
+
+                    if (hasGlobalSearch) {
+                      await fetchGlobalSearchTasks({
+                        reset: false,
+                        pageOverride: nextPage,
+                      });
+                      setPage(nextPage);
+                      return;
+                    }
+
+                    const params = {
+                      page: String(nextPage),
+                      limit: String(limit),
+                    };
+                    if (filterStatus !== "ALL") params.status = filterStatus;
+                    if (filterPriority !== "ALL")
+                      params.priority = filterPriority;
+                    if (searchQuery.trim()) params.q = searchQuery.trim();
+
+                    const tasksRes = await API.get("/tasks", { params });
+                    const payload = tasksRes.data;
+                    const newTasks = payload?.data || payload || [];
+                    const pg = payload?.pagination;
+
+                    setTasks((prev) => [...prev, ...newTasks]);
+                    setPage(nextPage);
+                    setPages(pg?.pages ?? pages);
+                    setHasMore(nextPage < (pg?.pages ?? pages));
+                  } catch (err) {
+                    console.error("Load more tasks failed:", err);
+                  } finally {
+                    setLoadingMore(false);
+                  }
+                }}
+                className="
+  inline-flex items-center justify-center gap-1.5
+  h-8 rounded-lg
+  bg-slate-900 px-3.5
+  text-[11px] font-semibold text-white
+  hover:bg-slate-800
+  active:scale-[0.98]
+  transition-all
+  disabled:opacity-50 disabled:cursor-not-allowed
+"
+              >
+                <>
+                  {loadingMore && (
+                    <div className="h-3 w-3 rounded-full border border-white/40 border-t-white animate-spin" />
+                  )}
+
+                  {loadingMore ? "Loading" : "Load More"}
+                </>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1663,7 +2040,15 @@ export default function TasksPage() {
           onClick={() => setShowEditModal(false)}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200"
+            // className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200"
+
+            className="
+    bg-white rounded-2xl
+    w-full max-w-4xl
+    h-[92vh]
+    shadow-2xl border border-slate-200
+    flex flex-col overflow-hidden
+  "
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -1682,13 +2067,16 @@ export default function TasksPage() {
                   onClick={() => setShowEditModal(false)}
                   className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition"
                 >
-                  <Icon.X />
+                  <Icons.X />
                 </button>
               </div>
             </div>
 
             {/* Form */}
-            <form onSubmit={handleUpdateTask} className="p-6 space-y-5">
+            <form
+              onSubmit={handleUpdateTask}
+              className="flex-1 overflow-y-auto p-6 space-y-5"
+            >
               <div className="grid md:grid-cols-2 gap-4">
                 {/* Title */}
                 <Field label="Task Title" required>
@@ -1707,7 +2095,7 @@ export default function TasksPage() {
 
                 {/* Description */}
                 <Field label="Description">
-                  <input
+                  <textarea
                     className={inputCls}
                     value={formData.description}
                     onChange={(e) =>
@@ -1806,12 +2194,12 @@ export default function TasksPage() {
                 <Field label="Status">
                   <div className="rounded-xl border border-slate-200 bg-white p-3">
                     <div className="mb-3 flex items-center justify-between">
-                      <span className="text-sm font-semibold text-slate-700">
+                      {/* <span className="text-sm font-semibold text-slate-700">
                         Task Status
-                      </span>
+                      </span> */}
 
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        className={`ml-auto rounded-full px-3 py-1 text-xs font-semibold ${
                           formData.status === "DONE"
                             ? "bg-emerald-50 text-emerald-700"
                             : formData.status === "IN_PROGRESS"
@@ -1844,152 +2232,279 @@ export default function TasksPage() {
 
               {/* Assignees */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-slate-700">
+                {/* Header */}
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
                     Assign Employees
                   </label>
 
-                  <span className="text-[11px] text-slate-500">
-                    {formData.assignees.length} selected
+                  <span
+                    className={`
+        rounded-full px-2 py-1 text-[10px] font-bold
+        ${
+          formData.assignees.length > 0
+            ? "bg-slate-900 text-white"
+            : "bg-slate-100 text-slate-500"
+        }
+      `}
+                  >
+                    {formData.assignees.length} Selected
                   </span>
                 </div>
 
-                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   {/* Top Bar */}
-                  <div className="p-3 border-b border-slate-100 bg-slate-50 space-y-3">
+                  <div className="border-b border-slate-100 bg-slate-50 p-3">
                     {/* Search */}
                     <div className="relative">
+                      {/* Search Icon */}
+                      <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <circle cx="11" cy="11" r="8" />
+                          <path d="m21 21-4.3-4.3" />
+                        </svg>
+                      </div>
+
                       <input
                         type="text"
                         placeholder="Search employee..."
                         value={employeeSearch}
-                        onChange={(e) => setEmployeeSearch(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                        onFocus={() => setShowEmployeeList(true)}
+                        onBlur={() => {
+                          setTimeout(() => {
+                            if (!employeeSearch.trim()) {
+                              setShowEmployeeList(false);
+                            }
+                          }, 150);
+                        }}
+                        onChange={(e) => {
+                          setEmployeeSearch(e.target.value);
+
+                          if (e.target.value.trim()) {
+                            setShowEmployeeList(true);
+                          }
+                        }}
+                        className="
+            h-8 w-full rounded-xl border border-slate-200
+            bg-white pl-7 pr-1 text-[12px]
+            text-slate-700 placeholder:text-slate-400
+            focus:outline-none focus:ring-2
+            focus:ring-slate-900/10
+            transition-all
+          "
                       />
                     </div>
 
                     {/* Select All */}
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={
-                          filteredEmployees.length > 0 &&
-                          filteredEmployees.every((emp) =>
-                            formData.assignees.includes(emp._id),
-                          )
-                        }
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setFormData({
-                              ...formData,
-                              assignees: [
-                                ...new Set([
-                                  ...formData.assignees,
-                                  ...filteredEmployees.map((emp) => emp._id),
-                                ]),
-                              ],
-                            });
-                          } else {
-                            setFormData({
-                              ...formData,
-                              assignees: formData.assignees.filter(
-                                (id) =>
-                                  !filteredEmployees.some(
-                                    (emp) => emp._id === id,
-                                  ),
-                              ),
-                            });
-                          }
-                        }}
-                        className="w-4 h-4 rounded"
-                      />
-                      Select All
-                    </label>
-                  </div>
-
-                  {/* Employee List */}
-                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-                    {formData.projectId ? (
-                      employeesLoading ? (
-                        <div className="p-4 text-xs text-slate-500">
-                          Loading employees...
-                        </div>
-                      ) : filteredEmployees.length > 0 ? (
-                        filteredEmployees.map((emp) => {
-                          const checked = formData.assignees.includes(emp._id);
-
-                          return (
-                            <label
-                              key={emp._id}
-                              className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition hover:bg-slate-50 ${
-                                checked ? "bg-slate-50" : ""
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setFormData({
-                                      ...formData,
-                                      assignees: [
-                                        ...formData.assignees,
-                                        emp._id,
-                                      ],
-                                    });
-                                  } else {
-                                    setFormData({
-                                      ...formData,
-                                      assignees: formData.assignees.filter(
-                                        (id) => id !== emp._id,
+                    {showEmployeeList && filteredEmployees.length > 0 && (
+                      <div className="mt-3 flex items-center justify-between">
+                        <label className="flex cursor-pointer items-center gap-2 text-[11px] font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={
+                              filteredEmployees.length > 0 &&
+                              filteredEmployees.every((emp) =>
+                                formData.assignees.includes(emp._id),
+                              )
+                            }
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setFormData({
+                                  ...formData,
+                                  assignees: [
+                                    ...new Set([
+                                      ...formData.assignees,
+                                      ...filteredEmployees.map(
+                                        (emp) => emp._id,
                                       ),
-                                    });
-                                  }
-                                }}
-                                className="w-4 h-4 rounded"
-                              />
+                                    ]),
+                                  ],
+                                });
+                              } else {
+                                setFormData({
+                                  ...formData,
+                                  assignees: formData.assignees.filter(
+                                    (id) =>
+                                      !filteredEmployees.some(
+                                        (emp) => emp._id === id,
+                                      ),
+                                  ),
+                                });
+                              }
+                            }}
+                            className="h-3.5 w-3.5 rounded"
+                          />
+                          Select All
+                        </label>
 
-                              <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-[11px] font-bold text-slate-700 shrink-0">
-                                {emp.name?.charAt(0)?.toUpperCase()}
-                              </div>
-
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs font-semibold text-slate-800 truncate">
-                                  {emp.name}
-                                </p>
-
-                                <p className="text-[11px] text-slate-500 truncate">
-                                  {emp.email}
-                                </p>
-                              </div>
-                            </label>
-                          );
-                        })
-                      ) : (
-                        <div className="p-4 text-xs text-slate-500 text-center">
-                          No employees found
-                        </div>
-                      )
-                    ) : (
-                      <div className="p-4 text-xs text-slate-500 text-center">
-                        Select project first
+                        <span className="text-[10px] text-slate-400">
+                          {filteredEmployees.length} Employees
+                        </span>
                       </div>
                     )}
                   </div>
+
+                  {/* Employee List */}
+                  {showEmployeeList && (
+                    <div className="max-h-64 overflow-y-auto p-2">
+                      {!formData.projectId ? (
+                        <div className="py-6 text-center text-[11px] text-slate-400">
+                          Select project first
+                        </div>
+                      ) : employeesLoading ? (
+                        <div className="flex items-center justify-center gap-2 py-6">
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+
+                          <span className="text-[11px] text-slate-500">
+                            Loading employees...
+                          </span>
+                        </div>
+                      ) : filteredEmployees.length > 0 ? (
+                        <div className="space-y-1.5">
+                          {filteredEmployees.map((emp) => {
+                            const checked = formData.assignees.includes(
+                              emp._id,
+                            );
+
+                            return (
+                              <label
+                                key={emp._id}
+                                className={`
+                    flex cursor-pointer items-center gap-3
+                    rounded-xl border px-3 py-2.5
+                    transition-all
+                    ${
+                      checked
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-100 hover:border-slate-200 hover:bg-slate-50"
+                    }
+                  `}
+                              >
+                                {/* Checkbox */}
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setFormData({
+                                        ...formData,
+                                        assignees: [
+                                          ...formData.assignees,
+                                          emp._id,
+                                        ],
+                                      });
+                                    } else {
+                                      setFormData({
+                                        ...formData,
+                                        assignees: formData.assignees.filter(
+                                          (id) => id !== emp._id,
+                                        ),
+                                      });
+                                    }
+                                  }}
+                                  className="h-3.5 w-3.5 rounded"
+                                />
+
+                                {/* Avatar */}
+                                <div
+                                  className={`
+                      flex h-8 w-8 shrink-0 items-center justify-center
+                      rounded-full text-[11px] font-bold
+                      ${
+                        checked
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-200 text-slate-700"
+                      }
+                    `}
+                                >
+                                  {emp.name?.charAt(0)?.toUpperCase()}
+                                </div>
+
+                                {/* Info */}
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className={`
+                        truncate text-[12px] font-semibold
+                        ${checked ? "text-white" : "text-slate-800"}
+                      `}
+                                  >
+                                    {emp.name}
+                                  </p>
+
+                                  <p
+                                    className={`
+                        truncate text-[10px]
+                        ${checked ? "text-white/60" : "text-slate-400"}
+                      `}
+                                  >
+                                    {emp.email}
+                                  </p>
+                                </div>
+
+                                {/* Check */}
+                                <div
+                                  className={`
+                      flex h-4 w-4 items-center justify-center
+                      rounded-full border
+                      ${checked ? "border-white bg-white" : "border-slate-300"}
+                    `}
+                                >
+                                  {checked && (
+                                    <svg
+                                      width="8"
+                                      height="8"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="#0f172a"
+                                      strokeWidth="4"
+                                    >
+                                      <polyline points="20 6 9 17 4 12" />
+                                    </svg>
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="py-6 text-center text-[11px] text-slate-400">
+                          No employees found
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Selected */}
+                {/* Selected Employees */}
                 {formData.assignees.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {formData.assignees.map((id) => {
                       const emp = projectEmployees.find((e) => e._id === id);
 
+                      if (!emp) return null;
+
                       return (
-                        <span
+                        <div
                           key={id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700"
+                          className="
+              flex items-center gap-1.5 rounded-full
+              border border-slate-200 bg-slate-100
+              px-2.5 py-1 text-[11px]
+              font-medium text-slate-700
+            "
                         >
-                          {emp?.name}
+                          <div className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[9px] font-bold text-white">
+                            {emp.name?.charAt(0)?.toUpperCase()}
+                          </div>
+
+                          <span>{emp.name}</span>
 
                           <button
                             type="button"
@@ -2001,11 +2516,14 @@ export default function TasksPage() {
                                 ),
                               })
                             }
-                            className="text-slate-400 hover:text-red-500 transition"
+                            className="
+                text-slate-400 transition
+                hover:text-red-500
+              "
                           >
                             ✕
                           </button>
-                        </span>
+                        </div>
                       );
                     })}
                   </div>
@@ -2029,7 +2547,7 @@ export default function TasksPage() {
                   {editing ? (
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <Icon.Check />
+                    <Icons.Check />
                   )}
 
                   {editing ? "Updating..." : "Update Task"}

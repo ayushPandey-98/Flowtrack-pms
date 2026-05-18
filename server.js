@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -18,11 +17,6 @@ import bugRoutes from "./src/routes/bug.route.js";
 import notificationRoutes from "./src/routes/notification.routes.js";
 
 dotenv.config();
-
-/* =========================================================
-   ✅ ENVIRONMENT VALIDATION
-   Keeps all existing functionality unchanged
-========================================================= */
 
 const requiredEnvVars = ["MONGO_URI", "JWT_SECRET"];
 

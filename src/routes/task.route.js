@@ -7,6 +7,9 @@ import {
   deleteTask,
   addComment,
   importTasks,
+  searchTasksGlobal,
+  getTaskSummary,
+  exportTasksExcel,
 } from "../controllers/taskController.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
@@ -14,10 +17,24 @@ import { allowRoles } from "../middleware/rolemiddleware.js";
 const router = express.Router();
 
 // POST - Create task (ADMIN, PM, DEVELOPER, QA)
-router.post("/", protect, allowRoles("ADMIN", "PM", "DEVELOPER", "QA"), createTask);
+router.post(
+  "/",
+  protect,
+  allowRoles("ADMIN", "PM", "DEVELOPER", "QA"),
+  createTask,
+);
 
 // GET - Get all tasks (with RBAC filtering)
 router.get("/", protect, getTasks);
+
+// GET - Global search (ADMIN/PM global filters, other roles restricted by access)
+router.get("/search/global", protect, searchTasksGlobal);
+
+// GET - Task summary with optional filter/search context
+router.get("/summary", protect, getTaskSummary);
+
+// GET - Export tasks as Excel (ADMIN/PM)
+router.get("/export", protect, allowRoles("ADMIN", "PM"), exportTasksExcel);
 
 // GET - Get task by ID
 router.get("/:id", protect, getTaskById);
@@ -26,7 +43,8 @@ router.get("/:id", protect, getTaskById);
 router.put("/:id", protect, updateTask);
 
 // Comments routes
-router.route("/:id/comments")
+router
+  .route("/:id/comments")
   .get(protect, getTaskById)
   .post(protect, addComment);
 

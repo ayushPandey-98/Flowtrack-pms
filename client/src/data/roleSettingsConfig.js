@@ -258,7 +258,6 @@ export const ROLE_SETTINGS_CONFIG = {
       ],
     },
     permissions: [
-     
       {
         label: "View Assigned Tasks",
         desc: "See tasks assigned to you by Admin/PM/Team Lead",
@@ -273,13 +272,14 @@ export const ROLE_SETTINGS_CONFIG = {
         label: "Update Task Status",
         desc: "Move tasks between TODO, In Progress, QA Testing, and Done",
         allowed: true,
-      }, {
+      },
+      {
         label: "Sprint Access",
         desc: "View sprint progress and assigned sprint tasks",
         allowed: true,
       },
-    
-       {
+
+      {
         label: "Report Bugs",
         desc: "Create and submit bug reports",
         allowed: true,
@@ -289,18 +289,18 @@ export const ROLE_SETTINGS_CONFIG = {
         desc: "Update status of bugs you reported",
         allowed: true,
       },
-        {
+      {
         label: "Add Task Comments",
         desc: "Collaborate through task discussions and comments",
         allowed: true,
       },
-     
+
       {
         label: "Assign Bugs",
         desc: "Cannot assign bugs to devs (PM only)",
         allowed: false,
       },
-      
+
       {
         label: "Delete Bug Reports & Delete  Tasks",
         desc: "Cannot delete reports (Admin only)",
@@ -326,8 +326,7 @@ export const ROLE_SETTINGS_CONFIG = {
       "Create Personal Tasks",
       "Update Task Status",
       "Add Task Comments",
-     "View Project Sprints",
-     
+      "View Project Sprints",
     ],
   },
 

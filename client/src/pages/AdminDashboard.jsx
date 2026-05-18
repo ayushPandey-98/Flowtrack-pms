@@ -14,6 +14,7 @@ import { useNotifications } from "../context/NotificationContext.jsx";
 import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
 import { ROLE_SETTINGS_CONFIG } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
+import ReportsPage from "./ReportsPage";
 import {
   getActivityClass,
   getActivityLabel,
@@ -102,12 +103,22 @@ export default function AdminDashboard() {
     projects: [],
     employees: [],
     tasks: [],
+    taskSummary: {},
     bugs: [],
   });
 
   const [loading, setLoading] = useState(true);
+  const [metricsLoading, setMetricsLoading] = useState(true);
+  metricsLoading; // keep state for UI loader (eslint)
+
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [notificationFilter, setNotificationFilter] = useState("all");
+
+  // Bug report search/filter (Bug Reports tab)
+  const [bugSearch, setBugSearch] = useState("");
+  const [projectSearch, setProjectSearch] = useState("");
+  const [filterSeverity, setFilterSeverity] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("ALL");
 
   // Bug detail modal state
   const [selectedBug, setSelectedBug] = useState(null);
@@ -156,24 +167,32 @@ export default function AdminDashboard() {
     const fetchStats = async () => {
       try {
         setLoading(true);
-        const [projectRes, employeeRes, taskRes, bugRes] = await Promise.all([
-          API.get("/projects").catch(() => ({ data: [] })),
-          API.get("/users").catch(() => ({ data: [] })),
-          API.get("/tasks").catch(() => ({ data: [] })),
-          API.get("/bugs").catch(() => ({ data: [] })),
-        ]);
+        // const [projectRes, employeeRes, taskRes, bugRes] = await Promise.all([
+        const [projectRes, employeeRes, _taskRes, summaryRes, bugRes] =
+          await Promise.all([
+            API.get("/projects").catch(() => ({ data: [] })),
+            API.get("/users").catch(() => ({ data: [] })),
+            // Keep dashboard payload light: do NOT load /tasks list here.
+            // Summary is enough for counts.
+            API.get("/tasks/summary").catch(() => ({ data: {} })),
+            API.get("/bugs").catch(() => ({ data: [] })),
+          ]);
+        // taskRes removed -> tasks will be filled later by TasksPage when opened.
         setStats({
           projects: projectRes.data || [],
           employees: employeeRes.data || [],
-          tasks: taskRes.data?.data || taskRes.data || [],
+          tasks: [],
+          taskSummary: summaryRes.data?.data || {},
           bugs: bugRes.data?.data || bugRes.data || [],
         });
       } catch (err) {
         console.error("Error fetching stats:", err);
       } finally {
         setLoading(false);
+        setMetricsLoading(false);
       }
     };
+    // metricsLoading will be turned off in finally above
     fetchStats();
   }, []);
 
@@ -245,9 +264,9 @@ export default function AdminDashboard() {
   };
 
   // Derived metrics
-  const today = new Date();
   const m = {
     totalProjects: stats.projects.length,
+
     activeProjects: stats.projects.filter((p) => p.status === "Active").length,
     totalUsers: stats.employees.length,
     managers: stats.employees.filter((u) => u.role === "PM").length,
@@ -257,19 +276,16 @@ export default function AdminDashboard() {
     businessUsers: stats.employees.filter((u) => u.role === "BUSINESS_USER")
       .length,
     admins: stats.employees.filter((u) => u.role === "ADMIN").length,
-    totalTasks: stats.tasks.length,
-    doneTasks: stats.tasks.filter((t) => t.status === "DONE").length,
-    progressTasks: stats.tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    todoTasks: stats.tasks.filter((t) => t.status === "TODO").length,
-    overdueTasks: stats.tasks.filter(
-      (t) => new Date(t.dueDate) < today && t.status !== "DONE",
-    ).length,
+    totalTasks: stats.taskSummary.total || 0,
+    doneTasks: stats.taskSummary.done || 0,
+    progressTasks: stats.taskSummary.progress || 0,
+    todoTasks: stats.taskSummary.todo || 0,
+    overdueTasks: stats.taskSummary.overdue || 0,
+
     completionRate:
-      stats.tasks.length > 0
+      (stats.taskSummary.total || 0) > 0
         ? Math.round(
-            (stats.tasks.filter((t) => t.status === "DONE").length /
-              stats.tasks.length) *
-              100,
+            ((stats.taskSummary.done || 0) / stats.taskSummary.total) * 100,
           )
         : 0,
   };
@@ -278,9 +294,12 @@ export default function AdminDashboard() {
     { id: "dashboard", label: "Dashboard", icon: Icons.Dashboard },
     { id: "projects", label: "Projects", icon: Icons.Projects },
     { id: "tasks", label: "Tasks", icon: Icons.Tasks },
-    { id: "bugs", label: "Bug Reports", icon: Icons.Bug },
+
     { id: "sprints", label: "Sprints", icon: Icons.Sprints },
+    { id: "bugs", label: "Bug Reports", icon: Icons.Bug },
     { id: "notifications", label: "Notifications", icon: Icons.Activity },
+
+    { id: "reports", label: "Reports", icon: Icons.Reports },
     { id: "employees", label: "Users", icon: Icons.Employees },
     { id: "settings", label: "Settings", icon: Icons.Settings },
   ];
@@ -423,6 +442,7 @@ export default function AdminDashboard() {
               {activeTab === "sprints" && "Sprints"}
               {activeTab === "notifications" && "Notifications"}
               {activeTab === "employees" && "Employees"}
+              {activeTab === "reports" && "Reports"}
               {activeTab === "settings" && "Settings"}
             </h1>
 
@@ -449,9 +469,9 @@ export default function AdminDashboard() {
         <main className="flex-1 p-6 overflow-auto">
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
           {activeTab === "dashboard" && (
-            <div className="space-y-5 max-w-5xl">
+            <div className="space-y-4 w-full">
               {/* Top metrics */}
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-4 gap-3">
                 {[
                   {
                     label: "Total Projects",
@@ -459,13 +479,15 @@ export default function AdminDashboard() {
                     sub: `${m.activeProjects} active`,
                     dark: true,
                     Ic: Icons.Projects,
+                    iconCls: "bg-white/10 text-white/60",
                   },
                   {
                     label: "Total Users",
                     value: m.totalUsers,
-                    sub: `${m.employees} employees`,
+                    sub: `${m.totalUsers} employees`,
                     dark: false,
                     Ic: Icons.Employees,
+                    iconCls: "bg-blue-50 text-blue-500",
                   },
                   {
                     label: "Total Tasks",
@@ -473,45 +495,50 @@ export default function AdminDashboard() {
                     sub: `${m.doneTasks} completed`,
                     dark: false,
                     Ic: Icons.Activity,
+                    iconCls: "bg-emerald-50 text-emerald-500",
                   },
                   {
-                    label: "System Status",
-                    value: "OK",
-                    sub: "All systems operational",
+                    label: "Bug Count",
+                    value: stats.bugs.length,
+                    sub: `${stats.bugs.length} total bugs`,
                     dark: false,
-                    Ic: Icons.Check,
-                    ok: true,
+                    Ic: Icons.Bug,
+                    iconCls: "bg-red-50 text-red-500",
                   },
                 ].map((card, i) => (
                   <div
                     key={i}
-                    className={`rounded-xl p-4 border shadow-sm ${card.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}
+                    className={`rounded-xl p-4 border shadow-sm transition-shadow hover:shadow-md ${
+                      card.dark
+                        ? "bg-slate-900 border-slate-800"
+                        : "bg-white border-slate-200"
+                    }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-start justify-between mb-3">
                       <p
-                        className={`text-[11px] font-semibold uppercase tracking-wide ${card.dark ? "text-slate-400" : "text-slate-500"}`}
+                        className={`text-[10.5px] font-semibold uppercase tracking-wider ${
+                          card.dark ? "text-slate-400" : "text-slate-400"
+                        }`}
                       >
                         {card.label}
                       </p>
                       <div
-                        className={`w-6 h-6 rounded flex items-center justify-center ${
-                          card.dark
-                            ? "bg-slate-700 text-slate-300"
-                            : card.ok
-                              ? "bg-emerald-50 text-emerald-600"
-                              : "bg-slate-100 text-slate-500"
-                        }`}
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center ${card.iconCls}`}
                       >
                         <card.Ic />
                       </div>
                     </div>
                     <p
-                      className={`text-3xl font-bold ${card.dark ? "text-white" : card.ok ? "text-emerald-600" : "text-slate-800"}`}
+                      className={`text-[28px] font-bold leading-none mb-1.5 ${
+                        card.dark ? "text-white" : "text-slate-800"
+                      }`}
                     >
                       {card.value}
                     </p>
                     <p
-                      className={`text-[11px] mt-1 ${card.dark ? "text-slate-400" : card.ok ? "text-emerald-500" : "text-slate-400"}`}
+                      className={`text-[11px] ${
+                        card.dark ? "text-slate-500" : "text-slate-400"
+                      }`}
                     >
                       {card.sub}
                     </p>
@@ -520,10 +547,10 @@ export default function AdminDashboard() {
               </div>
 
               {/* Charts row */}
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-3">
                 {/* Task completion donut */}
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
+                  <p className="text-[12px] font-bold text-slate-700 mb-3">
                     Task Completion
                   </p>
                   <div className="flex items-center gap-4">
@@ -532,7 +559,7 @@ export default function AdminDashboard() {
                       total={m.totalTasks}
                       label="tasks done"
                     />
-                    <div className="space-y-2 flex-1">
+                    <div className="flex-1 space-y-2">
                       {[
                         { label: "Done", val: m.doneTasks, color: "#0f172a" },
                         {
@@ -549,14 +576,16 @@ export default function AdminDashboard() {
                       ].map((d, i) => (
                         <div
                           key={i}
-                          className="flex items-center gap-1.5 text-[11px]"
+                          className="flex items-center gap-2 text-[11px]"
                         >
-                          <div
+                          <span
                             className="w-2 h-2 rounded-sm shrink-0"
                             style={{ backgroundColor: d.color }}
                           />
-                          <span className="text-slate-500">{d.label}</span>
-                          <span className="ml-auto font-bold text-slate-700">
+                          <span className="text-slate-400 flex-1">
+                            {d.label}
+                          </span>
+                          <span className="font-bold text-slate-700">
                             {d.val}
                           </span>
                         </div>
@@ -565,155 +594,295 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                {/* Project status */}
+                {/* Projects by status */}
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
+                  <p className="text-[12px] font-bold text-slate-700 mb-3">
                     Projects by Status
                   </p>
                   <div className="space-y-3">
-                    <HBar
-                      label="Active"
-                      count={
-                        stats.projects.filter((p) => p.status === "Active")
-                          .length
-                      }
-                      total={m.totalProjects}
-                      color="#059669"
-                    />
-                    <HBar
-                      label="Planning"
-                      count={
-                        stats.projects.filter((p) => p.status === "Planning")
-                          .length
-                      }
-                      total={m.totalProjects}
-                      color="#7c3aed"
-                    />
-                    <HBar
-                      label="Completed"
-                      count={
-                        stats.projects.filter((p) => p.status === "Completed")
-                          .length
-                      }
-                      total={m.totalProjects}
-                      color="#94a3b8"
-                    />
+                    {[
+                      {
+                        label: "Active",
+                        count: stats.projects.filter(
+                          (p) => p.status === "Active",
+                        ).length,
+                        color: "#10b981",
+                      },
+                      {
+                        label: "Planning",
+                        count: stats.projects.filter(
+                          (p) => p.status === "Planning",
+                        ).length,
+                        color: "#7c3aed",
+                      },
+                      {
+                        label: "Completed",
+                        count: stats.projects.filter(
+                          (p) => p.status === "Completed",
+                        ).length,
+                        color: "#94a3b8",
+                      },
+                    ].map((bar, i) => (
+                      <div key={i}>
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="text-[11.5px] text-slate-500 font-medium">
+                            {bar.label}
+                          </span>
+                          <span className="text-[11.5px] font-bold text-slate-700">
+                            {bar.count}
+                          </span>
+                        </div>
+                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{
+                              width: m.totalProjects
+                                ? `${(bar.count / m.totalProjects) * 100}%`
+                                : "0%",
+                              backgroundColor: bar.color,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                   <div className="mt-3 pt-3 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-500">Completion rate</span>
-                      <span className="font-bold text-slate-700">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[11px] text-slate-400">
+                        Completion rate
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-700">
                         {m.completionRate}%
                       </span>
                     </div>
-                    <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1.5">
+                    <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
                       <div
-                        className="h-1.5 rounded-full bg-slate-900 transition-all duration-700"
+                        className="h-full rounded-full bg-slate-900 transition-all duration-700"
                         style={{ width: `${m.completionRate}%` }}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* User roles */}
+                {/* Bugs by status */}
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
-                    User Roles
+                  <p className="text-[12px] font-bold text-slate-700 mb-3">
+                    Bugs by Status
                   </p>
                   <div className="space-y-3">
-                    <HBar
-                      label="Employees"
-                      count={m.employees}
-                      total={m.totalUsers}
-                      color="#3b82f6"
-                    />
-                    <HBar
-                      label="Managers"
-                      count={m.managers}
-                      total={m.totalUsers}
-                      color="#0f172a"
-                    />
-                    <HBar
-                      label="Admin/HR"
-                      count={m.admins}
-                      total={m.totalUsers}
-                      color="#f59e0b"
-                    />
-                  </div>
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
                     {[
-                      { label: "Employees", val: m.employees },
-                      { label: "Managers", val: m.managers },
-                      { label: "Admin/HR", val: m.admins },
-                    ].map((d, i) => (
+                      {
+                        label: "Open",
+                        count: (stats.bugs || []).filter(
+                          (b) => b.status === "OPEN",
+                        ).length,
+                        color: "#ef4444",
+                      },
+                      {
+                        label: "In Progress",
+                        count: (stats.bugs || []).filter(
+                          (b) => b.status === "IN_PROGRESS",
+                        ).length,
+                        color: "#3b82f6",
+                      },
+                      {
+                        label: "Resolved",
+                        count: (stats.bugs || []).filter(
+                          (b) => b.status === "RESOLVED",
+                        ).length,
+                        color: "#10b981",
+                      },
+                      {
+                        label: "Won't Fix",
+                        count: (stats.bugs || []).filter(
+                          (b) => b.status === "WONT_FIX",
+                        ).length,
+                        color: "#94a3b8",
+                      },
+                    ].map((bar, i) => (
                       <div key={i}>
-                        <p className="text-base font-bold text-slate-800">
-                          {d.val}
-                        </p>
-                        <p className="text-[10px] text-slate-400">{d.label}</p>
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="text-[11.5px] text-slate-500 font-medium">
+                            {bar.label}
+                          </span>
+                          <span className="text-[11.5px] font-bold text-slate-700">
+                            {bar.count}
+                          </span>
+                        </div>
+                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{
+                              width: (stats.bugs || []).length
+                                ? `${(bar.count / (stats.bugs || []).length) * 100}%`
+                                : "0%",
+                              backgroundColor: bar.color,
+                            }}
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
 
-              {/* Recent projects table */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+              {/* User Roles + Quick Links */}
+              <div className="grid grid-cols-2 gap-3">
+                {/* User roles */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                  <p className="text-[12px] font-bold text-slate-700 mb-3">
+                    User Roles
+                  </p>
+                  <div className="space-y-3">
+                    {[
+                      {
+                        label: "Employees",
+                        count: m.totalUsers,
+                        color: "#3b82f6",
+                      },
+                      {
+                        label: "Managers",
+                        count: m.managers,
+                        color: "#0f172a",
+                      },
+                      {
+                        label: "Admin / HR",
+                        count: m.admins,
+                        color: "#f59e0b",
+                      },
+                    ].map((bar, i) => (
+                      <div key={i}>
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="text-[11.5px] text-slate-500 font-medium">
+                            {bar.label}
+                          </span>
+                          <span className="text-[11.5px] font-bold text-slate-700">
+                            {bar.count}
+                          </span>
+                        </div>
+                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{
+                              width: m.totalUsers
+                                ? `${(bar.count / m.totalUsers) * 100}%`
+                                : "0%",
+                              backgroundColor: bar.color,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 text-center">
+                    {[
+                      { label: "Employees", val: m.totalUsers },
+                      { label: "Managers", val: m.managers },
+                      { label: "Admin/HR", val: m.admins },
+                    ].map((d, i) => (
+                      <div key={i}>
+                        <p className="text-[15px] font-bold text-slate-800">
+                          {d.val}
+                        </p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">
+                          {d.label}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Quick Links */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                  <p className="text-[12px] font-bold text-slate-700 mb-3">
+                    Quick Links
+                  </p>
+                  <div className="space-y-2">
+                    {[
+                      { label: "Go to Projects", tab: "projects" },
+                      { label: "Go to Bug Reports", tab: "bugs" },
+                      { label: "Manage Users", tab: "employees" },
+                      { label: "View Reports", tab: "reports" },
+                    ].map((link, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setActiveTab(link.tab)}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 transition-all group"
+                      >
+                        <span>{link.label}</span>
+                        <span className="text-slate-300 group-hover:text-indigo-400 transition-colors">
+                          →
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent Projects */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-700">
+                  <p className="text-[12px] font-bold text-slate-700">
                     Recent Projects
                   </p>
                   <button
                     onClick={() => setActiveTab("projects")}
-                    className="text-[11px] text-slate-400 hover:text-slate-700 transition"
+                    className="text-[11px] text-slate-400 hover:text-indigo-500 transition-colors"
                   >
                     View all →
                   </button>
                 </div>
+
                 {loading ? (
                   <div className="flex items-center justify-center py-8">
                     <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
                   </div>
                 ) : stats.projects.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
+                  <div className="py-8 text-center text-[12px] text-slate-400">
                     No projects yet
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-50">
+                  <div>
                     {stats.projects.slice(0, 5).map((p) => (
                       <div
                         key={p._id}
-                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50 transition"
+                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
                       >
                         <div className="flex items-center gap-2.5">
-                          <div
-                            className="w-1.5 h-1.5 rounded-full"
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
                             style={{
                               backgroundColor:
                                 p.status === "Active"
-                                  ? "#059669"
+                                  ? "#10b981"
                                   : p.status === "Planning"
                                     ? "#7c3aed"
                                     : "#94a3b8",
                             }}
                           />
-                          <p className="text-xs font-medium text-slate-700">
+                          <span className="text-[12.5px] font-medium text-slate-700">
                             {p.name}
-                          </p>
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 text-[11px]">
+                        <div className="flex items-center gap-2">
                           <span
-                            className={`font-semibold ${p.priority === "High" ? "text-red-600" : p.priority === "Medium" ? "text-amber-600" : "text-green-600"}`}
+                            className={`text-[11px] font-bold ${
+                              p.priority === "High"
+                                ? "text-red-500"
+                                : p.priority === "Medium"
+                                  ? "text-amber-500"
+                                  : "text-emerald-500"
+                            }`}
                           >
                             {p.priority}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded font-semibold border ${
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                               p.status === "Active"
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : p.status === "Planning"
                                   ? "bg-violet-50 text-violet-700 border-violet-200"
-                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                                  : "bg-slate-100 text-slate-500 border-slate-200"
                             }`}
                           >
                             {p.status}
@@ -723,44 +892,6 @@ export default function AdminDashboard() {
                     ))}
                   </div>
                 )}
-              </div>
-
-              {/* System health strip */}
-              <div className="grid grid-cols-3 gap-4">
-                {[
-                  {
-                    label: "API Status",
-                    status: "Operational",
-                    color: "#059669",
-                  },
-                  { label: "Database", status: "Connected", color: "#059669" },
-                  {
-                    label: "Auth Service",
-                    status: "Running",
-                    color: "#059669",
-                  },
-                ].map((s, i) => (
-                  <div
-                    key={i}
-                    className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-3 flex items-center justify-between"
-                  >
-                    <span className="text-xs text-slate-600 font-medium">
-                      {s.label}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <div
-                        className="w-1.5 h-1.5 rounded-full animate-pulse"
-                        style={{ backgroundColor: s.color }}
-                      />
-                      <span
-                        className="text-[11px] font-semibold"
-                        style={{ color: s.color }}
-                      >
-                        {s.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
           )}
@@ -1340,12 +1471,31 @@ export default function AdminDashboard() {
           )}
           {/* Employees  */}
           {activeTab === "employees" && <EmployeesPage />}
+
+          {/* Reports */}
+          {activeTab === "reports" && (
+            <ReportsPage
+              metrics={{
+                total: m.totalTasks,
+                done: m.doneTasks,
+                inProgress: m.progressTasks,
+                todo: m.todoTasks,
+                overdue: m.overdueTasks,
+                rate: m.completionRate,
+              }}
+              projects={stats.projects}
+              tasks={stats.tasks}
+              bugs={stats.bugs}
+            />
+          )}
+
           {/* ── TASKS TAB ───────────────────────────────────────────────── */}
           {activeTab === "tasks" && <TasksPage />}
           {/* ── BUGS TAB ────────────────────────────────────────────────── */}
+
           {activeTab === "bugs" && (
             <div className="max-w-6xl space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
                     All Bug Reports ({stats.bugs.length})
@@ -1354,22 +1504,289 @@ export default function AdminDashboard() {
                     All bugs from QA, developers, PMs - system-wide
                   </p>
                 </div>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
-                >
-                  <svg
-                    width="12"
-                    height="12"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+
+                {/* Actions */}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const rows = (stats.bugs || []).filter((b) => {
+                        const title = (b?.title || "").toLowerCase();
+                        const projectName = (
+                          b?.taskId?.projectId?.name ||
+                          b?.taskId?.projectId ||
+                          ""
+                        )
+                          .toString()
+                          .toLowerCase();
+                        const matchesName =
+                          !bugSearch || title.includes(bugSearch.toLowerCase());
+                        const matchesProject =
+                          !projectSearch ||
+                          projectName.includes(projectSearch.toLowerCase());
+
+                        const matchesSeverity =
+                          filterSeverity === "ALL" ||
+                          (b?.severity || "MEDIUM") === filterSeverity;
+                        const matchesStatus =
+                          filterStatus === "ALL" ||
+                          (b?.status || "OPEN") === filterStatus;
+
+                        return (
+                          matchesName &&
+                          matchesProject &&
+                          matchesSeverity &&
+                          matchesStatus
+                        );
+                      });
+
+                      const escapeCSV = (val) => {
+                        const s =
+                          val === null || val === undefined ? "" : String(val);
+                        const needsQuotes = /[",\n]/.test(s);
+                        const escaped = s.replace(/"/g, '""');
+                        return needsQuotes ? `"${escaped}"` : escaped;
+                      };
+
+                      const header = [
+                        "Bug ID",
+                        "Title",
+                        "Reporter",
+                        "Project",
+                        "Severity",
+                        "Status",
+                        "Related Task",
+                        "Created At",
+                        "Description",
+                      ];
+
+                      const csv = [
+                        header.map(escapeCSV).join(","),
+                        ...rows.map((b) => {
+                          const reporter = b?.reportedBy?.name || "Unknown";
+                          const project =
+                            b?.taskId?.projectId?.name ||
+                            (typeof b?.taskId?.projectId === "string"
+                              ? b?.taskId?.projectId
+                              : "N/A");
+                          const relatedTask = b?.taskId?.title || "N/A";
+                          const createdAt = b?.createdAt
+                            ? new Date(b.createdAt).toLocaleString()
+                            : "";
+
+                          return [
+                            b?._id,
+                            b?.title,
+                            reporter,
+                            project,
+                            b?.severity,
+                            b?.status,
+                            relatedTask,
+                            createdAt,
+                            b?.description || "",
+                          ]
+                            .map(escapeCSV)
+                            .join(",");
+                        }),
+                      ].join("\n");
+
+                      const blob = new Blob([csv], {
+                        type: "text/csv;charset=utf-8;",
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `bug_reports_${new Date().toISOString().slice(0, 10)}.csv`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
+                    title="Export filtered bug reports to CSV"
                   >
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  Refresh
-                </button>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <path d="M12 13v7" />
+                      <path d="m9 17 3 3 3-3" />
+                    </svg>
+                    Export bug report
+                  </button>
+
+                  <button
+                    onClick={async () => {
+                      try {
+                        setLoading(true);
+                        const bugRes = await API.get("/bugs").catch(() => ({
+                          data: [],
+                        }));
+                        const next = bugRes?.data?.data || bugRes?.data || [];
+                        setStats((prev) => ({ ...prev, bugs: next }));
+                      } catch (e) {
+                        console.error("Refresh bugs error:", e);
+                        toast.error("Failed to refresh bug reports");
+                      } finally {
+                        setLoading(false);
+                      }
+                    }}
+                    className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <polyline points="23 4 23 10 17 10" />
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
+                    Refresh
+                  </button>
+                </div>
+              </div>
+
+              {/* Filters */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
+                    </div>
+                    <input
+                      value={bugSearch}
+                      onChange={(e) => setBugSearch(e.target.value)}
+                      placeholder="Search by bug title..."
+                      className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition"
+                    />
+                    {bugSearch && (
+                      <button
+                        onClick={() => setBugSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+                        title="Clear"
+                      >
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="relative flex-1 min-w-[220px]">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M3 12h18" />
+                        <path d="M12 3v18" />
+                      </svg>
+                    </div>
+                    <input
+                      value={projectSearch}
+                      onChange={(e) => setProjectSearch(e.target.value)}
+                      placeholder="Search by project name..."
+                      className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition"
+                    />
+                    {projectSearch && (
+                      <button
+                        onClick={() => setProjectSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+                        title="Clear"
+                      >
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={filterSeverity}
+                      onChange={(e) => setFilterSeverity(e.target.value)}
+                      className="border border-slate-200 bg-white px-2.5 py-2.5 rounded-lg text-sm text-slate-600 font-semibold focus:outline-none"
+                    >
+                      <option value="ALL">All severities</option>
+                      <option value="LOW">Low</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HIGH">High</option>
+                      <option value="CRITICAL">Critical</option>
+                    </select>
+
+                    <select
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="border border-slate-200 bg-white px-2.5 py-2.5 rounded-lg text-sm text-slate-600 font-semibold focus:outline-none"
+                    >
+                      <option value="ALL">All statuses</option>
+                      <option value="OPEN">Open</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="RESOLVED">Resolved</option>
+                      <option value="WONT_FIX">Won't Fix</option>
+                    </select>
+
+                    <button
+                      onClick={() => {
+                        setBugSearch("");
+                        setProjectSearch("");
+                        setFilterSeverity("ALL");
+                        setFilterStatus("ALL");
+                      }}
+                      className="px-3 py-2.5 rounded-lg text-sm font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
+                      title="Clear filters"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {loading ? (
@@ -1423,91 +1840,125 @@ export default function AdminDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {stats.bugs.slice(0, 50).map((bug) => {
-                        const severity = bug.severity || "MEDIUM";
-                        const sevColor =
-                          severity === "CRITICAL"
-                            ? "bg-red-50 text-red-700 border-red-200"
-                            : severity === "HIGH"
-                              ? "bg-orange-50 text-orange-700 border-orange-200"
-                              : severity === "MEDIUM"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : "bg-green-50 text-green-700 border-green-200";
-                        const statusColor =
-                          bug.status === "OPEN"
-                            ? "bg-red-50 text-red-700 border-red-200"
-                            : bug.status === "IN_PROGRESS"
-                              ? "bg-blue-50 text-blue-700 border-blue-200"
-                              : bug.status === "RESOLVED"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-slate-50 text-slate-600 border-slate-200";
-                        const taskTitle = bug.taskId?.title || "N/A";
-                        const reporter = bug.reportedBy?.name || "Unknown";
-                        return (
-                          <tr key={bug._id} className="hover:bg-slate-50">
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className={`w-2 h-2 rounded-full ${severity === "CRITICAL" ? "bg-red-500" : severity === "HIGH" ? "bg-orange-500" : severity === "MEDIUM" ? "bg-amber-400" : "bg-green-500"}`}
-                                />
-                                <p className="font-medium text-sm text-slate-900">
-                                  {bug.title}
-                                </p>
-                              </div>
-                            </td>
-                            <td className="px-4 py-4">
-                              <span className="text-xs font-medium text-slate-700">
-                                {reporter}
-                              </span>
-                            </td>
-                            <td className="px-4 py-4">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${sevColor}`}
-                              >
-                                {severity}
-                              </span>
-                            </td>
-                            <td className="px-4 py-4">
-                              <span className="text-xs text-slate-500 truncate max-w-[150px] block">
-                                {taskTitle}
-                              </span>
-                            </td>
-                            <td className="px-4 py-4">
-                              <select
-                                value={bug.status || "OPEN"}
-                                onChange={(e) => {
-                                  const newStatus = e.target.value;
-                                  setStats((prev) => ({
-                                    ...prev,
-                                    bugs: prev.bugs.map((b) =>
-                                      b._id === bug._id
-                                        ? { ...b, status: newStatus }
-                                        : b,
-                                    ),
-                                  }));
-                                  API.put(`/bugs/${bug._id}`, {
-                                    status: newStatus,
-                                  }).catch(console.error);
-                                }}
-                                className={`text-[11px] font-semibold px-2 py-1 rounded border cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-500 ${statusColor}`}
-                              >
-                                <option value="OPEN">Open</option>
-                                <option value="IN_PROGRESS">In Progress</option>
-                                <option value="RESOLVED">Resolved</option>
-                                <option value="WONT_FIX">Won't Fix</option>
-                              </select>
-                            </td>
-                            <td className="px-4 py-4">
-                              <button
-                                onClick={() => handleViewBug(bug)}
-                                className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
-                              >
-                                View Details
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {(stats.bugs || [])
+                        .filter((b) => {
+                          const title = (b?.title || "").toLowerCase();
+                          const projectName = (
+                            b?.taskId?.projectId?.name ||
+                            b?.taskId?.projectId ||
+                            ""
+                          )
+                            .toString()
+                            .toLowerCase();
+
+                          const matchesName =
+                            !bugSearch ||
+                            title.includes(bugSearch.toLowerCase());
+                          const matchesProject =
+                            !projectSearch ||
+                            projectName.includes(projectSearch.toLowerCase());
+                          const matchesSeverity =
+                            filterSeverity === "ALL" ||
+                            (b?.severity || "MEDIUM") === filterSeverity;
+                          const matchesStatus =
+                            filterStatus === "ALL" ||
+                            (b?.status || "OPEN") === filterStatus;
+
+                          return (
+                            matchesName &&
+                            matchesProject &&
+                            matchesSeverity &&
+                            matchesStatus
+                          );
+                        })
+                        .slice(0, 50)
+                        .map((bug) => {
+                          const severity = bug.severity || "MEDIUM";
+                          const sevColor =
+                            severity === "CRITICAL"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : severity === "HIGH"
+                                ? "bg-orange-50 text-orange-700 border-orange-200"
+                                : severity === "MEDIUM"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-green-50 text-green-700 border-green-200";
+                          const statusColor =
+                            bug.status === "OPEN"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : bug.status === "IN_PROGRESS"
+                                ? "bg-blue-50 text-blue-700 border-blue-200"
+                                : bug.status === "RESOLVED"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-slate-50 text-slate-600 border-slate-200";
+                          const taskTitle = bug.taskId?.title || "N/A";
+                          const reporter = bug.reportedBy?.name || "Unknown";
+                          return (
+                            <tr key={bug._id} className="hover:bg-slate-50">
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div
+                                    className={`w-2 h-2 rounded-full ${severity === "CRITICAL" ? "bg-red-500" : severity === "HIGH" ? "bg-orange-500" : severity === "MEDIUM" ? "bg-amber-400" : "bg-green-500"}`}
+                                  />
+                                  <p className="font-medium text-sm text-slate-900">
+                                    {bug.title}
+                                  </p>
+                                </div>
+                              </td>
+                              <td className="px-4 py-4">
+                                <span className="text-xs font-medium text-slate-700">
+                                  {reporter}
+                                </span>
+                              </td>
+                              <td className="px-4 py-4">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${sevColor}`}
+                                >
+                                  {severity}
+                                </span>
+                              </td>
+                              <td className="px-4 py-4">
+                                <span className="text-xs text-slate-500 truncate max-w-[150px] block">
+                                  {taskTitle}
+                                </span>
+                              </td>
+                              <td className="px-4 py-4">
+                                <select
+                                  value={bug.status || "OPEN"}
+                                  onChange={(e) => {
+                                    const newStatus = e.target.value;
+                                    setStats((prev) => ({
+                                      ...prev,
+                                      bugs: prev.bugs.map((b) =>
+                                        b._id === bug._id
+                                          ? { ...b, status: newStatus }
+                                          : b,
+                                      ),
+                                    }));
+                                    API.put(`/bugs/${bug._id}`, {
+                                      status: newStatus,
+                                    }).catch(console.error);
+                                  }}
+                                  className={`text-[11px] font-semibold px-2 py-1 rounded border cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-500 ${statusColor}`}
+                                >
+                                  <option value="OPEN">Open</option>
+                                  <option value="IN_PROGRESS">
+                                    In Progress
+                                  </option>
+                                  <option value="RESOLVED">Resolved</option>
+                                  <option value="WONT_FIX">Won't Fix</option>
+                                </select>
+                              </td>
+                              <td className="px-4 py-4">
+                                <button
+                                  onClick={() => handleViewBug(bug)}
+                                  className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
+                                >
+                                  View Details
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                   {stats.bugs.length > 50 && (
@@ -1528,6 +1979,19 @@ export default function AdminDashboard() {
                 onClose={handleCloseBugModal}
                 onDelete={handleDeleteBug}
                 canDelete={user?.role === "ADMIN"}
+                canEdit={
+                  user?.role === "ADMIN" ||
+                  (user?.role === "QA" &&
+                    // reportedBy can be object, string id, or missing
+                    (typeof selectedBug?.reportedBy === "object"
+                      ? selectedBug?.reportedBy?._id
+                      : selectedBug?.reportedBy) &&
+                    String(
+                      typeof selectedBug?.reportedBy === "object"
+                        ? selectedBug?.reportedBy?._id
+                        : selectedBug?.reportedBy,
+                    ) === String(user?._id))
+                }
               />
             </div>
           )}

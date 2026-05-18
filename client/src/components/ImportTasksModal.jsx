@@ -3,101 +3,9 @@ import * as XLSX from "xlsx";
 import { API } from "../services/api";
 import { importTasks } from "../services/api";
 import { toast } from "sonner";
+import Icons from "./Icons";
 
-const Icon = {
-  X: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Download: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  ),
-  Upload: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="17 8 12 3 7 8" />
-      <line x1="12" y1="3" x2="12" y2="15" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  Alert: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="8" x2="12" y2="12" />
-      <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
-  ),
-  File: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-    </svg>
-  ),
-};
+
 
 const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
@@ -519,7 +427,7 @@ export default function ImportTasksModal({
             onClick={onClose}
             className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
           >
-            <Icon.X />
+            <Icons.X />
           </button>
         </div>
 
@@ -530,14 +438,14 @@ export default function ImportTasksModal({
               onClick={downloadTemplate}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
             >
-              <Icon.Download />
+              <Icons.Download />
               Download Template
             </button>
 
             <div className="flex-1" />
 
             <label className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 cursor-pointer">
-              <Icon.Upload />
+              <Icons.Upload />
               {file ? "Change File" : "Upload Excel / CSV"}
               <input
                 ref={fileInputRef}
@@ -551,7 +459,7 @@ export default function ImportTasksModal({
 
           {file && (
             <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              <Icon.File />
+              <Icons.File />
               <span className="font-medium">{file.name}</span>
               <span className="text-slate-400 text-xs">
                 ({parsedRows.length} rows)
@@ -612,9 +520,9 @@ export default function ImportTasksModal({
             >
               <div className="flex items-center gap-2 font-semibold mb-1">
                 {importResult.errorCount === 0 ? (
-                  <Icon.Check />
+                  <Icons.Check />
                 ) : (
-                  <Icon.Alert />
+                  <Icons.Alert />
                 )}
                 {importResult.message}
               </div>
@@ -723,7 +631,7 @@ export default function ImportTasksModal({
                           {r.errors.length > 0 ? (
                             <div className="group relative">
                               <span className="inline-flex items-center gap-1 text-red-600 font-semibold cursor-help">
-                                <Icon.Alert /> {r.errors.length} error
+                                <Icons.Alert /> {r.errors.length} error
                                 {r.errors.length > 1 ? "s" : ""}
                               </span>
                               <div className="absolute right-0 top-full mt-1 hidden group-hover:block z-10 w-64 bg-white border border-red-200 rounded-lg shadow-lg p-2 text-[11px] text-red-700">
@@ -736,7 +644,7 @@ export default function ImportTasksModal({
                             </div>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                              <Icon.Check /> Ready
+                              <Icons.Check /> Ready
                             </span>
                           )}
                         </td>
@@ -771,7 +679,7 @@ export default function ImportTasksModal({
               {importing ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                <Icon.Upload />
+                <Icons.Upload />
               )}
               {importing
                 ? "Importing..."

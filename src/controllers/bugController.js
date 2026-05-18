@@ -1,12 +1,14 @@
 import Bug from "../models/bugModel.js";
 import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
+
 import Project from "../models/projectModel.js";
 
 // ================= CREATE BUG =================
 export const createBug = async (req, res) => {
   try {
-    const { title, description, severity, taskId } = req.body;
+    const { title, description, severity, taskId, status, attachments } =
+      req.body;
     const reportedBy = req.user.id;
 
     if (!["QA", "DEVELOPER", "PM", "ADMIN"].includes(req.user.role)) {
@@ -46,8 +48,10 @@ export const createBug = async (req, res) => {
       title,
       description,
       severity: severity || "MEDIUM",
+      status: status || undefined,
       taskId,
       reportedBy,
+      attachments: Array.isArray(attachments) ? attachments : undefined,
     });
 
     // 🔔 NOTIFY DEVELOPER/PM about new bug
@@ -98,25 +102,33 @@ export const getBugs = async (req, res) => {
 
     // Admin sees all bugs
     if (req.user.role !== "ADMIN") {
-      // Get accessible projects
-      const userProjects = await Project.find({
-        $or: [
-          { createdBy: req.user.id },
-          { projectLead: req.user.id },
-          { teamMembers: req.user.id },
-        ],
-      }).select("_id");
+      // QA should only see bugs they reported.
+      // Current behavior also includes bugs on tasks from QA's accessible projects,
+      // which makes QA see other users' bug reports.
+      if (req.user.role === "QA") {
+        filter.reportedBy = req.user.id;
+      } else {
+        // For other non-admin roles (e.g., PM/DEVELOPER), keep project/task-based access.
+        // Get accessible projects
+        const userProjects = await Project.find({
+          $or: [
+            { createdBy: req.user.id },
+            { projectLead: req.user.id },
+            { teamMembers: req.user.id },
+          ],
+        }).select("_id");
 
-      const projectIds = userProjects.map((p) => p._id);
+        const projectIds = userProjects.map((p) => p._id);
 
-      // Get tasks inside accessible projects
-      const tasks = await Task.find({
-        projectId: { $in: projectIds },
-      }).select("_id");
+        // Get tasks inside accessible projects
+        const tasks = await Task.find({
+          projectId: { $in: projectIds },
+        }).select("_id");
 
-      const taskIds = tasks.map((t) => t._id);
+        const taskIds = tasks.map((t) => t._id);
 
-      filter.$or = [{ reportedBy: req.user.id }, { taskId: { $in: taskIds } }];
+        filter.$or = [{ reportedBy: req.user.id }, { taskId: { $in: taskIds } }];
+      }
     }
 
     // Apply filters
@@ -154,10 +166,75 @@ export const getBugs = async (req, res) => {
 // ================= UPDATE BUG STATUS =================
 export const updateBug = async (req, res) => {
   try {
-    const { status } = req.body;
+    const { title, description, severity, status, attachments } = req.body;
     const bugId = req.params.id;
 
     const bug = await Bug.findById(bugId).populate("taskId", "projectId title");
+
+    // Basic attachment validation: app stores attachments as JSON array in DB (no multer)
+    if (typeof attachments !== "undefined") {
+      if (!Array.isArray(attachments)) {
+        return res.status(400).json({ message: "Invalid attachments format" });
+      }
+
+      const allowedKeys = new Set([
+        "fileName",
+        "fileSize",
+        "mimeType",
+        "contentBase64",
+        "url",
+        "uploadedAt",
+      ]);
+
+      // Tolerant normalization:
+      // - server may receive attachment objects with extra keys (e.g. from CSV import)
+      // - keep only supported keys instead of rejecting the whole update
+      const normalizedAttachments = [];
+
+      for (const att of attachments) {
+        if (!att || typeof att !== "object" || Array.isArray(att)) {
+          return res.status(400).json({ message: "Invalid attachment item" });
+        }
+
+        const normalized = {};
+        for (const [k, v] of Object.entries(att)) {
+          if (allowedKeys.has(k)) normalized[k] = v;
+        }
+
+        // Light type checks on present fields
+        if (
+          "fileSize" in normalized &&
+          typeof normalized.fileSize !== "number"
+        ) {
+          return res
+            .status(400)
+            .json({ message: "Invalid attachment fileSize" });
+        }
+        if (
+          "contentBase64" in normalized &&
+          typeof normalized.contentBase64 !== "string"
+        ) {
+          return res
+            .status(400)
+            .json({ message: "Invalid attachment contentBase64" });
+        }
+        if ("url" in normalized && typeof normalized.url !== "string") {
+          return res.status(400).json({ message: "Invalid attachment url" });
+        }
+
+        // If we end up with an empty object, treat it as invalid
+        if (Object.keys(normalized).length === 0) {
+          return res
+            .status(400)
+            .json({ message: "Invalid attachment item" });
+        }
+
+        normalizedAttachments.push(normalized);
+      }
+
+      // Replace the raw attachments with normalized version
+      req.body.attachments = normalizedAttachments;
+    }
 
     if (!bug) {
       return res.status(404).json({
@@ -165,7 +242,18 @@ export const updateBug = async (req, res) => {
       });
     }
 
-    const isReporter = bug.reportedBy.toString() === req.user.id;
+    // bug.reportedBy can be either a populated object or an ObjectId/string
+    const reportedById =
+      bug.reportedBy && typeof bug.reportedBy === 'object'
+        ? bug.reportedBy._id
+        : bug.reportedBy;
+
+    // Treat QA as reporter if backend bug stores reporter as either id or populated doc
+    // Sometimes reportedBy can be populated or can arrive as a populated-like object
+    // without a direct _id; handle a few shapes.
+    const isReporter =
+      reportedById != null &&
+      reportedById.toString() === req.user.id;
 
     const project = await Project.findById(bug.taskId.projectId);
 
@@ -175,19 +263,35 @@ export const updateBug = async (req, res) => {
       });
     }
 
-    const isMember =
-      project.createdBy?.toString() === req.user.id ||
-      project.projectLead?.toString() === req.user.id ||
-      project.teamMembers.some((m) => m.toString() === req.user.id);
-
-    if (!isReporter && !isMember && req.user.role !== "ADMIN") {
+    // Permission rules:
+    // - ADMIN: can edit any bug (including BugReport fields and attachments)
+    // - QA: can edit only bugs they reported
+    // - Others: forbidden
+    if (req.user.role === "QA" && !isReporter) {
       return res.status(403).json({
-        message: "Access denied: Cannot update this bug",
+        message: "Access denied: QA can only edit bugs they reported",
+      });
+    }
+
+    if (req.user.role !== "ADMIN" && req.user.role !== "QA") {
+      return res.status(403).json({
+        message:
+          "Access denied: Only ADMIN and QA can edit bug reports and attachments",
       });
     }
 
     const oldStatus = bug.status;
-    bug.status = status || bug.status;
+
+    // Update allowed fields
+    if (typeof title !== "undefined") bug.title = title;
+    if (typeof description !== "undefined") bug.description = description;
+    if (typeof severity !== "undefined") bug.severity = severity;
+    if (typeof status !== "undefined") bug.status = status;
+    if (typeof attachments !== "undefined") {
+      bug.attachments = Array.isArray(attachments)
+        ? req.body.attachments || attachments
+        : undefined;
+    }
 
     await bug.save();
 
@@ -206,7 +310,7 @@ export const updateBug = async (req, res) => {
       },
     ]);
 
-    if (status && status !== oldStatus) {
+    if (typeof status !== "undefined" && status && status !== oldStatus) {
       try {
         const { default: createNotification } =
           await import("../utils/createNotification.js");

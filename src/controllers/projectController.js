@@ -3,9 +3,7 @@ import Project from "../models/projectModel.js";
 import Task from "../models/taskModel.js";
 import Sprint from "../models/sprintModel.js";
 import User from "../models/userModel.js";
-import createNotification, {
- 
-} from "../utils/createNotification.js";
+import createNotification from "../utils/createNotification.js";
 import getNotificationTargets from "../utils/notificationTargets.js";
 /* -------------------------------------------------------------------------- */
 /*                                HELPER METHODS                              */
@@ -20,7 +18,9 @@ const buildUniqueTargetUserIds = async ({
 }) => {
   const autoTargets = await getNotificationTargets(projectId, null, type);
 
-  return [...new Set([...autoTargets.map(String), ...extraUserIds.map(String)])];
+  return [
+    ...new Set([...autoTargets.map(String), ...extraUserIds.map(String)]),
+  ];
 };
 
 const canManageProject = (user, project) => {
@@ -153,7 +153,11 @@ export const createProject = async (req, res) => {
     const targetUserIds = await buildUniqueTargetUserIds({
       projectId: project._id,
       type: "projectCreated",
-      extraUserIds: [req.user.id, ...(teamMembers || []), ...(projectLead ? [projectLead] : [])],
+      extraUserIds: [
+        req.user.id,
+        ...(teamMembers || []),
+        ...(projectLead ? [projectLead] : []),
+      ],
     });
 
     await createNotification({
@@ -268,11 +272,31 @@ export const getProjectEmployees = async (req, res) => {
       });
     }
 
-    const employees = project.teamMembers.filter(
-      (member) => member.role !== "ADMIN" && member.role !== "PM",
-    );
+    // Include PMs if they are connected to the project as either:
+    // - team member (project.teamMembers)
+    // - project lead (project.projectLead)
+    // Always exclude ADMIN users from the assign dropdown.
+    const employees = project.teamMembers
+      .filter((member) => member.role !== "ADMIN")
+      .concat(
+        project.projectLead &&
+          !project.teamMembers.some(
+            (m) => m._id?.toString() === project.projectLead?._id?.toString(),
+          )
+          ? [project.projectLead]
+          : [],
+      )
+      // De-dupe by _id
+      .filter(
+        (m, idx, arr) =>
+          idx ===
+          arr.findIndex(
+            (x) => x._id?.toString() === m._id?.toString(),
+          ),
+      );
 
     res.json({
+
       message: "Project employees fetched successfully",
       data: employees,
     });
@@ -307,10 +331,12 @@ export const updateProject = async (req, res) => {
     }
 
     if (updateData.name) project.name = updateData.name;
-    if (updateData.description !== undefined) project.description = updateData.description;
+    if (updateData.description !== undefined)
+      project.description = updateData.description;
     if (updateData.status) project.status = updateData.status;
     if (updateData.priority) project.priority = updateData.priority;
-    if (updateData.startDate) project.startDate = new Date(updateData.startDate);
+    if (updateData.startDate)
+      project.startDate = new Date(updateData.startDate);
     if (updateData.endDate) project.endDate = new Date(updateData.endDate);
     if (updateData.projectLead) project.projectLead = updateData.projectLead;
     if (updateData.teamMembers) project.teamMembers = updateData.teamMembers;
@@ -501,7 +527,11 @@ export const getProjects = async (req, res) => {
         .populate("teamMembers", "name email role");
     } else if (req.user.role === "PM") {
       projects = await Project.find({
-        $or: [{ createdBy: req.user.id }, { projectLead: req.user.id }],
+        $or: [
+          { createdBy: req.user.id },
+          { projectLead: req.user.id },
+          { teamMembers: req.user.id },
+        ],
       })
         .populate("projectLead", "name role")
         .populate("teamMembers", "name role");
@@ -511,7 +541,9 @@ export const getProjects = async (req, res) => {
         Project.find({ teamMembers: req.user.id }).distinct("_id"),
       ]);
 
-      const uniqueProjectIds = [...new Set([...userTaskProjects, ...teamProjects])];
+      const uniqueProjectIds = [
+        ...new Set([...userTaskProjects, ...teamProjects]),
+      ];
 
       projects = await Project.find({
         _id: { $in: uniqueProjectIds },
@@ -659,7 +691,9 @@ export const cloneProject = async (req, res) => {
       startDate: startDate ? new Date(startDate) : sourceProject.startDate,
       endDate: endDate ? new Date(endDate) : sourceProject.endDate,
       projectLead: copyMembers ? sourceProject.projectLead?._id : null,
-      teamMembers: copyMembers ? sourceProject.teamMembers.map((m) => m._id) : [],
+      teamMembers: copyMembers
+        ? sourceProject.teamMembers.map((m) => m._id)
+        : [],
       createdBy: req.user.id,
     });
 

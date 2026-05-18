@@ -9,131 +9,10 @@ import {
   deleteUser,
 } from "../services/api";
 import { toast } from "sonner";
+import Icons from "../components/Icons";
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
-const Icon = {
-  Eye: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  ),
-  Edit: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Users: () => (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
-  ChevronDown: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  ),
-  Save: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
-  ),
-  Clock: () => (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  ),
-};
+
 
 // ── Role colors ───────────────────────────────────────────────────────────────
 function roleColor(role) {
@@ -489,7 +368,7 @@ export default function EmployeesPage() {
         {/* Header */}
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-            <Icon.Alert />
+            <Icons.Alert />
           </div>
 
           <div className="flex-1">
@@ -688,9 +567,9 @@ export default function EmployeesPage() {
           <div className="py-16 text-center">
             <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
               {activeTab === "pending" ? (
-                <Icon.Clock />
+                <Icons.Clock />
               ) : activeTab === "rejected" ? (
-                <Icon.X />
+                <Icons.X />
               ) : activeTab === "edited" ? (
                 <svg
                   width="28"
@@ -704,7 +583,7 @@ export default function EmployeesPage() {
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
                 </svg>
               ) : (
-                <Icon.Users />
+                <Icons.Users />
               )}
             </div>
             <p className="text-sm font-semibold text-slate-600">
@@ -860,7 +739,7 @@ export default function EmployeesPage() {
                           title="View Details"
                           className="p-1.5   text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all group-hover:scale-[1.05]"
                         >
-                          <Icon.Eye />
+                          <Icons.Eye />
                         </button>
                         {/* Edit */}
                         <button
@@ -868,7 +747,7 @@ export default function EmployeesPage() {
                           title="Edit User"
                           className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all group-hover:scale-[1.05]"
                         >
-                          <Icon.Edit />
+                          <Icons.Edit />
                         </button>
 
                         {/* Tab-specific actions */}
@@ -883,7 +762,7 @@ export default function EmployeesPage() {
                               {isActing === "approve" ? (
                                 <div className="w-3 h-3 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
                               ) : (
-                                <Icon.Check />
+                                <Icons.Check />
                               )}
                             </button>
                             <button
@@ -895,7 +774,7 @@ export default function EmployeesPage() {
                               {isActing === "reject" ? (
                                 <div className="w-3 h-3 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
                               ) : (
-                                <Icon.X />
+                                <Icons.X />
                               )}
                             </button>
                           </>
@@ -912,7 +791,7 @@ export default function EmployeesPage() {
                               {isActing === "reapprove" ? (
                                 <div className="w-3 h-3 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
                               ) : (
-                                <Icon.Check />
+                                <Icons.Check />
                               )}
                             </button>
                             <button
@@ -937,7 +816,7 @@ export default function EmployeesPage() {
                               title="Edit Again"
                               className="p-1.5 text-orange-600 hover:text-orange-700 hover:bg-orange-50 rounded-lg transition-all group-hover:scale-[1.05]"
                             >
-                              <Icon.Edit />
+                              <Icons.Edit />
                             </button>
                             <span
                               className="p-1.5 text-orange-500"
@@ -953,7 +832,7 @@ export default function EmployeesPage() {
                             className="p-1.5 text-emerald-500"
                             title="Active"
                           >
-                            <Icon.Check />
+                            <Icons.Check />
                           </span>
                         )}
                       </div>
@@ -985,7 +864,7 @@ export default function EmployeesPage() {
                 onClick={() => setShowViewModal(false)}
                 className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200 transition"
               >
-                <Icon.X />
+                <Icons.X />
               </button>
             </div>
             <div className="p-5">
@@ -1058,7 +937,7 @@ export default function EmployeesPage() {
                 onClick={() => setShowEditModal(false)}
                 className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200 transition"
               >
-                <Icon.X />
+                <Icons.X />
               </button>
             </div>
             <form onSubmit={handleUpdate} className="p-5 space-y-3.5">
@@ -1099,7 +978,7 @@ export default function EmployeesPage() {
                     <option value="ADMIN">Admin</option>
                   </select>
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                    <Icon.ChevronDown />
+                    <Icons.ChevronDown />
                   </div>
                 </div>
               </Field>
@@ -1112,7 +991,7 @@ export default function EmployeesPage() {
                   {saving ? (
                     <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <Icon.Save />
+                    <Icons.Save />
                   )}
                   {saving ? "Saving…" : "Save Changes"}
                 </button>

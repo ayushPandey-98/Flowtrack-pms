@@ -2,6 +2,122 @@ import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
+import xlsx from "xlsx";
+
+const matchesSearchQuery = (task, query) => {
+  const q = query.trim();
+  if (!q) return true;
+  const regex = new RegExp(q, "i");
+
+  if (regex.test(task.title || "")) return true;
+  if (regex.test(task.description || "")) return true;
+  if (regex.test(task.projectId?.name || "")) return true;
+  if (regex.test(task.createdBy?.name || "")) return true;
+  if (regex.test(task.createdBy?.email || "")) return true;
+  return task.assignees?.some(
+    (a) => regex.test(a.name || "") || regex.test(a.email || ""),
+  );
+};
+
+const buildAccessibleTaskFilter = async (req) => {
+  const { status, priority, projectId } = req.query;
+  const filter = {};
+
+  if (status && status !== "ALL") {
+    filter.status = status;
+  }
+
+  if (priority && priority !== "ALL") {
+    filter.priority = priority;
+  }
+
+  if (req.user.role === "ADMIN") {
+    if (projectId) {
+      filter.projectId = projectId;
+    }
+    return filter;
+  }
+
+  const userProjects = await Project.find({
+    $or: [
+      { createdBy: req.user.id },
+      { projectLead: req.user.id },
+      { teamMembers: req.user.id },
+    ],
+  }).select("_id");
+
+  const userProjectIds = userProjects.map((p) => p._id);
+
+  if (req.user.role === "PM") {
+    if (projectId) {
+      if (
+        !userProjectIds.some((id) => id.toString() === projectId.toString())
+      ) {
+        throw new Error(
+          "Access denied: You are not assigned to the requested project.",
+        );
+      }
+      filter.projectId = projectId;
+      return filter;
+    }
+
+    filter.projectId = { $in: userProjectIds };
+    return filter;
+  }
+
+  if (projectId) {
+    if (!userProjectIds.some((id) => id.toString() === projectId.toString())) {
+      throw new Error(
+        "Access denied: You are not assigned to the requested project.",
+      );
+    }
+    filter.projectId = projectId;
+    return filter;
+  }
+
+  return {
+    ...filter,
+    $or: [{ assignees: req.user.id }, { projectId: { $in: userProjectIds } }],
+  };
+};
+
+// const parsePaginationParams = (req) => {
+//   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+//   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+//   const skip = (page - 1) * limit;
+//   return { page, limit, skip };
+// };
+
+const parsePaginationParams = (req) => {
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+  let limit;
+
+  // If no limit provided → return all data
+  if (!req.query.limit) {
+    limit = null;
+  } else {
+    limit = Math.max(parseInt(req.query.limit, 10) || 20, 1);
+  }
+
+  const skip = limit ? (page - 1) * limit : 0;
+
+  return { page, limit, skip };
+};
+const filterTasksBySearch = (tasks, q) => {
+  if (!q?.trim()) return tasks;
+  return tasks.filter((task) => matchesSearchQuery(task, q));
+};
+
+const paginateTasks = (tasks, page, limit) => {
+  const total = tasks.length;
+  const pages = Math.max(Math.ceil(total / limit), 1);
+  const start = (page - 1) * limit;
+  return {
+    tasks: tasks.slice(start, start + limit),
+    pagination: { page, limit, pages, total },
+  };
+};
 
 // ================= CREATE TASK =================
 export const createTask = async (req, res) => {
@@ -154,116 +270,180 @@ export const createTask = async (req, res) => {
   }
 };
 
+// ================= GLOBAL TASK SEARCH =================
+export const searchTasksGlobal = async (req, res) => {
+  try {
+    const { q } = req.query;
+    const filter = await buildAccessibleTaskFilter(req);
+    const { page, limit, skip } = parsePaginationParams(req);
+
+    let tasks = await Task.find(filter)
+      .populate("assignees", "name email role")
+      .populate("projectId", "name")
+      .populate("createdBy", "name email")
+      .sort({ createdAt: -1 });
+
+    tasks = filterTasksBySearch(tasks, q);
+    if (req.query.overdue === "true") {
+      const today = new Date();
+
+      today.setHours(0, 0, 0, 0);
+
+      tasks = tasks.filter((task) => {
+        if (!task.dueDate) return false;
+
+        const due = new Date(task.dueDate);
+
+        due.setHours(0, 0, 0, 0);
+
+        return due < today && task.status !== "DONE";
+      });
+    }
+    const paged = paginateTasks(tasks, page, limit);
+
+    res.json({
+      success: true,
+      data: paged.tasks,
+      pagination: paged.pagination,
+    });
+  } catch (error) {
+    console.error("GLOBAL TASK SEARCH ERROR:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// ================= TASK SUMMARY =================
+export const getTaskSummary = async (req, res) => {
+  try {
+    const { q, status, priority, projectId } = req.query;
+
+    const filter = await buildAccessibleTaskFilter(req);
+
+    if (status && status !== "ALL") {
+      filter.status = status;
+    }
+
+    if (priority && priority !== "ALL") {
+      filter.priority = priority;
+    }
+
+    if (projectId) {
+      filter.projectId = projectId;
+    }
+
+    let tasks = await Task.find(filter)
+      .populate("assignees", "name email role")
+      .populate("projectId", "name")
+      .populate("createdBy", "name email");
+
+    // Search filter
+    if (q?.trim()) {
+      tasks = tasks.filter((task) => matchesSearchQuery(task, q));
+    }
+
+    // Counts
+    const total = tasks.length;
+
+    const todo = tasks.filter((task) => task.status === "TODO").length;
+
+    const progress = tasks.filter(
+      (task) => task.status === "IN_PROGRESS",
+    ).length;
+
+    const qaTesting = tasks.filter(
+      (task) => task.status === "QA_TESTING",
+    ).length;
+
+    const done = tasks.filter((task) => task.status === "DONE").length;
+
+    // Overdue logic (date-only compare)
+    const today = new Date();
+
+    today.setHours(0, 0, 0, 0);
+
+    const overdue = tasks.filter((task) => {
+      if (!task.dueDate) return false;
+
+      const due = new Date(task.dueDate);
+
+      due.setHours(0, 0, 0, 0);
+
+      return due < today && task.status !== "DONE";
+    }).length;
+
+    res.json({
+      success: true,
+      data: {
+        total,
+        todo,
+        progress,
+        qaTesting,
+        done,
+        overdue,
+      },
+    });
+  } catch (error) {
+    console.error("TASK SUMMARY ERROR:", error.message);
+
+    res.status(500).json({
+      error: error.message,
+    });
+  }
+};
+
 // ================= GET ALL TASKS =================
 export const getTasks = async (req, res) => {
   try {
-    const { projectId } = req.query;
+    const filter = await buildAccessibleTaskFilter(req);
+    const { q } = req.query;
+    const { page, limit, skip } = parsePaginationParams(req);
     let tasks = [];
+    let pagination = { page, limit, pages: 1, total: 0 };
 
-    // Admin sees all tasks
-    if (req.user.role === "ADMIN") {
-      const filter = {};
-
-      if (projectId) {
-        filter.projectId = projectId;
-      }
-
-      tasks = await Task.find(filter)
+    if (q?.trim()) {
+      const allTasks = await Task.find(filter)
         .populate("assignees", "name email role")
         .populate("projectId", "name")
         .populate("createdBy", "name email")
         .sort({ createdAt: -1 });
-    }
 
-    // ================= PM =================
-    else if (req.user.role === "PM") {
-      // PM can see tasks in projects they lead, created, or are team members of
-      const pmProjects = await Project.find({
-        $or: [
-          { createdBy: req.user.id },
-          { projectLead: req.user.id },
-          { teamMembers: req.user.id },
-        ],
-      }).select("_id");
-
-      const pmProjectIds = pmProjects.map((p) => p._id);
-
-      const filter = {
-        projectId: { $in: pmProjectIds },
-      };
-
-      // If a specific projectId is requested, verify PM has access to it
-      if (projectId) {
-        if (!pmProjectIds.some((id) => id.toString() === projectId)) {
-          return res.status(403).json({
-            success: false,
-            message: "Access denied. You are not assigned to this project.",
-          });
-        }
-        filter.projectId = projectId;
-      }
-
-      tasks = await Task.find(filter)
+      const filteredTasks = filterTasksBySearch(allTasks, q);
+      const paged = paginateTasks(filteredTasks, page, limit);
+      tasks = paged.tasks;
+      pagination = paged.pagination;
+    } else {
+      const total = await Task.countDocuments(filter);
+      // tasks = await Task.find(filter)
+      //   .populate("assignees", "name email role")
+      //   .populate("projectId", "name")
+      //   .populate("createdBy", "name email")
+      //   .sort({ createdAt: -1 })
+      //   .skip(skip)
+      //   .limit(limit);
+      let query = Task.find(filter)
         .populate("assignees", "name email role")
         .populate("projectId", "name")
         .populate("createdBy", "name email")
         .sort({ createdAt: -1 });
-    }
 
-    // ================= DEVELOPER / QA / BUSINESS_USER =================
-    else {
-      // Assigned tasks
-      const assignedFilter = {
-        assignees: req.user.id,
-      };
-
-      if (projectId) {
-        assignedFilter.projectId = projectId;
+      if (limit) {
+        query = query.skip(skip).limit(limit);
       }
 
-      const assignedTasks = await Task.find(assignedFilter)
-        .populate("assignees", "name email role")
-        .populate("projectId", "name")
-        .populate("createdBy", "name email");
+      tasks = await query;
 
-      // User projects
-      const userProjects = await Project.find({
-        $or: [
-          { createdBy: req.user.id },
-          { projectLead: req.user.id },
-          { teamMembers: req.user.id },
-        ],
-      }).select("_id");
-
-      const projectIds = userProjects.map((p) => p._id);
-
-      const projectFilter = {
-        projectId: { $in: projectIds },
+      pagination = {
+        page,
+        limit,
+        pages: limit ? Math.max(Math.ceil(total / limit), 1) : 1,
+        total,
       };
-
-      if (projectId) {
-        projectFilter.projectId = projectId;
-      }
-
-      const projectTasks = await Task.find(projectFilter)
-        .populate("assignees", "name email role")
-        .populate("projectId", "name")
-        .populate("createdBy", "name email");
-
-      const map = new Map();
-
-      [...assignedTasks, ...projectTasks].forEach((task) => {
-        map.set(task._id.toString(), task);
-      });
-
-      tasks = Array.from(map.values()).sort(
-        (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-      );
     }
 
     res.json({
       success: true,
       data: tasks,
+      pagination,
     });
   } catch (error) {
     console.error("TASK GET ERROR:", error.message);
@@ -918,6 +1098,82 @@ export const importTasks = async (req, res) => {
     });
   } catch (error) {
     console.error("TASK IMPORT ERROR:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// ================= EXPORT TASKS (EXCEL) =================
+export const exportTasksExcel = async (req, res) => {
+  try {
+    const { q, status, priority, projectId } = req.query;
+
+    // RBAC filter (same rules as UI list)
+    const filter = await buildAccessibleTaskFilter(req);
+
+    if (status && status !== "ALL") filter.status = status;
+    if (priority && priority !== "ALL") filter.priority = priority;
+    if (projectId) filter.projectId = projectId;
+
+    let tasks = await Task.find(filter)
+      .populate("assignees", "name email role")
+      .populate("projectId", "name")
+      .populate("createdBy", "name email")
+      .sort({ createdAt: -1 });
+
+    if (q?.trim()) {
+      tasks = tasks.filter((task) => matchesSearchQuery(task, q));
+    }
+
+    const rows = tasks.map((task) => {
+      const assigneeNames = (task.assignees || [])
+        .map((a) => a.name)
+        .filter(Boolean);
+      const projectName = task.projectId?.name || "";
+      const created = task.createdAt
+        ? new Date(task.createdAt).toLocaleDateString("en-US")
+        : "";
+      const due = task.dueDate
+        ? new Date(task.dueDate).toLocaleDateString("en-US")
+        : "";
+
+      return {
+        Task: task.title || "",
+        Project: projectName,
+        Assignee: assigneeNames.length
+          ? assigneeNames.join(", ")
+          : "Unassigned",
+        Priority: task.priority || "",
+        Created: created,
+        Due: due,
+        Status:
+          task.status === "IN_PROGRESS"
+            ? "In Progress"
+            : task.status === "QA_TESTING"
+              ? "QA Testing"
+              : task.status === "DONE"
+                ? "Done"
+                : "Todo",
+      };
+    });
+
+    const worksheet = xlsx.utils.json_to_sheet(rows);
+    const workbook = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(workbook, worksheet, "Tasks");
+
+    const file = xlsx.write(workbook, { bookType: "xlsx", type: "buffer" });
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=tasks_export_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+
+    res.status(200).send(file);
+  } catch (error) {
+    console.error("TASK EXPORT ERROR:", error.message);
     res.status(500).json({ error: error.message });
   }
 };
