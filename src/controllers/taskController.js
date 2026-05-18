@@ -2,7 +2,8 @@ import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
-import xlsx from "xlsx";
+
+
 
 const matchesSearchQuery = (task, query) => {
   const q = query.trim();
@@ -1156,11 +1157,23 @@ export const exportTasksExcel = async (req, res) => {
       };
     });
 
+    let xlsx;
+    try {
+      const mod = await import("xlsx");
+      xlsx = mod?.default || mod;
+    } catch (e) {
+      return res.status(500).json({
+        success: false,
+        message: "Excel export failed: missing dependency 'xlsx' on server.",
+      });
+    }
+
     const worksheet = xlsx.utils.json_to_sheet(rows);
     const workbook = xlsx.utils.book_new();
     xlsx.utils.book_append_sheet(workbook, worksheet, "Tasks");
 
     const file = xlsx.write(workbook, { bookType: "xlsx", type: "buffer" });
+
 
     res.setHeader(
       "Content-Type",
