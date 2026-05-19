@@ -2,7 +2,6 @@ import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
-import * as XLSX from "xlsx";
 
 
 
@@ -1223,11 +1222,20 @@ export const exportTasksExcel = async (req, res) => {
       };
     });
 
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Tasks");
+    const xlsx = await loadXlsx();
+    if (!xlsx) {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Excel export failed: missing dependency 'xlsx' on server. Redeploy after installing backend dependencies.",
+      });
+    }
 
-    const file = XLSX.write(workbook, { bookType: "xlsx", type: "buffer" });
+    const worksheet = xlsx.utils.json_to_sheet(rows);
+    const workbook = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(workbook, worksheet, "Tasks");
+
+    const file = xlsx.write(workbook, { bookType: "xlsx", type: "buffer" });
 
 
     res.setHeader(
@@ -1309,5 +1317,14 @@ export const deleteTask = async (req, res) => {
   } catch (error) {
     console.error("TASK DELETE ERROR:", error.message);
     res.status(500).json({ error: error.message });
+  }
+};
+const loadXlsx = async () => {
+  try {
+    const mod = await import("xlsx");
+    return mod?.default || mod;
+  } catch (error) {
+    console.error("XLSX dependency is not installed on the server:", error.message);
+    return null;
   }
 };
