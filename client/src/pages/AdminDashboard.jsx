@@ -167,23 +167,29 @@ export default function AdminDashboard() {
     const fetchStats = async () => {
       try {
         setLoading(true);
-        // const [projectRes, employeeRes, taskRes, bugRes] = await Promise.all([
-        const [projectRes, employeeRes, _taskRes, summaryRes, bugRes] =
-          await Promise.all([
+        const [projectRes, employeeRes, summaryRes, bugRes] = await Promise.all(
+          [
             API.get("/projects").catch(() => ({ data: [] })),
             API.get("/users").catch(() => ({ data: [] })),
             // Keep dashboard payload light: do NOT load /tasks list here.
             // Summary is enough for counts.
             API.get("/tasks/summary").catch(() => ({ data: {} })),
             API.get("/bugs").catch(() => ({ data: [] })),
-          ]);
+          ],
+        );
+
+        const projects = projectRes.data?.data || projectRes.data || [];
+        const employees = employeeRes.data?.data || employeeRes.data || [];
+        const taskSummary = summaryRes.data?.data || summaryRes.data || {};
+        const bugs = bugRes.data?.data || bugRes.data || [];
+
         // taskRes removed -> tasks will be filled later by TasksPage when opened.
         setStats({
-          projects: projectRes.data || [],
-          employees: employeeRes.data || [],
+          projects: Array.isArray(projects) ? projects : [],
+          employees: Array.isArray(employees) ? employees : [],
           tasks: [],
-          taskSummary: summaryRes.data?.data || {},
-          bugs: bugRes.data?.data || bugRes.data || [],
+          taskSummary,
+          bugs: Array.isArray(bugs) ? bugs : [],
         });
       } catch (err) {
         console.error("Error fetching stats:", err);

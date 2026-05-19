@@ -3,6 +3,35 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
 
+if (import.meta.env.DEV && "serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(
+        registrations.map((registration) => registration.unregister()),
+      );
+
+      if ("caches" in window) {
+        const cacheNames = await caches.keys();
+        await Promise.all(
+          cacheNames.map((cacheName) => caches.delete(cacheName)),
+        );
+      }
+
+      const reloadKey = "flowtrack-dev-sw-cleaned";
+      if (
+        navigator.serviceWorker.controller &&
+        !sessionStorage.getItem(reloadKey)
+      ) {
+        sessionStorage.setItem(reloadKey, "true");
+        window.location.reload();
+      }
+    } catch {
+      // Development-only cleanup should never block the app from starting.
+    }
+  });
+}
+
 // PWA Install Prompt
 let deferredPrompt;
 

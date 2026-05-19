@@ -318,79 +318,144 @@ export const getTaskSummary = async (req, res) => {
   try {
     const { q, status, priority, projectId } = req.query;
 
+    // Base RBAC filter (project/assignee access)
     const filter = await buildAccessibleTaskFilter(req);
 
-    if (status && status !== "ALL") {
-      filter.status = status;
-    }
+    if (status && status !== "ALL") filter.status = status;
+    if (priority && priority !== "ALL") filter.priority = priority;
+    if (projectId) filter.projectId = projectId;
 
-    if (priority && priority !== "ALL") {
-      filter.priority = priority;
-    }
-
-    if (projectId) {
-      filter.projectId = projectId;
-    }
-
-    let tasks = await Task.find(filter)
-      .populate("assignees", "name email role")
-      .populate("projectId", "name")
-      .populate("createdBy", "name email");
-
-    // Search filter
-    if (q?.trim()) {
-      tasks = tasks.filter((task) => matchesSearchQuery(task, q));
-    }
-
-    // Counts
-    const total = tasks.length;
-
-    const todo = tasks.filter((task) => task.status === "TODO").length;
-
-    const progress = tasks.filter(
-      (task) => task.status === "IN_PROGRESS",
-    ).length;
-
-    const qaTesting = tasks.filter(
-      (task) => task.status === "QA_TESTING",
-    ).length;
-
-    const done = tasks.filter((task) => task.status === "DONE").length;
-
-    // Overdue logic (date-only compare)
     const today = new Date();
-
     today.setHours(0, 0, 0, 0);
 
-    const overdue = tasks.filter((task) => {
-      if (!task.dueDate) return false;
+    const pipeline = [];
 
-      const due = new Date(task.dueDate);
+    // RBAC + optional filters
+    pipeline.push({ $match: filter });
 
-      due.setHours(0, 0, 0, 0);
+    // Optional search (q) using aggregation + lookups
+    if (q?.trim()) {
+      const regex = new RegExp(q.trim(), "i");
 
-      return due < today && task.status !== "DONE";
-    }).length;
+      pipeline.push(
+        {
+          $lookup: {
+            from: "users",
+            localField: "assignees",
+            foreignField: "_id",
+            as: "assigneesDocs",
+          },
+        },
+        {
+          $lookup: {
+            from: "projects",
+            localField: "projectId",
+            foreignField: "_id",
+            as: "projectDocs",
+          },
+        },
+        {
+          $lookup: {
+            from: "users",
+            localField: "createdBy",
+            foreignField: "_id",
+            as: "createdByDocs",
+          },
+        },
+        {
+          $match: {
+            $or: [
+              { title: { $regex: regex } },
+              { description: { $regex: regex } },
+              { "projectDocs.name": { $regex: regex } },
+              { "createdByDocs.name": { $regex: regex } },
+              { "createdByDocs.email": { $regex: regex } },
+              {
+                $expr: {
+                  $gt: [
+                    {
+                      $size: {
+                        $filter: {
+                          input: "$assigneesDocs",
+                          as: "a",
+                          cond: {
+                            $or: [
+                              { $regexMatch: { input: "$$a.name", regex: regex } },
+                              { $regexMatch: { input: "$$a.email", regex: regex } },
+                            ],
+                          },
+                        },
+                      },
+                    },
+                    0,
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      );
+    }
+
+    // Aggregate counts in DB
+    pipeline.push({
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        todo: {
+          $sum: { $cond: [{ $eq: ["$status", "TODO"] }, 1, 0] },
+        },
+        progress: {
+          $sum: {
+            $cond: [{ $eq: ["$status", "IN_PROGRESS"] }, 1, 0],
+          },
+        },
+        qaTesting: {
+          $sum: {
+            $cond: [{ $eq: ["$status", "QA_TESTING"] }, 1, 0],
+          },
+        },
+        done: {
+          $sum: { $cond: [{ $eq: ["$status", "DONE"] }, 1, 0] },
+        },
+        overdue: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $ne: ["$dueDate", null] },
+                  { $ne: ["$status", "DONE"] },
+                  { $lt: ["$dueDate", today] },
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+      },
+    });
+
+    const result = await Task.aggregate(pipeline);
+    const summary = result?.[0] || {
+      total: 0,
+      todo: 0,
+      progress: 0,
+      qaTesting: 0,
+      done: 0,
+      overdue: 0,
+    };
 
     res.json({
       success: true,
-      data: {
-        total,
-        todo,
-        progress,
-        qaTesting,
-        done,
-        overdue,
-      },
+      data: summary,
     });
   } catch (error) {
     console.error("TASK SUMMARY ERROR:", error.message);
-
-    res.status(500).json({
-      error: error.message,
-    });
+    res.status(500).json({ error: error.message });
   }
 };
+
 
 // ================= GET ALL TASKS =================
 export const getTasks = async (req, res) => {

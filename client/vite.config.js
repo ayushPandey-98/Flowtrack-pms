@@ -27,10 +27,8 @@ export default defineConfig({
          STATIC ASSETS
       ===================================================== */
       includeAssets: [
-        "favicon.ico",
-        "robots.txt",
+        "favicon.svg",
         "pwa-192x192.png",
-        "pwa-512x512.png",
       ],
 
       /* =====================================================
@@ -57,13 +55,8 @@ export default defineConfig({
             type: "image/png",
           },
           {
-            src: "/pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-          {
-            src: "/pwa-512x512.png",
-            sizes: "512x512",
+            src: "/pwa-192x192.png",
+            sizes: "192x192",
             type: "image/png",
             purpose: "maskable",
           },

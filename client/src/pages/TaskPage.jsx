@@ -179,6 +179,7 @@ export default function TasksPage() {
   const [pages, setPages] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [totalTasks, setTotalTasks] = useState(0);
 
   const [employees, setEmployees] = useState([]);
   const [projectEmployees, setProjectEmployees] = useState([]);
@@ -380,6 +381,7 @@ export default function TasksPage() {
       setTasks((prev) => (reset ? newTasks : [...prev, ...newTasks]));
 
       setPages(pg?.pages ?? 1);
+      setTotalTasks(pg?.total ?? 0);
 
       setHasMore(currentPage < (pg?.pages ?? 1));
     } catch (err) {
@@ -422,6 +424,7 @@ export default function TasksPage() {
         reset ? newTasks : [...prev, ...newTasks],
       );
       setPages(pg?.pages ?? 1);
+      setTotalTasks(pg?.total ?? 0);
       setHasMore(currentPage < (pg?.pages ?? 1));
       setPage(currentPage);
 
@@ -862,7 +865,6 @@ export default function TasksPage() {
     return true;
   };
 
-
   const hasGlobalSearch =
     (filterStatus !== "ALL" ||
       filterPriority !== "ALL" ||
@@ -883,7 +885,6 @@ export default function TasksPage() {
           return new Date(b.dueDate) - new Date(a.dueDate);
         })
     : baseTasks.filter((t) => isCreatedInRange(t.createdAt));
-
 
   const [counts, setCounts] = useState({
     total: 0,
@@ -1629,7 +1630,6 @@ export default function TasksPage() {
               <option value="THIS_MONTH">This Month</option>
             </select>
 
-
             {/* Overdue */}
             <button
               onClick={() => setShowOverdueOnly(!showOverdueOnly)}
@@ -1660,7 +1660,6 @@ export default function TasksPage() {
               filterCreated !== "ALL" ||
               searchQuery ||
               showOverdueOnly) && (
-
               <button
                 onClick={() => {
                   setFilterStatus("ALL");
@@ -1668,19 +1667,17 @@ export default function TasksPage() {
                   setFilterCreated("ALL");
                   setSearchQuery("");
                   setShowOverdueOnly(false);
-
                 }}
                 className="
-            h-9 rounded-xl border border-slate-200
-            bg-slate-50 px-3
-            text-[12px] font-medium text-slate-600
-            transition-all hover:bg-slate-100
+            h-8 rounded-lg border border-slate-200
+            bg-red-500 px-3
+            text-[12px] font-bold text-white
+            transition-all hover:bg-red-600
           "
               >
                 Clear
               </button>
             )}
-
           </div>
         </div>
       )}
@@ -1752,7 +1749,6 @@ export default function TasksPage() {
               setFilterCreated("ALL");
               setSearchQuery("");
             }}
-
             className="mt-2 text-xs text-slate-400 hover:text-slate-700 transition"
           >
             Clear filters
@@ -1954,6 +1950,16 @@ export default function TasksPage() {
           {/* Load more (pagination) */}
           {hasMore && !loading && (
             <div className="px-6 py-4 bg-white border-t border-slate-200 text-center">
+              <div className="mb-2 text-[11px] text-slate-500">
+                {Math.max(
+                  0,
+                  totalTasks -
+                    (hasGlobalSearch
+                      ? globalSearchResults.length
+                      : tasks.length),
+                )}{" "}
+                remaining
+              </div>
               <button
                 disabled={loadingMore}
                 onClick={async () => {

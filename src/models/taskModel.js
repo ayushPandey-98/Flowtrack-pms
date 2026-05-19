@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const taskSchema = new mongoose.Schema(
   {
+
     title: {
       type: String,
       required: true,
@@ -89,7 +90,15 @@ const taskSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    indexes: [
+      { projectId: 1, status: 1 },
+      { assignees: 1, status: 1 },
+      { dueDate: 1, status: 1 },
+      { priority: 1, status: 1 },
+      { createdBy: 1, createdAt: -1 },
+    ],
   }
 );
+
 
 export default mongoose.model("Task", taskSchema);

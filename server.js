@@ -5,6 +5,8 @@ import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import { createServer } from "http";
 import path from "path";
+import rateLimit from "express-rate-limit";
+
 
 import { connectDB } from "./src/config/db.js";
 
@@ -100,6 +102,31 @@ const __dirname = path.resolve();
 app.use(express.static(path.join(__dirname, "client", "dist")));
 
 /* =========================================================
+   ✅ RATE LIMITING (Safe Enhancement)
+   Limits abusive traffic without changing app logic.
+========================================================= */
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: isProduction ? 1000 : 5000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: "Too many requests. Please wait a moment and try again.",
+  },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use("/api/auth", authLimiter);
+app.use("/api", apiLimiter);
+
+/* =========================================================
    ✅ API ROUTES
 ========================================================= */
 
@@ -110,6 +137,7 @@ app.use("/api/tasks", taskRoutes);
 app.use("/api/sprints", sprintRoutes);
 app.use("/api/bugs", bugRoutes);
 app.use("/api/notifications", notificationRoutes);
+
 
 /* =========================================================
    ✅ HEALTH CHECK ROUTE
