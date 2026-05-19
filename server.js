@@ -5,8 +5,6 @@ import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import { createServer } from "http";
 import path from "path";
-import rateLimit from "express-rate-limit";
-
 
 import { connectDB } from "./src/config/db.js";
 
@@ -106,21 +104,47 @@ app.use(express.static(path.join(__dirname, "client", "dist")));
    Limits abusive traffic without changing app logic.
 ========================================================= */
 
-const apiLimiter = rateLimit({
+const createRateLimiter = ({ windowMs, max, message }) => {
+  const clients = new Map();
+
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip || req.socket?.remoteAddress || "unknown";
+    const client = clients.get(key);
+
+    if (!client || client.resetAt <= now) {
+      clients.set(key, {
+        count: 1,
+        resetAt: now + windowMs,
+      });
+
+      return next();
+    }
+
+    client.count += 1;
+
+    if (client.count > max) {
+      res.setHeader("Retry-After", Math.ceil((client.resetAt - now) / 1000));
+
+      return res.status(429).json({
+        message,
+      });
+    }
+
+    return next();
+  };
+};
+
+const apiLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: isProduction ? 1000 : 5000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    message: "Too many requests. Please wait a moment and try again.",
-  },
+  message: "Too many requests. Please wait a moment and try again.",
 });
 
-const authLimiter = rateLimit({
+const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
+  message: "Too many authentication requests. Please wait a moment and try again.",
 });
 
 app.use("/api/auth", authLimiter);
@@ -137,7 +161,6 @@ app.use("/api/tasks", taskRoutes);
 app.use("/api/sprints", sprintRoutes);
 app.use("/api/bugs", bugRoutes);
 app.use("/api/notifications", notificationRoutes);
-
 
 /* =========================================================
    ✅ HEALTH CHECK ROUTE
