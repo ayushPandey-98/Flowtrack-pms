@@ -2,160 +2,28 @@ import { useState, useEffect } from "react";
 import { API } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import SprintDetail from "./SprintDetail";
-
-// ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  Plus: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  ),
-  Calendar: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  ),
-  Target: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="12" r="6" />
-      <circle cx="12" cy="12" r="2" />
-    </svg>
-  ),
-  Folder: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-  User: () => (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-  Arrow: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="5" y1="12" x2="19" y2="12" />
-      <polyline points="12 5 19 12 12 19" />
-    </svg>
-  ),
-  Empty: () => (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  ),
-};
+import { useAppDispatch, useAppSelector } from "../store/hooks.js";
+import {
+  fetchProjects,
+  fetchSprints,
+  selectProjects,
+  selectProjectsStatus,
+  selectSprints,
+  selectSprintsStatus,
+} from "../store/sharedDataSlice.js";
+import Icons from "../components/Icons.jsx";
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
   const styles = {
-    active: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-    planning: "bg-violet-50 text-violet-700 border border-violet-200",
-    completed: "bg-slate-100 text-slate-600 border border-slate-200",
+    active: "bg-blue-50 text-blue-700 border border-blue-200",
+    planning: "bg-amber-50 text-amber-700 border border-amber-200",
+    completed: "bg-emerald-50 text-emerald-700 border border-emerald-200",
     default: "bg-slate-50 text-slate-600 border border-slate-200",
   };
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${styles[variant] || styles.default}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${styles[variant] || styles.default}`}
     >
       {label}
     </span>
@@ -171,7 +39,7 @@ function getStatusVariant(s) {
 function Field({ label, error, children }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
+      <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
         {label}
       </label>
       {children}
@@ -183,18 +51,36 @@ function Field({ label, error, children }) {
 const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
+// ── Stat pill ─────────────────────────────────────────────────────────────────
+function StatPill({ label, value, color }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: color }}
+      />
+      <span className="text-[11px] text-slate-400">{label}</span>
+      <span className="text-[11px] font-bold text-slate-700">{value}</span>
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 export default function SprintPage() {
   const { user, hasRole } = useAuth();
+  const dispatch = useAppDispatch();
+  const sprints = useAppSelector(selectSprints);
+  const projects = useAppSelector(selectProjects);
+  const sprintsStatus = useAppSelector(selectSprintsStatus);
+  const projectsStatus = useAppSelector(selectProjectsStatus);
   const [selectedSprint, setSelectedSprint] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [sprints, setSprints] = useState([]);
-  const [projects, setProjects] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
-  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterProject, setFilterProject] = useState("All");
+  const [search, setSearch] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -205,60 +91,38 @@ export default function SprintPage() {
   });
   const [errors, setErrors] = useState({});
 
-  // ✅ Fetch sprints and projects
   useEffect(() => {
-    fetchData();
-  }, []);
+    dispatch(fetchSprints());
+    dispatch(fetchProjects());
+  }, [dispatch]);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [sprintsRes, projectsRes] = await Promise.all([
-        API.get("/sprints"),
-        API.get("/projects"),
-      ]);
-   setSprints(
-        Array.isArray(sprintsRes.data)
-          ? sprintsRes.data
-          : Array.isArray(sprintsRes.data?.data)
-            ? sprintsRes.data.data
-            : Array.isArray(sprintsRes.data?.sprints)
-              ? sprintsRes.data.sprints
-              : [],
-      );
-      setProjects(projectsRes.data || []);
-    } catch (err) {
-      console.error("Error fetching data:", err);
-    } finally {
-      setLoading(false);
-    }
+  const refreshSprintData = async (showIndicator = false) => {
+    if (showIndicator) setRefreshing(true);
+    await Promise.all([
+      dispatch(fetchSprints({ force: true })),
+      dispatch(fetchProjects({ force: true })),
+    ]);
+    if (showIndicator) setRefreshing(false);
   };
 
-  // ✅ Validation
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Sprint name is required";
     if (!form.projectId) e.projectId = "Project is required";
     if (!form.startDate) e.startDate = "Start date is required";
     if (!form.endDate) e.endDate = "End date is required";
-
     const start = new Date(form.startDate);
     const end = new Date(form.endDate);
-    if (start >= end) {
-      e.endDate = "End date must be after start date";
-    }
-
-    // Project timeline validation - PROJECT START DATE only
-    const projectMin = selectedProject?.startDate ? new Date(selectedProject.startDate) : new Date('1970-01-01');
-    if (start < projectMin) {
-      e.startDate = `Start date cannot be before project start date (${projectMin.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })})`
-    }
-
+    if (start >= end) e.endDate = "End date must be after start date";
+    const projectMin = selectedProject?.startDate
+      ? new Date(selectedProject.startDate)
+      : new Date("1970-01-01");
+    if (start < projectMin)
+      e.startDate = `Cannot be before project start (${projectMin.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })})`;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  // ✅ Create sprint
   const createSprint = async () => {
     if (!validate()) return;
     setSubmitting(true);
@@ -274,10 +138,9 @@ export default function SprintPage() {
       });
       setErrors({});
       setShowForm(false);
-      fetchData();
+      await refreshSprintData();
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err) {
-      console.error(err);
       setErrors({
         submit: err.response?.data?.message || "Failed to create sprint",
       });
@@ -286,421 +149,716 @@ export default function SprintPage() {
     }
   };
 
-  // ✅ RBAC check
   const canManage = hasRole(["ADMIN", "PM"]);
-  const selectedProject = projects.find(p => p._id === form.projectId);
-  
-  // Validate with PROJECT START DATE only (not creation date)
-  const projectMinDateStr = selectedProject?.startDate 
-    ? new Date(selectedProject.startDate).toISOString().split('T')[0]
-    : '';
+  const selectedProject = projects.find((p) => p._id === form.projectId);
+  const projectMinDateStr = selectedProject?.startDate
+    ? new Date(selectedProject.startDate).toISOString().split("T")[0]
+    : "";
 
-  // ✅ Filter sprints
   const filteredSprints = sprints.filter((sprint) => {
-    let matches = true;
-    if (filterStatus !== "All")
-      matches = matches && sprint.status === filterStatus;
+    let ok = true;
+    if (filterStatus !== "All") ok = ok && sprint.status === filterStatus;
     if (filterProject !== "All")
-      matches = matches && sprint.projectId._id === filterProject;
-    return matches;
+      ok = ok && sprint.projectId._id === filterProject;
+    if (search.trim())
+      ok =
+        ok && sprint.name.toLowerCase().includes(search.trim().toLowerCase());
+    return ok;
   });
 
-  // ✅ Detail view
+  // Summary counts
+  const totalSprints = sprints.length;
+  const activeSprints = sprints.filter((s) => s.status === "Active").length;
+  const planningSprints = sprints.filter((s) => s.status === "Planning").length;
+  const doneSprints = sprints.filter((s) => s.status === "Completed").length;
+
   if (selectedSprint) {
     return (
       <SprintDetail
         initialSprint={sprints.find((s) => s._id === selectedSprint)}
         onBack={() => setSelectedSprint(null)}
         projects={projects}
-        onSprintUpdated={() => {
-          fetchData();
+        onSprintUpdated={async () => {
+          await refreshSprintData();
           setSelectedSprint(null);
         }}
       />
     );
   }
 
-  // ✅ Main list view
-return (
-  <div
-    style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-    className="max-w-7xl mx-auto"
-  >
-    {/* Header */}
-    <div className="flex items-center justify-between mb-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          All Sprints
-        </h2>
-        <p className="text-xs text-slate-400 mt-1">
-          {filteredSprints.length} sprint
-          {filteredSprints.length !== 1 ? "s" : ""}
-        </p>
-      </div>
+  const isLoading = sprintsStatus === "loading" || projectsStatus === "loading";
 
-      {canManage && (
-        <button
-          onClick={() => {
-            setShowForm(true);
-            setErrors({});
-          }}
-          className="px-4 h-10 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-black transition"
-        >
-          + New Sprint
-        </button>
-      )}
-    </div>
-
-    {/* Success */}
-    {successMsg && (
-      <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">
-        {successMsg}
-      </div>
-    )}
-
-    {/* Filters */}
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
-      <select
-        value={filterStatus}
-        onChange={(e) => setFilterStatus(e.target.value)}
-        className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900"
-      >
-        <option value="All">All Status</option>
-        <option value="Planning">Planning</option>
-        <option value="Active">Active</option>
-        <option value="Completed">Completed</option>
-      </select>
-
-      <select
-        value={filterProject}
-        onChange={(e) => setFilterProject(e.target.value)}
-        className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900"
-      >
-        <option value="All">All Projects</option>
-
-        {projects.map((p) => (
-          <option key={p._id} value={p._id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-    </div>
-
-    {/* Content */}
-    {loading ? (
-      <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center text-sm text-slate-400">
-        Loading sprints...
-      </div>
-    ) : filteredSprints.length === 0 ? (
-      <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center">
-        <p className="text-sm font-semibold text-slate-700">
-          No sprints found
-        </p>
-        <p className="text-xs text-slate-400 mt-1">
-          Create your first sprint
-        </p>
-      </div>
-    ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filteredSprints.map((sprint) => {
-          const project = projects.find(
-            (p) => p._id === sprint.projectId?._id
-          );
-
-          const startDate = new Date(
-            sprint.startDate
-          ).toLocaleDateString("en-US", {
-             year: "numeric",
-            month: "short",
-            day: "numeric",
-          });
-
-          const endDate = new Date(
-            sprint.endDate
-          ).toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          });
-
-          const daysLeft = Math.ceil(
-            (new Date(sprint.endDate) - new Date()) /
-              (1000 * 60 * 60 * 24)
-          );
-
-          const statusColor =
-            sprint.status === "Completed"
-              ? "bg-emerald-50 text-emerald-700"
-              : sprint.status === "Active"
-              ? "bg-blue-50 text-blue-700"
-              : "bg-amber-50 text-amber-700";
-
-          return (
-            <div
-              key={sprint._id}
-              onClick={() =>
-                setSelectedSprint(sprint._id)
-              }
-              className="rounded-2xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 transition"
+  return (
+    <div className="w-full space-y-4">
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Sprints</h2>
+          <p className="text-[12px] text-slate-400 mt-0.5">
+            {filteredSprints.length} of {totalSprints} sprint
+            {totalSprints !== 1 ? "s" : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => refreshSprintData(true)}
+            disabled={refreshing}
+            title="Refresh"
+            className="w-9 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition disabled:opacity-40"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={refreshing ? "animate-spin" : ""}
             >
-              {/* Top */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-base font-bold text-slate-900 truncate">
-                    {sprint.name}
-                  </h3>
+              <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+              <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+              <path d="M8 16H3v5" />
+            </svg>
+          </button>
+          {canManage && (
+            <button
+              onClick={() => {
+                setShowForm(true);
+                setErrors({});
+              }}
+              className="h-9 px-4 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-black transition flex items-center gap-1.5"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              New Sprint
+            </button>
+          )}
+        </div>
+      </div>
 
-                  {project && (
-                    <p className="text-xs text-slate-500 mt-1 truncate">
-                      {project.name}
-                    </p>
-                  )}
-                </div>
-
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${statusColor}`}
+      {/* ── Summary cards ── */}
+      <div className="grid grid-cols-4 gap-3">
+        {[
+          {
+            label: "Total",
+            value: totalSprints,
+            color: "#0f172a",
+            iconBg: "bg-slate-100",
+            iconColor: "text-slate-600",
+          },
+          {
+            label: "Active",
+            value: activeSprints,
+            color: "#3b82f6",
+            iconBg: "bg-blue-50",
+            iconColor: "text-blue-500",
+          },
+          {
+            label: "Planning",
+            value: planningSprints,
+            color: "#f59e0b",
+            iconBg: "bg-amber-50",
+            iconColor: "text-amber-500",
+          },
+          {
+            label: "Completed",
+            value: doneSprints,
+            color: "#10b981",
+            iconBg: "bg-emerald-50",
+            iconColor: "text-emerald-500",
+          },
+        ].map((s, i) => (
+          <div
+            key={i}
+            onClick={() => setFilterStatus(i === 0 ? "All" : s.label)}
+            className={`bg-white rounded-xl border shadow-sm p-3.5 cursor-pointer transition-all hover:shadow-md ${
+              (i === 0 ? filterStatus === "All" : filterStatus === s.label)
+                ? "border-slate-900 ring-1 ring-slate-900"
+                : "border-slate-200"
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                {s.label}
+              </span>
+              <div
+                className={`w-6 h-6 rounded-md flex items-center justify-center ${s.iconBg} ${s.iconColor}`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  {sprint.status}
-                </span>
-              </div>
-
-              {/* Goal */}
-              <div className="mt-4 min-h-[42px]">
-                <p className="text-sm text-slate-600 line-clamp-2 leading-6">
-                  {sprint.goal || "No sprint goal added"}
-                </p>
-              </div>
-
-              {/* Dates */}
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                  <p className="text-[10px] uppercase font-semibold text-slate-400">
-                    Start
-                  </p>
-                  <p className="text-sm font-bold text-slate-800 mt-1">
-                    {startDate}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                  <p className="text-[10px] uppercase font-semibold text-slate-400">
-                    End
-                  </p>
-                  <p className="text-sm font-bold text-slate-800 mt-1">
-                    {endDate}
-                  </p>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs text-slate-400">
-                  Timeline
-                </span>
-
-                <span
-                  className={`text-xs font-semibold ${
-                    daysLeft > 0
-                      ? "text-slate-700"
-                      : "text-red-600"
-                  }`}
-                >
-                  {daysLeft > 0
-                    ? `${daysLeft} days left`
-                    : "Overdue"}
-                </span>
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
               </div>
             </div>
-          );
-        })}
-      </div>
-    )}
-    {/* Sprint Creation Modal - Fixed the missing form UI */}
- {showForm && (
-  <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
-    <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 max-h-[95vh] flex flex-col overflow-hidden">
-      
-      {/* Header */}
-      <div className="px-5 sm:px-6 py-4 border-b border-slate-100 shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Icon.Calendar />
-              New Sprint
-            </h3>
-            <p className="text-sm text-slate-500 mt-1">
-              Create a sprint for your selected project
+            <p className="text-2xl font-bold text-slate-800 leading-none">
+              {s.value}
             </p>
           </div>
-
-          <button
-            onClick={() => {
-              setShowForm(false);
-              setErrors({});
-            }}
-            className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition shrink-0"
-          >
-            <Icon.X />
-          </button>
-        </div>
+        ))}
       </div>
 
-      {/* Scroll Body */}
-      <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
-        {errors.submit && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
-            {errors.submit}
-          </div>
-        )}
-
-        {/* Sprint Name */}
-        <Field label="Sprint Name" error={errors.name}>
+      {/* ── Search + Filters ── */}
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <svg
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
           <input
             type="text"
-            value={form.name}
-            onChange={(e) =>
-              setForm({ ...form, name: e.target.value })
-            }
-            placeholder="Sprint 1 - Authentication"
-            className={inputCls}
-            autoFocus
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search sprints..."
+            className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 placeholder-slate-400 transition"
           />
-        </Field>
-
-        {/* Project */}
-        <Field label="Project" error={errors.projectId}>
-          <select
-            value={form.projectId}
-            onChange={(e) =>
-              setForm({ ...form, projectId: e.target.value })
-            }
-            className={inputCls}
-          >
-            <option value="">Choose project...</option>
-
-            {projects.map((project) => (
-              <option
-                key={project._id}
-                value={project._id}
+          {search && (
+            <button
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                {project.name}
-              </option>
-            ))}
-          </select>
-
-          {selectedProject?.startDate && (
-            <p className="text-xs text-slate-500 mt-2">
-              Project starts on{" "}
-              <span className="font-semibold text-slate-700">
-                {new Date(
-                  selectedProject.startDate
-                ).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </span>
-            </p>
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           )}
-        </Field>
-
-        {/* Dates */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field
-            label="Start Date"
-            error={errors.startDate}
-          >
-            <input
-              type="date"
-              min={projectMinDateStr}
-              value={form.startDate}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  startDate: e.target.value,
-                })
-              }
-              className={inputCls}
-            />
-          </Field>
-
-          <Field
-            label="End Date"
-            error={errors.endDate}
-          >
-            <input
-              type="date"
-              min={form.startDate}
-              value={form.endDate}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  endDate: e.target.value,
-                })
-              }
-              className={inputCls}
-            />
-          </Field>
         </div>
-
-        {/* Goal */}
-        <Field label="Goal">
-          <textarea
-            rows="3"
-            value={form.goal}
-            onChange={(e) =>
-              setForm({ ...form, goal: e.target.value })
-            }
-            placeholder="Main sprint objective (optional)"
-            className={`${inputCls} resize-none min-h-[90px]`}
-          />
-        </Field>
-      </div>
-
-      {/* Footer */}
-      <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-slate-50 shrink-0">
-        <div className="flex flex-col sm:flex-row gap-3 sm:justify-end">
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
+        >
+          <option value="All">All Status</option>
+          <option value="Planning">Planning</option>
+          <option value="Active">Active</option>
+          <option value="Completed">Completed</option>
+        </select>
+        <select
+          value={filterProject}
+          onChange={(e) => setFilterProject(e.target.value)}
+          className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
+        >
+          <option value="All">All Projects</option>
+          {projects.map((p) => (
+            <option key={p._id} value={p._id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        {(filterStatus !== "All" || filterProject !== "All" || search) && (
           <button
-            type="button"
             onClick={() => {
-              setShowForm(false);
-              setForm({
-                name: "",
-                projectId: "",
-                startDate: "",
-                endDate: "",
-                goal: "",
-              });
-              setErrors({});
+              setFilterStatus("All");
+              setFilterProject("All");
+              setSearch("");
             }}
-            disabled={submitting}
-            className="h-11 px-5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 w-full sm:w-auto"
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition whitespace-nowrap"
           >
-            Cancel
+            Clear
           </button>
-
-          <button
-            onClick={createSprint}
-            disabled={submitting}
-            className="h-11 px-5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-black transition flex items-center justify-center gap-2 disabled:opacity-50 w-full sm:w-auto whitespace-nowrap"
-          >
-            {submitting ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-r-white rounded-full animate-spin" />
-                Creating...
-              </>
-            ) : (
-              <>
-                <Icon.Plus />
-                Create Sprint
-              </>
-            )}
-          </button>
-        </div>
+        )}
       </div>
+
+      {/* ── Success ── */}
+      {successMsg && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-medium text-emerald-700 flex items-center gap-2">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          {successMsg}
+        </div>
+      )}
+
+      {/* ── Sprint grid ── */}
+      {isLoading ? (
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center">
+          <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-[13px] text-slate-400">Loading sprints...</p>
+        </div>
+      ) : filteredSprints.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center">
+          <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#94a3b8"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+          <p className="text-[13px] font-semibold text-slate-700">
+            No sprints found
+          </p>
+          <p className="text-[12px] text-slate-400 mt-1">
+            Try adjusting your filters or create a new sprint
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {filteredSprints.map((sprint) => {
+            const project = projects.find(
+              (p) => p._id === sprint.projectId?._id,
+            );
+            const startDate = new Date(sprint.startDate).toLocaleDateString(
+              "en-US",
+              { year: "numeric", month: "short", day: "numeric" },
+            );
+            const endDate = new Date(sprint.endDate).toLocaleDateString(
+              "en-US",
+              { year: "numeric", month: "short", day: "numeric" },
+            );
+            const daysLeft = Math.ceil(
+              (new Date(sprint.endDate) - new Date()) / (1000 * 60 * 60 * 24),
+            );
+            const totalDays = Math.ceil(
+              (new Date(sprint.endDate) - new Date(sprint.startDate)) /
+                (1000 * 60 * 60 * 24),
+            );
+            const elapsed = totalDays - daysLeft;
+            const progress = Math.min(
+              100,
+              Math.max(0, Math.round((elapsed / totalDays) * 100)),
+            );
+
+            const statusConfig = {
+              Active: {
+                cls: "bg-blue-50 text-blue-700 border border-blue-200",
+                dot: "#3b82f6",
+              },
+              Planning: {
+                cls: "bg-amber-50 text-amber-700 border border-amber-200",
+                dot: "#f59e0b",
+              },
+              Completed: {
+                cls: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+                dot: "#10b981",
+              },
+            };
+            const sc = statusConfig[sprint.status] || {
+              cls: "bg-slate-50 text-slate-600 border border-slate-200",
+              dot: "#94a3b8",
+            };
+
+            return (
+              <div
+                key={sprint._id}
+                onClick={() => setSelectedSprint(sprint._id)}
+                className="bg-white rounded-xl border border-slate-200 p-4 cursor-pointer hover:border-slate-300 hover:shadow-md transition-all group"
+              >
+                {/* Top row */}
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: sc.dot }}
+                      />
+                      <h3 className="text-[14px] font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
+                        {sprint.name}
+                      </h3>
+                    </div>
+                    {project && (
+                      <p className="text-[11.5px] text-slate-400 ml-4 truncate">
+                        {project.name}
+                      </p>
+                    )}
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${sc.cls}`}
+                  >
+                    {sprint.status}
+                  </span>
+                </div>
+
+                {/* Goal */}
+                <p className="text-[12.5px] text-slate-500 line-clamp-2 leading-relaxed mb-3 min-h-[38px]">
+                  {sprint.goal || (
+                    <span className="italic text-slate-300">
+                      No sprint goal added
+                    </span>
+                  )}
+                </p>
+
+                {/* Progress bar */}
+                <div className="mb-3">
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider">
+                      Timeline Progress
+                    </span>
+                    <span className="text-[10.5px] font-bold text-slate-600">
+                      {progress}%
+                    </span>
+                  </div>
+                  <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{
+                        width: `${progress}%`,
+                        backgroundColor:
+                          sprint.status === "Completed"
+                            ? "#10b981"
+                            : daysLeft < 0
+                              ? "#ef4444"
+                              : "#3b82f6",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Date row */}
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
+                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">
+                      Start
+                    </p>
+                    <p className="text-[12px] font-bold text-slate-700">
+                      {startDate}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
+                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">
+                      End
+                    </p>
+                    <p className="text-[12px] font-bold text-slate-700">
+                      {endDate}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                    <span>
+                      {totalDays} day{totalDays !== 1 ? "s" : ""} total
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[11.5px] font-bold px-2 py-0.5 rounded-full ${
+                      sprint.status === "Completed"
+                        ? "bg-emerald-50 text-emerald-600"
+                        : daysLeft > 7
+                          ? "bg-slate-100 text-slate-600"
+                          : daysLeft > 0
+                            ? "bg-amber-50 text-amber-600"
+                            : "bg-red-50 text-red-600"
+                    }`}
+                  >
+                    {sprint.status === "Completed"
+                      ? "✓ Done"
+                      : daysLeft > 0
+                        ? `${daysLeft}d left`
+                        : `${Math.abs(daysLeft)}d overdue`}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Create Sprint Modal ── */}
+      {showForm && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-4 border-b border-slate-100 shrink-0 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-[14px] font-bold text-slate-900">
+                    New Sprint
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Create a sprint for your project
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setShowForm(false);
+                  setErrors({});
+                }}
+                className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+              {errors.submit && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[12.5px] text-red-700 flex items-center gap-2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                  {errors.submit}
+                </div>
+              )}
+
+              <Field label="Sprint Name" error={errors.name}>
+                <input
+                  type="text"
+                  value={form.name}
+                  autoFocus
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Sprint 1 – Authentication"
+                  className={inputCls}
+                />
+              </Field>
+
+              <Field label="Project" error={errors.projectId}>
+                <select
+                  value={form.projectId}
+                  onChange={(e) =>
+                    setForm({ ...form, projectId: e.target.value })
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Choose project...</option>
+                  {projects.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedProject?.startDate && (
+                  <p className="text-[11px] text-slate-400 mt-1.5 flex items-center gap-1">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="11"
+                      height="11"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    Project starts{" "}
+                    <span className="font-semibold text-slate-600">
+                      {new Date(selectedProject.startDate).toLocaleDateString(
+                        "en-US",
+                        { year: "numeric", month: "short", day: "numeric" },
+                      )}
+                    </span>
+                  </p>
+                )}
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Start Date" error={errors.startDate}>
+                  <input
+                    type="date"
+                    min={projectMinDateStr}
+                    value={form.startDate}
+                    onChange={(e) =>
+                      setForm({ ...form, startDate: e.target.value })
+                    }
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="End Date" error={errors.endDate}>
+                  <input
+                    type="date"
+                    min={form.startDate}
+                    value={form.endDate}
+                    onChange={(e) =>
+                      setForm({ ...form, endDate: e.target.value })
+                    }
+                    className={inputCls}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Sprint Goal (optional)">
+                <textarea
+                  rows="3"
+                  value={form.goal}
+                  onChange={(e) => setForm({ ...form, goal: e.target.value })}
+                  placeholder="What does this sprint aim to achieve?"
+                  className={`${inputCls} resize-none min-h-[80px]`}
+                />
+              </Field>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 shrink-0 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setShowForm(false);
+                  setForm({
+                    name: "",
+                    projectId: "",
+                    startDate: "",
+                    endDate: "",
+                    goal: "",
+                  });
+                  setErrors({});
+                }}
+                className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-600 hover:bg-slate-50 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={createSprint}
+                disabled={submitting}
+                className="h-9 px-5 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-black transition flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {submitting ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white/30 border-r-white rounded-full animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  <>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    Create Sprint
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-  </div>
-)}
-  </div>
-);
+  );
 }

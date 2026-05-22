@@ -252,9 +252,36 @@ export const getProjectEmployees = async (req, res) => {
   try {
     const { projectId } = req.params;
 
-    if (!isPMOrAdmin(req.user)) {
+    // Debug: identify why 403 is happening for /:projectId/employees
+    console.log("[getProjectEmployees] req.params.projectId:", projectId);
+    console.log("[getProjectEmployees] req.user:", {
+      id: req.user?.id,
+      role: req.user?.role,
+      raw: req.user,
+    });
+
+    const userRole = req.user?.role?.toString?.().trim?.().toUpperCase?.();
+    const normalizedUser = {
+      ...req.user,
+      role: userRole,
+    };
+
+    if (
+      !(
+        normalizedUser.role === "PM" ||
+        normalizedUser.role === "ADMIN" ||
+        normalizedUser.role === "DEVELOPER" ||
+        normalizedUser.role === "QA"
+      )
+    ) {
+      console.log(
+        "[getProjectEmployees] Role rejected (normalized):",
+        normalizedUser.role,
+      );
       return res.status(403).json({ message: "Access denied" });
     }
+
+
 
     const project = await Project.findById(projectId).populate(
       "teamMembers",
@@ -266,11 +293,14 @@ export const getProjectEmployees = async (req, res) => {
     }
 
     // PMs can only access employees from projects they are associated with
-    if (req.user.role === "PM" && !canPMAccessProject(req.user, project)) {
+    const roleForPMCheck = req.user?.role?.toString?.().trim?.().toUpperCase?.();
+
+    if (roleForPMCheck === "PM" && !canPMAccessProject(req.user, project)) {
       return res.status(403).json({
         message: "Access denied. You are not assigned to this project.",
       });
     }
+
 
     // Include PMs if they are connected to the project as either:
     // - team member (project.teamMembers)

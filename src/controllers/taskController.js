@@ -2,8 +2,7 @@ import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
-
-
+import mongoose from "mongoose";
 
 const matchesSearchQuery = (task, query) => {
   const q = query.trim();
@@ -110,6 +109,70 @@ const filterTasksBySearch = (tasks, q) => {
   return tasks.filter((task) => matchesSearchQuery(task, q));
 };
 
+const getCreatedAtRangeMatch = (filterCreated) => {
+  if (!filterCreated || filterCreated === "ALL") return null;
+
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  const toISODateStart = (d) => {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  };
+
+  const from = (() => {
+    switch (filterCreated) {
+      case "TODAY":
+        return toISODateStart(now);
+      case "LAST_7_DAYS": {
+        const x = new Date(now);
+        x.setDate(x.getDate() - 6);
+        return toISODateStart(x);
+      }
+      case "LAST_30_DAYS": {
+        const x = new Date(now);
+        x.setDate(x.getDate() - 29);
+        return toISODateStart(x);
+      }
+      case "THIS_MONTH":
+        return new Date(now.getFullYear(), now.getMonth(), 1);
+      default:
+        return null;
+    }
+  })();
+
+  if (!from) return null;
+
+  const to = (() => {
+    switch (filterCreated) {
+      case "TODAY":
+      case "LAST_7_DAYS":
+      case "LAST_30_DAYS":
+        return now;
+      case "THIS_MONTH":
+        return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      default:
+        return now;
+    }
+  })();
+
+  return { $gte: from, $lte: to };
+};
+
+const buildOverdueMatch = (overdue) => {
+  if (overdue !== "true" && overdue !== true) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return {
+    $and: [
+      { dueDate: { $ne: null } },
+      { status: { $ne: "DONE" } },
+      { dueDate: { $lt: today } },
+    ],
+  };
+};
+
 const paginateTasks = (tasks, page, limit) => {
   const total = tasks.length;
   const pages = Math.max(Math.ceil(total / limit), 1);
@@ -163,21 +226,21 @@ export const createTask = async (req, res) => {
       });
     }
 
-    // Allow ADMIN/PM to assign tasks to themselves, but not to other ADMIN/PM users
+    // Role validation:
+    // - ADMIN can assign tasks to other users within the selected project team.
+    // - ADMIN/PM cannot assign tasks to other ADMIN/PM users.
+    // - DEVELOPER/QA/BUSINESS_USER are allowed.
     const invalid = users.filter((u) => {
       if (u.role === "ADMIN" || u.role === "PM") {
-        // Allow only if they're assigning the task to themselves
-        // Use .equals() for proper MongoDB ObjectId comparison
-        const isSelfAssignment = u._id.equals(req.user.id);
-        return !isSelfAssignment; // Invalid if NOT self-assignment
+        return true;
       }
-      return false; // DEVELOPER/QA are always valid
+      return false;
     });
 
     if (invalid.length > 0) {
       return res.status(400).json({
         message:
-          "Invalid assignees: ADMIN/PM can only assign tasks to themselves. Other assignees must be DEVELOPER / QA / BUSINESS_USER",
+          "Invalid assignees: ADMIN/PM users cannot be assigned tasks. Assign DEVELOPER / QA / BUSINESS_USER within the project team.",
       });
     }
 
@@ -278,28 +341,21 @@ export const searchTasksGlobal = async (req, res) => {
     const filter = await buildAccessibleTaskFilter(req);
     const { page, limit, skip } = parsePaginationParams(req);
 
-    let tasks = await Task.find(filter)
+    let tasks = await Task.find({
+      ...filter,
+      ...getCreatedAtRangeMatch(
+        req.query.createdAtRange || req.query.filterCreated,
+      ),
+      ...buildOverdueMatch(req.query.overdue),
+    })
       .populate("assignees", "name email role")
       .populate("projectId", "name")
       .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
     tasks = filterTasksBySearch(tasks, q);
-    if (req.query.overdue === "true") {
-      const today = new Date();
-
-      today.setHours(0, 0, 0, 0);
-
-      tasks = tasks.filter((task) => {
-        if (!task.dueDate) return false;
-
-        const due = new Date(task.dueDate);
-
-        due.setHours(0, 0, 0, 0);
-
-        return due < today && task.status !== "DONE";
-      });
-    }
+    // overdue + createdAtRange are now applied in the DB query above
+    // (kept this comment to avoid UI regressions)
     const paged = paginateTasks(tasks, page, limit);
 
     res.json({
@@ -324,6 +380,13 @@ export const getTaskSummary = async (req, res) => {
     if (status && status !== "ALL") filter.status = status;
     if (priority && priority !== "ALL") filter.priority = priority;
     if (projectId) filter.projectId = projectId;
+
+    if (
+      typeof filter.projectId === "string" &&
+      mongoose.Types.ObjectId.isValid(filter.projectId)
+    ) {
+      filter.projectId = new mongoose.Types.ObjectId(filter.projectId);
+    }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -380,8 +443,18 @@ export const getTaskSummary = async (req, res) => {
                           as: "a",
                           cond: {
                             $or: [
-                              { $regexMatch: { input: "$$a.name", regex: regex } },
-                              { $regexMatch: { input: "$$a.email", regex: regex } },
+                              {
+                                $regexMatch: {
+                                  input: "$$a.name",
+                                  regex: regex,
+                                },
+                              },
+                              {
+                                $regexMatch: {
+                                  input: "$$a.email",
+                                  regex: regex,
+                                },
+                              },
                             ],
                           },
                         },
@@ -455,7 +528,6 @@ export const getTaskSummary = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
 
 // ================= GET ALL TASKS =================
 export const getTasks = async (req, res) => {
@@ -569,6 +641,18 @@ export const getTaskById = async (req, res) => {
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Allow PM/Admin to set QA_TESTING directly (keeps legacy UI working).
+    // QA_TESTING should still have QA assignee(s); if missing, QA dashboard will not show it.
+    // Dedicated endpoint /tasks/:id/qa-assign is still preferred because it sets assignees.
+    if (req.body?.status === "QA_TESTING" && req.user.role === "DEVELOPER") {
+      // Never allow developers to directly set QA_TESTING.
+      // Only the dedicated endpoint /tasks/:id/qa-assign can move the task into QA_TESTING.
+      return res.status(400).json({
+        message:
+          "QA assignment required. Use POST /tasks/:id/qa-assign with qaTesterId instead of directly setting status to QA_TESTING.",
+      });
+    }
 
     const task = await Task.findById(id).populate("assignees");
 
@@ -1237,7 +1321,6 @@ export const exportTasksExcel = async (req, res) => {
 
     const file = xlsx.write(workbook, { bookType: "xlsx", type: "buffer" });
 
-
     res.setHeader(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1319,12 +1402,218 @@ export const deleteTask = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+export const qaAssignTester = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { qaTesterId } = req.body;
+
+    if (!qaTesterId) {
+      return res.status(400).json({ message: "qaTesterId is required" });
+    }
+
+    const task = await Task.findById(id)
+      .populate("assignees", "_id role")
+      .populate("projectId", "teamMembers");
+
+    if (!task) {
+      return res.status(404).json({ message: "Task not found" });
+    }
+
+    const project = task.projectId;
+    if (!project) {
+      return res.status(404).json({ message: "Project not found" });
+    }
+
+    const qaTester = await User.findById(qaTesterId).select("_id role");
+    if (!qaTester) {
+      return res.status(404).json({
+        message: "QA tester not found",
+      });
+    }
+
+    // Accept all QA-like roles
+    const role = String(qaTester.role || "")
+      .trim()
+      .toUpperCase();
+
+    const allowedQaRoles = ["QA", "TESTER", "QA_ENGINEER", "QA ENGINEER"];
+
+    if (!allowedQaRoles.includes(role)) {
+      console.log("INVALID QA ROLE:", qaTester.role);
+
+      return res.status(400).json({
+        message: `Invalid QA role: ${qaTester.role}`,
+      });
+    }
+
+    if (!allowedQaRoles.includes(qaTester.role)) {
+      return res.status(400).json({
+        message: "Selected user is not a QA",
+      });
+    }
+    const teamMemberIds = (project.teamMembers || []).map((m) => m.toString());
+    if (!teamMemberIds.includes(qaTester._id.toString())) {
+      return res
+        .status(400)
+        .json({ message: "QA tester must be in the project team" });
+    }
+
+    // Role gate: route middleware allows ADMIN/PM/DEVELOPER.
+    // For QA assignment/move:
+    // - ADMIN/PM: allowed
+    // - DEVELOPER: allowed (fix): do not require assignee/creator
+    //   (QA tester must still be valid QA and in project team)
+    // - Other roles: only allowed if assignee/creator
+    const requesterIsAssignee = (task.assignees || []).some(
+      (a) => (a?._id || a)?.toString() === req.user.id.toString(),
+    );
+    const requesterIsCreator =
+      (task.createdBy?._id || task.createdBy)?.toString() ===
+      req.user.id.toString();
+    const requesterIsAdmin = req.user.role === "ADMIN";
+    const requesterIsPm = req.user.role === "PM";
+    const requesterIsDeveloper = req.user.role === "DEVELOPER";
+
+    if (
+      !requesterIsAdmin &&
+      !requesterIsPm &&
+      !requesterIsDeveloper &&
+      !requesterIsAssignee &&
+      !requesterIsCreator
+    ) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const currentAssigneeIds = (task.assignees || []).map((a) =>
+      (a?._id || a).toString(),
+    );
+    if (!currentAssigneeIds.includes(qaTester._id.toString())) {
+      task.assignees = [
+        ...new Set([
+          ...(task.assignees || []).map((a) => (a?._id || a).toString()),
+          qaTester._id.toString(),
+        ]),
+      ];
+    }
+
+    const oldStatus = task.status;
+
+    task.status = "QA_TESTING";
+
+    await task.save();
+    console.log("QA TASK UPDATED:", {
+      taskId: task._id,
+      status: task.status,
+      assignees: task.assignees,
+    });
+    const updated = await Task.findById(id)
+      .populate("assignees", "name email role _id")
+      .populate("projectId", "name _id")
+      .populate("createdBy", "name email")
+      .exec();
+
+    // ================= NOTIFICATIONS =================
+    try {
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+
+      const projectIdStr = updated?.projectId?._id?.toString();
+      const projectName = updated?.projectId?.name || "Project";
+      const performedBy = req.user.id;
+      const updaterName = req.user.name || "Someone";
+
+      // 1) Selected QA tester only
+      const qaTargetUserIds = [qaTesterId];
+      await createNotification({
+        title: `Task moved to QA Testing: ${updated.title}`,
+        message: `${updaterName} moved "${updated.title}" to QA Testing in "${projectName}"`,
+        type: "qaAlert",
+        activityType: "qa_assign",
+        targetUserIds: qaTargetUserIds,
+        taskId: updated._id,
+        projectId: projectIdStr,
+        performedBy,
+        metadata: {
+          oldStatus,
+          newStatus: "QA_TESTING",
+          assignedQA: qaTesterId,
+        },
+      });
+
+      // 2) Notify PM/Admin (+ project team when available via dynamic targets)
+      // Uses the existing dynamic target builder so RBAC/business logic stays consistent.
+      const pmAdminAndTeamTargets = projectIdStr
+        ? await getNotificationTargets(
+            projectIdStr,
+            updated._id.toString(),
+            "taskQaAssigned",
+          )
+        : [];
+
+      if (pmAdminAndTeamTargets?.length) {
+        await createNotification({
+          title: `QA Assignment Required: ${updated.title}`,
+          message: `${updaterName} assigned QA tester and moved "${updated.title}" to QA Testing in "${projectName}"`,
+          type: "qaAlert",
+          activityType: "qa_assign",
+          targetUserIds: pmAdminAndTeamTargets,
+          taskId: updated._id,
+          projectId: projectIdStr,
+          performedBy,
+          metadata: {
+            oldStatus,
+            newStatus: "QA_TESTING",
+            assignedQA: qaTesterId,
+          },
+        });
+      }
+    } catch (notifErr) {
+      console.warn("QA assign notifications failed:", notifErr.message);
+    }
+
+    return res.json({ message: "QA assignment saved", data: updated });
+  } catch (error) {
+    console.error("QA ASSIGN ERROR:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// GET - QA dashboard tasks (QA users only)
+export const getQaTasks = async (req, res) => {
+  try {
+    const qaId = req.user.id;
+
+    // QA dashboard should keep showing tasks even after QA marks them as DONE.
+    // Previously it returned only QA_TESTING tasks, so DONE tasks disappeared.
+    const tasks = await Task.find({
+      // QA dashboard should keep showing tasks even after QA moves them
+      // across statuses. Include all statuses QA users should see.
+      status: { $in: ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"] },
+      assignees: qaId,
+    })
+      .populate("assignees", "name email role _id")
+      .populate("projectId", "name _id")
+      .populate("createdBy", "name email")
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, data: tasks });
+  } catch (error) {
+    console.error("GET QA TASKS ERROR:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+};
+
 const loadXlsx = async () => {
   try {
     const mod = await import("xlsx");
     return mod?.default || mod;
   } catch (error) {
-    console.error("XLSX dependency is not installed on the server:", error.message);
+    console.error(
+      "XLSX dependency is not installed on the server:",
+      error.message,
+    );
     return null;
   }
 };

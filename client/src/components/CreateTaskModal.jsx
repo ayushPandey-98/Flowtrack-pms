@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import Icons from "./Icons";
 
-// ── SVG Icons ────────────────────────────────────────────────────────────────
+
 
 function Field({ label, required, children }) {
   return (
@@ -18,28 +18,30 @@ function Field({ label, required, children }) {
   );
 }
 
-const inputCls =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10";
-
 export default function CreateTaskModal({
   isOpen,
   onClose,
   onTaskCreated,
   userProjects,
   editingTask = null,
+  allowAdminAssign = false,
+  assigneesOptions = [],
+  defaultAssigneeIds = null,
 }) {
   const { user } = useAuth();
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    projectId: "",
+    projectId: userProjects?.[0]?._id || "",
     priority: "Medium",
     status: "TODO",
     dueDate: "",
+    // admin can set assignees
+    assignees: [],
   });
   const [submitting, setSubmitting] = useState(false);
   const [dueDateError, setDueDateError] = useState("");
-
+  const [memberSearch, setMemberSearch] = useState("");
   const isEditMode = !!editingTask;
 
   // Initialize form data when editingTask changes
@@ -56,9 +58,9 @@ export default function CreateTaskModal({
     }
   }, [editingTask]);
 
-  const selectedProject = userProjects.find(
-    (p) => p._id === formData.projectId,
-  );
+  const selectedProject = Array.isArray(userProjects)
+    ? userProjects.find((p) => p._id === formData.projectId)
+    : undefined;
 
   useEffect(() => {
     if (formData.dueDate && selectedProject?.startDate) {
@@ -76,6 +78,26 @@ export default function CreateTaskModal({
     }
   }, [formData.dueDate, selectedProject]);
 
+  useEffect(() => {
+    if (!allowAdminAssign) return;
+    // preselect assignees in admin mode
+    if (defaultAssigneeIds && defaultAssigneeIds.length > 0) {
+      setFormData((prev) => ({
+        ...prev,
+        assignees: defaultAssigneeIds,
+      }));
+    } else if (assigneesOptions?.length > 0) {
+      // default to first option if none provided
+      setFormData((prev) => ({
+        ...prev,
+        assignees: prev.assignees?.length
+          ? prev.assignees
+          : [assigneesOptions[0]._id],
+      }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowAdminAssign, defaultAssigneeIds, assigneesOptions]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (dueDateError) return;
@@ -90,9 +112,13 @@ export default function CreateTaskModal({
         toast.success("Task updated successfully!");
       } else {
         // Create new task
+        const assigneesToSend = allowAdminAssign
+          ? (formData.assignees || []).filter(Boolean)
+          : [user._id];
+
         response = await API.post("/tasks", {
           ...formData,
-          assignees: [user._id],
+          assignees: assigneesToSend,
         });
         toast.success("Task created successfully!");
       }
@@ -106,6 +132,7 @@ export default function CreateTaskModal({
         priority: "Medium",
         status: "TODO",
         dueDate: "",
+        assignees: [],
       });
     } catch (err) {
       console.error("Task operation error:", err);
@@ -168,7 +195,11 @@ export default function CreateTaskModal({
             </Field>
 
             {/* Project */}
-            <Field label="Select Project" required>
+            <Field
+              label="Select Project"
+              disabled={userProjects?.length === 1}
+              required
+            >
               <select
                 className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100"
                 value={formData.projectId}
@@ -399,7 +430,130 @@ export default function CreateTaskModal({
               )}
             </Field>
           </div>
+          {/* ================================================= */}
+          {/* ASSIGNEES */}
+          {/* ================================================= */}
 
+          {allowAdminAssign && (
+            <Field label="Assign Members">
+              <div className="rounded-xl border border-slate-200 bg-white p-2">
+                {/* Search */}
+                <div className="relative mb-2">
+                  <input
+                    type="text"
+                    placeholder="Search member..."
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                    className="
+            h-8 w-full rounded-lg border border-slate-200
+            bg-slate-50 px-3 pr-8 text-[11px]
+            text-slate-700 placeholder:text-slate-400
+            focus:border-slate-300 focus:bg-white
+            focus:outline-none
+          "
+                  />
+
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3-3" />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Members */}
+                {assigneesOptions?.length === 0 ? (
+                  <p className="text-[11px] text-slate-400">
+                    No members available
+                  </p>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                    {assigneesOptions
+                      .filter((member) =>
+                        `${member.name} ${member.email}`
+                          .toLowerCase()
+                          .includes(memberSearch.toLowerCase()),
+                      )
+                      .map((member) => {
+                        const checked = formData.assignees.includes(member._id);
+
+                        return (
+                          <label
+                            key={member._id}
+                            className={`
+                    flex items-center gap-2 rounded-lg
+                    border px-2 py-1.5 cursor-pointer transition
+                    ${
+                      checked
+                        ? "border-slate-900 bg-slate-100"
+                        : "border-slate-200 hover:bg-slate-50"
+                    }
+                  `}
+                          >
+                            {/* Checkbox */}
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    assignees: [...prev.assignees, member._id],
+                                  }));
+                                } else {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    assignees: prev.assignees.filter(
+                                      (id) => id !== member._id,
+                                    ),
+                                  }));
+                                }
+                              }}
+                              className="
+                      h-3.5 w-3.5 rounded
+                      border-slate-300
+                      text-slate-900
+                      focus:ring-0
+                    "
+                            />
+
+                            {/* Avatar */}
+                            <div
+                              className="
+                      flex h-6 w-6 shrink-0 items-center
+                      justify-center rounded-full
+                      bg-slate-200 text-[9px]
+                      font-bold text-slate-700
+                    "
+                            >
+                              {member?.name?.charAt(0)?.toUpperCase()}
+                            </div>
+
+                            {/* Info */}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[11px] font-semibold text-slate-700 leading-none">
+                                {member.name}
+                              </p>
+
+                              <p className="truncate text-[10px] text-slate-400 mt-0.5 leading-none">
+                                {member.email}
+                              </p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </Field>
+          )}
           {/* ================================================= */}
           {/* BUTTONS */}
           {/* ================================================= */}

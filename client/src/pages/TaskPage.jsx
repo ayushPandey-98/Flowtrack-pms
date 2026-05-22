@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { API, getTask, addTaskComment } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import TaskViewModal from "../components/TaskViewModal";
 import ImportTasksModal from "../components/ImportTasksModal";
 import Icons from "../components/Icons";
+import QaAssignModal from "../components/QaAssignModal";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 
@@ -14,6 +15,7 @@ function Badge({ label, variant }) {
     done: "bg-emerald-50 text-emerald-700 border border-emerald-200",
     progress: "bg-blue-50 text-blue-700 border border-blue-200",
     todo: "bg-slate-50 text-slate-600 border border-slate-200",
+    qa: "bg-purple-50 text-purple-700 border border-purple-200",
     high: "bg-red-50 text-red-700 border border-red-200",
     medium: "bg-amber-50 text-amber-700 border border-amber-200",
     low: "bg-green-50 text-green-700 border border-green-200",
@@ -31,11 +33,6 @@ function Badge({ label, variant }) {
 function getPriorityVariant(p) {
   return { High: "high", Medium: "medium", Low: "low" }[p] || "default";
 }
-// function getStatusVariant(s) {
-//   return (
-//     { DONE: "done", IN_PROGRESS: "progress", TODO: "todo" }[s] || "default"
-//   );
-// }
 
 // ── Field wrapper ─────────────────────────────────────────────────────────────
 function Field({ label, required, children }) {
@@ -53,36 +50,17 @@ function Field({ label, required, children }) {
 const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
-// ── Status select (inline, styled) ───────────────────────────────────────────
-// function StatusSelect({ value, onChange /*, userRole */ }) {
-//   const colors = {
-//     TODO: "bg-slate-50 text-slate-600 border-slate-200",
-//     IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
-//     QA_TESTING: "bg-purple-50 text-purple-700 border-purple-200",
-//     DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
-//   };
+function useDebouncedValue(value, delay = 350) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
-//   const options = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"];
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
 
-//   return (
-//     <select
-//       value={value}
-//       onChange={(e) => onChange(e.target.value)}
-//       className={`text-[11px] font-semibold border rounded px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-5 ${colors[value] || colors.TODO}`}
-//       style={{ backgroundImage: "none" }}
-//     >
-//       {options.map((opt) => (
-//         <option key={opt} value={opt}>
-//           {opt === "IN_PROGRESS"
-//             ? "In Progress"
-//             : opt === "QA_TESTING"
-//               ? "QA Testing"
-//               : opt}
-//         </option>
-//       ))}
-//     </select>
-//   );
-// }
+  return debouncedValue;
+}
+
 function StatusSelect({ value, onChange }) {
   const options = [
     {
@@ -170,8 +148,10 @@ function getStatusVariant(s) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function TasksPage() {
+
+export default function TasksPage({ onTaskUpdated }) {
   const { user } = useAuth();
+  const skippedInitialFilterFetch = useRef(false);
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [page, setPage] = useState(1);
@@ -181,11 +161,14 @@ export default function TasksPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [totalTasks, setTotalTasks] = useState(0);
 
+  const [allUsers, setAllUsers] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [projectEmployees, setProjectEmployees] = useState([]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
+
   const [loading, setLoading] = useState(true);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -200,8 +183,12 @@ export default function TasksPage() {
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [filterPriority, setFilterPriority] = useState("ALL");
   const [filterCreated, setFilterCreated] = useState("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [taskSearchInput, setTaskSearchInput] = useState("");
+  // const searchQuery = useDebouncedValue(taskSearchInput, 350);
+  const searchQuery = useDebouncedValue(taskSearchInput, 400);
   const [showOverdueOnly, setShowOverdueOnly] = useState(false);
+  const [showTaskSearchSuggestions, setShowTaskSearchSuggestions] =
+    useState(false);
 
   const [showEmployeeList, setShowEmployeeList] = useState(false);
   const [globalSearchResults, setGlobalSearchResults] = useState([]);
@@ -313,28 +300,61 @@ export default function TasksPage() {
   useEffect(() => {
     fetchData();
   }, []);
-
   useEffect(() => {
+    const handleGlobalTyping = (e) => {
+      const tag = document.activeElement?.tagName;
+
+      // Ignore if already typing in input/textarea/select
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        document.activeElement?.isContentEditable
+      ) {
+        return;
+      }
+
+      // Ignore shortcuts
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+
+      // Only letters/numbers
+      if (e.key.length === 1) {
+        searchInputRef.current?.focus();
+
+        setTaskSearchInput((prev) => prev + e.key);
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalTyping);
+
+    return () => {
+      window.removeEventListener("keydown", handleGlobalTyping);
+    };
+  }, []);
+  useEffect(() => {
+    if (!skippedInitialFilterFetch.current) {
+      skippedInitialFilterFetch.current = true;
+      return;
+    }
+
     // On filter/search change, refetch tasks.
     // - For ADMIN/PM: use global paginated search API so results are still limited by page.
     // - For others: keep existing paginated listing.
-    const t = setTimeout(async () => {
-      const shouldUseGlobal =
-        (filterStatus !== "ALL" ||
-          filterPriority !== "ALL" ||
-          searchQuery.trim() ||
-          showOverdueOnly) &&
-        (user?.role === "ADMIN" || user?.role === "PM");
+    const shouldUseGlobal =
+      (filterStatus !== "ALL" ||
+        filterPriority !== "ALL" ||
+        searchQuery.trim().length >= 2 ||
+        showOverdueOnly) &&
+      (user?.role === "ADMIN" || user?.role === "PM");
 
-      if (shouldUseGlobal) {
-        await fetchGlobalSearchTasks({ reset: true });
-      } else {
-        setGlobalSearchResults([]);
-        await fetchPaginatedTasks({ reset: true });
-      }
-    }, 250);
-
-    return () => clearTimeout(t);
+    if (shouldUseGlobal) {
+      fetchGlobalSearchTasks({ reset: true });
+    } else {
+      setGlobalSearchResults([]);
+      fetchPaginatedTasks({ reset: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterStatus, filterPriority, searchQuery, showOverdueOnly]);
 
@@ -344,14 +364,30 @@ export default function TasksPage() {
       API.get("/users"),
     ]);
 
-    setProjects(projectsRes.data || []);
+    const userList = employeesRes?.data?.data || employeesRes?.data || [];
+
+    setProjects(projectsRes.data?.data || projectsRes.data || []);
+    setAllUsers(Array.isArray(userList) ? userList : []);
     setEmployees(
-      (employeesRes.data || []).filter((u) => u.role === "EMPLOYEE"),
+      (Array.isArray(userList) ? userList : []).filter(
+        (u) => u.role === "EMPLOYEE",
+      ),
     );
     setProjectEmployees([]);
   };
 
+  const latestRequestIdRef = useRef(0);
+  const searchInputRef = useRef(null);
+
   const fetchPaginatedTasks = async ({ reset }) => {
+    ++latestRequestIdRef.current;
+    // While switching filters/search, show loader for smooth UX.
+
+    // setLoading(true);
+    if (reset && !searchQuery.trim()) {
+      setLoading(true);
+    }
+
     if (reset) {
       setPage(1);
       // setTasks([]);
@@ -370,6 +406,7 @@ export default function TasksPage() {
 
       if (filterStatus !== "ALL") params.status = filterStatus;
       if (filterPriority !== "ALL") params.priority = filterPriority;
+      if (filterCreated !== "ALL") params.createdAtRange = filterCreated;
       if (searchQuery.trim()) params.q = searchQuery.trim();
 
       const tasksRes = await API.get("/tasks", { params });
@@ -386,15 +423,40 @@ export default function TasksPage() {
       setHasMore(currentPage < (pg?.pages ?? 1));
     } catch (err) {
       console.error("Error fetching paginated tasks:", err);
+      if (reset) {
+        setTasks([]);
+        setHasMore(false);
+        setPages(1);
+        setTotalTasks(0);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   const fetchGlobalSearchTasks = async ({ reset, pageOverride } = {}) => {
+    // Prevent stale request overwrite
+    ++latestRequestIdRef.current;
+
+    const requestId = latestRequestIdRef.current;
+
+    // Smooth loading UX
+    // setLoading(true);
+    // Smooth loading UX
+    if (reset && !searchQuery.trim()) {
+      setLoading(true);
+    } else {
+      setSearchLoading(true);
+    }
+
     if (reset) {
       setPage(1);
-      // setGlobalSearchResults([]);
       setPages(1);
       setHasMore(false);
+
+      // IMPORTANT:
+      // instantly clear old search result
+      setGlobalSearchResults([]);
     }
 
     const currentPage = reset ? 1 : pageOverride || page;
@@ -405,41 +467,75 @@ export default function TasksPage() {
         limit: String(limit),
       };
 
-      if (filterStatus !== "ALL") params.status = filterStatus;
-      if (filterPriority !== "ALL") params.priority = filterPriority;
-      if (searchQuery.trim()) params.q = searchQuery.trim();
+      if (filterStatus !== "ALL") {
+        params.status = filterStatus;
+      }
+
+      if (filterPriority !== "ALL") {
+        params.priority = filterPriority;
+      }
+
+      if (searchQuery.trim().length >= 2) {
+        params.q = searchQuery.trim();
+      }
+
       if (showOverdueOnly) {
         params.overdue = "true";
       }
+
       if (selectedProject?.projectId) {
         params.projectId = selectedProject.projectId;
       }
 
-      const tasksRes = await API.get("/tasks/search/global", { params });
-      const payload = tasksRes.data;
-      const newTasks = payload?.data || payload || [];
-      const pg = payload?.pagination;
+      const tasksRes = await API.get("/tasks/search/global", {
+        params,
+      });
 
+      const payload = tasksRes.data;
+
+      // Safe array handling
+      const newTasks = Array.isArray(payload?.data) ? payload.data : [];
+
+      const pg = payload?.pagination || {};
+
+      // Ignore old responses
+      if (requestId !== latestRequestIdRef.current) {
+        return;
+      }
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+      });
       setGlobalSearchResults((prev) =>
         reset ? newTasks : [...prev, ...newTasks],
       );
-      setPages(pg?.pages ?? 1);
-      setTotalTasks(pg?.total ?? 0);
-      setHasMore(currentPage < (pg?.pages ?? 1));
-      setPage(currentPage);
 
-      // If current filter is status-based, keep the UI consistent even after inline updates.
-      // When updating a task's status, the server-side filtered list would normally be re-fetched.
-      // Since we do optimistic updates, ensure filtered source arrays also reflect the latest status.
+      setPages(pg?.pages ?? 1);
+
+      setTotalTasks(pg?.total ?? 0);
+
+      setHasMore(currentPage < (pg?.pages ?? 1));
+
+      setPage(currentPage);
     } catch (err) {
       console.error("Global search failed:", err);
-      if (reset) {
+
+      // Only clear latest request
+      if (reset && requestId === latestRequestIdRef.current) {
         setGlobalSearchResults([]);
+
         setHasMore(false);
+
+        setPages(1);
+
+        setTotalTasks(0);
+      }
+    } finally {
+      if (requestId === latestRequestIdRef.current) {
+        setLoading(false);
+        setSearchLoading(false);
       }
     }
   };
-
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -487,9 +583,8 @@ export default function TasksPage() {
         projectId: formData.projectId,
         assignees: formData.assignees,
         priority: formData.priority,
+        startDate: formData.startDate || null,
         dueDate: formData.dueDate,
-
-        status: formData.status,
       };
       const res = await API.post("/tasks", payload);
 
@@ -520,6 +615,17 @@ export default function TasksPage() {
       setSubmitting(false);
     }
   };
+  const handleStatusChange = async (taskId, newStatus, task) => {
+    // QA Flow
+    if (newStatus === "QA_TESTING") {
+      setQaAssignTask(task);
+      setSelectedQa("");
+      setShowQaAssignModal(true);
+      return;
+    }
+
+    await handleUpdateStatus(taskId, newStatus);
+  };
   const handleUpdateStatus = async (taskId, newStatus) => {
     try {
       await API.put(`/tasks/${taskId}`, { status: newStatus });
@@ -539,7 +645,9 @@ export default function TasksPage() {
         const params = {};
         if (filterStatus !== "ALL") params.status = filterStatus;
         if (filterPriority !== "ALL") params.priority = filterPriority;
-        if (searchQuery.trim()) params.q = searchQuery.trim();
+        if (searchQuery.trim().length >= 2) {
+          params.q = searchQuery.trim();
+        }
 
         const res = await API.get("/tasks/summary", { params });
         const payload = res.data?.data || res.data;
@@ -579,7 +687,29 @@ export default function TasksPage() {
       emp.email?.toLowerCase().includes(employeeSearch.toLowerCase()),
   );
 
+  const canShowUserSearchSuggestions =
+    user?.role === "ADMIN" || user?.role === "PM";
+  const normalizedTaskSearch = taskSearchInput.trim().toLowerCase();
+  const safeAllUsers = Array.isArray(allUsers) ? allUsers : [];
+
+  const taskSearchSuggestions =
+    canShowUserSearchSuggestions && normalizedTaskSearch
+      ? safeAllUsers
+          .filter((u) => {
+            const name = u.name?.toLowerCase() || "";
+            const email = u.email?.toLowerCase() || "";
+            return (
+              name.includes(normalizedTaskSearch) ||
+              email.includes(normalizedTaskSearch)
+            );
+          })
+          .slice(0, 6)
+      : [];
+
   // Include current user (Admin/PM) in assignee list if they are creating a personal task
+  const qaUsers = allUsers.filter(
+    (u) => u.role === "QA" || u.role === "TESTER",
+  );
   const assigneeList = canCreate
     ? [
         {
@@ -709,7 +839,12 @@ export default function TasksPage() {
         priority: formData.priority,
         startDate: formData.startDate || null,
         dueDate: formData.dueDate,
-        status: formData.status,
+
+        // Prevent normal edit API from sending QA_TESTING
+        status:
+          formData.status === "QA_TESTING"
+            ? selectedTask?.status || "TODO"
+            : formData.status,
       };
       const res = await API.put(`/tasks/${selectedTask._id}`, payload);
       const updatedTask = res.data?.data || res.data;
@@ -885,7 +1020,9 @@ export default function TasksPage() {
           return new Date(b.dueDate) - new Date(a.dueDate);
         })
     : baseTasks.filter((t) => isCreatedInRange(t.createdAt));
-
+  const [showQaAssignModal, setShowQaAssignModal] = useState(false);
+  const [qaAssignTask, setQaAssignTask] = useState(null);
+  const [selectedQa, setSelectedQa] = useState("");
   const [counts, setCounts] = useState({
     total: 0,
     todo: 0,
@@ -907,7 +1044,9 @@ export default function TasksPage() {
           const params = {};
           if (filterStatus !== "ALL") params.status = filterStatus;
           if (filterPriority !== "ALL") params.priority = filterPriority;
-          if (searchQuery.trim()) params.q = searchQuery.trim();
+          if (searchQuery.trim().length >= 2) {
+            params.q = searchQuery.trim();
+          }
 
           const res = await API.get("/tasks/summary", { params });
           const payload = res.data?.data || res.data;
@@ -1480,14 +1619,14 @@ export default function TasksPage() {
 
               {/* Selected chips */}
               {formData.assignees.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                <div className="flex flex-wrap gap-1.5 mt-2">
                   {formData.assignees.map((id) => {
                     const emp = projectEmployees.find((e) => e._id === id);
                     if (!emp) return null;
                     return (
                       <div
                         key={id}
-                        className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                        className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-full px-2 py-1 text-[11px] font-semibold text-slate-700"
                       >
                         <div className="w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center text-[9px] font-bold">
                           {emp.name?.charAt(0)?.toUpperCase()}
@@ -1547,6 +1686,8 @@ export default function TasksPage() {
             {/* Search */}
             <div className="relative flex-1 min-w-[220px]">
               <input
+                ref={searchInputRef}
+                autoFocus
                 placeholder="Search task, project, assignee..."
                 className="
             h-9 w-full rounded-xl border border-slate-200 bg-white
@@ -1556,8 +1697,22 @@ export default function TasksPage() {
             focus:border-slate-300
             transition-all
           "
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                value={taskSearchInput}
+                onFocus={() => setShowTaskSearchSuggestions(true)}
+                onBlur={() =>
+                  setTimeout(() => setShowTaskSearchSuggestions(false), 150)
+                }
+                onChange={(e) => {
+                  const value = e.target.value;
+
+                  setTaskSearchInput(value);
+
+                  setShowTaskSearchSuggestions(true);
+
+                  if (value.trim().length >= 2) {
+                    setSearchLoading(true);
+                  }
+                }}
               />
 
               {/* Search Icon */}
@@ -1571,6 +1726,63 @@ export default function TasksPage() {
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
               </svg>
+
+              {showTaskSearchSuggestions &&
+                taskSearchSuggestions.length > 0 && (
+                  <div
+                    className="
+        absolute left-0 right-0 top-10 z-30
+        overflow-hidden rounded-lg
+        border border-slate-200 bg-white
+        shadow-md
+      "
+                  >
+                    {taskSearchSuggestions.map((suggestedUser) => {
+                      const label =
+                        suggestedUser.name || suggestedUser.email || "";
+
+                      return (
+                        <button
+                          key={suggestedUser._id || suggestedUser.email}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setTaskSearchInput(label);
+
+                            setShowTaskSearchSuggestions(false);
+                          }}
+                          className="
+                flex w-full items-center gap-2
+                px-2.5 py-2 text-left
+                transition hover:bg-slate-50
+              "
+                        >
+                          {/* Avatar */}
+                          <span
+                            className="
+                  flex h-6 w-6 shrink-0
+                  items-center justify-center
+                  rounded-full bg-slate-900
+                  text-[10px] font-bold text-white
+                "
+                          >
+                            {label.charAt(0).toUpperCase()}
+                          </span>
+
+                          {/* Name */}
+                          <span
+                            className="
+                  truncate text-[11px]
+                  font-medium text-slate-700
+                "
+                          >
+                            {suggestedUser.name || "Unnamed"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
             </div>
 
             {/* Status */}
@@ -1658,14 +1870,14 @@ export default function TasksPage() {
             {(filterStatus !== "ALL" ||
               filterPriority !== "ALL" ||
               filterCreated !== "ALL" ||
-              searchQuery ||
+              taskSearchInput ||
               showOverdueOnly) && (
               <button
                 onClick={() => {
                   setFilterStatus("ALL");
                   setFilterPriority("ALL");
                   setFilterCreated("ALL");
-                  setSearchQuery("");
+                  setTaskSearchInput("");
                   setShowOverdueOnly(false);
                 }}
                 className="
@@ -1736,7 +1948,7 @@ export default function TasksPage() {
             Create Task
           </button>
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !searchLoading ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
           <p className="text-sm font-semibold text-slate-600">
             No tasks match your filters
@@ -1747,7 +1959,7 @@ export default function TasksPage() {
               setFilterStatus("ALL");
               setFilterPriority("ALL");
               setFilterCreated("ALL");
-              setSearchQuery("");
+              setTaskSearchInput("");
             }}
             className="mt-2 text-xs text-slate-400 hover:text-slate-700 transition"
           >
@@ -1755,7 +1967,21 @@ export default function TasksPage() {
           </button>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+        // <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+        <div className="relative bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+          {searchLoading && (
+            // <div className="absolute inset-0 z-20 bg-white/70 backdrop-blur-[1px] flex items-center justify-center">
+            <div className="absolute inset-0 z-20 bg-white/70 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 shadow-sm">
+                <div className="h-4 w-4 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin" />
+
+                <span className="text-xs font-semibold text-slate-700">
+                  Searching tasks...
+                </span>
+              </div>
+            </div>
+          )}
+
           <table className="w-full table-fixed">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
@@ -1904,8 +2130,9 @@ export default function TasksPage() {
                       <div className="scale-[0.9] origin-left">
                         <StatusSelect
                           value={task.status}
-                          userRole={user?.role}
-                          onChange={(val) => handleUpdateStatus(task._id, val)}
+                          onChange={(value) =>
+                            handleStatusChange(task._id, value, task)
+                          }
                         />
                       </div>
                     </td>
@@ -1983,7 +2210,10 @@ export default function TasksPage() {
                     if (filterStatus !== "ALL") params.status = filterStatus;
                     if (filterPriority !== "ALL")
                       params.priority = filterPriority;
-                    if (searchQuery.trim()) params.q = searchQuery.trim();
+                    if (searchQuery.trim().length >= 2) {
+                      params.q = searchQuery.trim();
+                    }
+                    // if (searchQuery.trim()) params.q = searchQuery.trim();
 
                     const tasksRes = await API.get("/tasks", { params });
                     const payload = tasksRes.data;
@@ -2276,6 +2506,11 @@ export default function TasksPage() {
                           <circle cx="11" cy="11" r="8" />
                           <path d="m21 21-4.3-4.3" />
                         </svg>
+                        {searchLoading && (
+                          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                            <div className="h-4 w-4 rounded-full border-2 border-slate-300 border-t-slate-800 animate-spin" />
+                          </div>
+                        )}
                       </div>
 
                       <input
@@ -2570,6 +2805,31 @@ export default function TasksPage() {
         projects={projects}
         onImportSuccess={(importedTasks) => {
           setTasks((prev) => [...importedTasks, ...prev]);
+        }}
+      />
+      {/* QA Assign Model  */}
+      <QaAssignModal
+        isOpen={showQaAssignModal}
+        onClose={() => {
+          setShowQaAssignModal(false);
+          setQaAssignTask(null);
+          setSelectedQa("");
+        }}
+        task={qaAssignTask}
+        onAssigned={(updatedTask) => {
+          setTasks((prev) =>
+            prev.map((t) => (t._id === updatedTask._id ? updatedTask : t)),
+          );
+
+          setGlobalSearchResults((prev) =>
+            prev.map((t) => (t._id === updatedTask._id ? updatedTask : t)),
+          );
+
+          setShowQaAssignModal(false);
+          setQaAssignTask(null);
+          setSelectedQa("");
+
+          toast.success("Task moved to QA Testing");
         }}
       />
     </div>

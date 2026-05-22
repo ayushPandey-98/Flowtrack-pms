@@ -204,9 +204,10 @@ export const getSprints = async (req, res) => {
       filter.projectId = projectId;
     }
 
-    let sprints = await Sprint.find(filter)
-      .populate("projectId", "name")
-      .sort({ createdAt: -1 });
+let sprints = await Sprint.find(filter)
+  .populate("projectId", "name")
+  .populate("createdBy", "name email role")
+  .sort({ createdAt: -1 });
 
     // RBAC: Filter sprints based on user role and project access
     if (req.user.role === "PM") {

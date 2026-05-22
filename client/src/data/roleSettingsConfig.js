@@ -199,6 +199,11 @@ export const ROLE_SETTINGS_CONFIG = {
         allowed: true,
       },
       {
+        label: "Assign QA & Move to QA Testing",
+        desc: "Select a QA tester and move the task to QA Testing",
+        allowed: true,
+      },
+      {
         label: "Add Task Comments",
         desc: "Collaborate through task discussions and comments",
         allowed: true,

@@ -4,6 +4,13 @@ import { useAuth } from "../context/AuthContext";
 import ProtectedRoute from "../components/ProtectedRoute.jsx";
 import ProjectDetail from "./ProjectDetail";
 import CloneProjectModal from "../components/CloneProjectModal.jsx";
+import { useAppDispatch, useAppSelector } from "../store/hooks.js";
+import {
+  fetchProjects,
+  fetchUsers,
+  selectProjects,
+  selectUsers,
+} from "../store/sharedDataSlice.js";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 const Icon = {
@@ -214,10 +221,11 @@ const inputCls =
 // ─────────────────────────────────────────────────────────────────────────────
 export default function ProjectsPage({ onRefresh }) {
   const { user } = useAuth();
+  const dispatch = useAppDispatch();
+  const projects = useAppSelector(selectProjects);
+  const users = useAppSelector(selectUsers);
   const [selectedProject, setSelectedProject] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [projects, setProjects] = useState([]);
-  const [users, setUsers] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [form, setForm] = useState({
@@ -235,37 +243,20 @@ export default function ProjectsPage({ onRefresh }) {
   const [selectedForClone, setSelectedForClone] = useState(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [leadSearch, setLeadSearch] = useState("");
-  const fetchProjects = async () => {
-    try {
-      const res = await API.get("/projects");
-      setProjects(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-  const fetchUsers = async () => {
-    try {
-      const res = await API.get("/users");
-      const allUsers = res.data || [];
-      setUsers(allUsers);
-      const devQA = allUsers.filter(
-        (u) => u.role === "DEVELOPER" || u.role === "QA",
-      );
-      console.log("📊 Users fetched:", {
-        total: allUsers.length,
-        developers: devQA.length,
-        allUsers,
-        devQA,
-      });
-    } catch (err) {
-      console.error("❌ Error fetching users:", err);
-    }
-  };
+  const canCreate = user?.role === "ADMIN" || user?.role === "PM";
+  const canClone = canCreate;
+  const refreshProjects = (force = false) =>
+    dispatch(fetchProjects({ force }));
 
   useEffect(() => {
-    fetchProjects();
-    fetchUsers();
-  }, []);
+    dispatch(fetchProjects());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (canCreate) {
+      dispatch(fetchUsers());
+    }
+  }, [canCreate, dispatch]);
 
   const validate = () => {
     const e = {};
@@ -297,7 +288,7 @@ export default function ProjectsPage({ onRefresh }) {
       });
       setErrors({});
       setShowForm(false);
-      fetchProjects();
+      await refreshProjects(true);
       if (onRefresh) onRefresh();
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err) {
@@ -307,9 +298,6 @@ export default function ProjectsPage({ onRefresh }) {
       setSubmitting(false);
     }
   };
-
-  const canCreate = user?.role === "ADMIN" || user?.role === "PM";
-  const canClone = canCreate;
 
   if (selectedProject) {
     return (
@@ -971,7 +959,7 @@ export default function ProjectsPage({ onRefresh }) {
             setSelectedForClone(null);
           }}
           sourceProject={selectedForClone}
-          onSuccess={fetchProjects}
+          onSuccess={() => refreshProjects(true)}
         />
       )}
     </div>

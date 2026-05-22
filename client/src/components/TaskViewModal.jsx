@@ -92,7 +92,7 @@ function TaskViewModal({
           <div className="space-y-5">
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                Title
+                Title 
               </label>
               <p className="font-semibold text-slate-900 text-lg break-words">
                 {selectedTask.title}
@@ -114,7 +114,7 @@ function TaskViewModal({
             <div className="grid grid-cols-2 gap-6">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                  Project
+                  Project 
                 </label>
                 <p className="font-medium text-slate-800">
                   {getProjectName

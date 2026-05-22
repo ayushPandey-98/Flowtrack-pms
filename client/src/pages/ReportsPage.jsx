@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { API } from "../services/api";
 import Icons from "../components/Icons";
 import { BugDetailModal } from "../components/BugComponents";
-
+import * as XLSX from "xlsx";
 
 // ── Donut chart ───────────────────────────────────────────────────────────────
 function Donut({ value, total, label, size = 80, stroke = "#00a21d" }) {
@@ -164,7 +164,7 @@ function statusVariant(s) {
       DONE: "done",
       IN_PROGRESS: "progress",
       TODO: "todo",
-      QA_TESTING: "todo",
+QA_TESTING: "qa",
       Active: "active",
       Planning: "planning",
       Completed: "completed",
@@ -233,10 +233,153 @@ function computeTaskMetrics(tasks = []) {
 }
 
 // ── Developer / Employee report ───────────────────────────────────────────────
-function DeveloperReport({ tasks = [], projects = [], bugs = [], userName }) {
+function DeveloperReport({
+  tasks = [],
+  projects = [],
+  bugs = [],
+  currentUser,
+}) {
   const m = computeTaskMetrics(tasks);
   const [sortBy, setSortBy] = useState("name");
+  const formatTaskStatus = (status) =>
+    ({
+      TODO: "Todo",
+      IN_PROGRESS: "In Progress",
+      QA_TESTING: "QA Testing",
+      DONE: "Done",
+    })[status] ||
+    status ||
+    "";
+  const formatDate = (value) => {
+    if (!value) return "";
 
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "";
+    }
+
+    return date.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+    });
+  };
+
+  const exportMyTasksExcel = () => {
+    // =========================================================
+    // TASK ROWS
+    // =========================================================
+
+    const taskRows = tasks.length
+      ? tasks.map((task, index) => ({
+          "#": index + 1,
+
+          Title: task.title || "",
+
+          Description: task.description || "",
+
+          Project: task?.projectId?.name || task?.project?.name || "Unassigned",
+
+          Priority: task.priority || "",
+
+          Status: formatTaskStatus(task.status),
+
+          Assignees:
+            task.assignees?.length > 0
+              ? task.assignees
+                  .map((a) => (typeof a === "object" ? a.name || a.email : a))
+                  .join(", ")
+              : currentUser?.name || "Unassigned",
+
+          Created: formatDate(task.createdAt),
+
+          Due: formatDate(task.dueDate),
+        }))
+      : [
+          {
+            Title: "No tasks found",
+          },
+        ];
+
+    // =========================================================
+    // SUMMARY
+    // =========================================================
+
+    const summary = [
+      {
+        Employee: currentUser?.name || "",
+
+        Role: currentUser?.role || "",
+
+        "Total Tasks": m.total,
+
+        Done: m.done,
+
+        "In Progress": m.inProgress,
+
+        Todo: m.todo,
+
+        Overdue: m.overdue,
+
+        "Completion Rate": `${m.rate}%`,
+      },
+    ];
+
+    // =========================================================
+    // WORKBOOK
+    // =========================================================
+
+    const workbook = XLSX.utils.book_new();
+
+    const summarySheet = XLSX.utils.json_to_sheet(summary);
+
+    const tasksSheet = XLSX.utils.json_to_sheet(taskRows);
+
+    // =========================================================
+    // COLUMN WIDTHS
+    // =========================================================
+
+    summarySheet["!cols"] = [
+      { wch: 24 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 10 },
+      { wch: 16 },
+      { wch: 10 },
+      { wch: 12 },
+      { wch: 18 },
+    ];
+
+    tasksSheet["!cols"] = [
+      { wch: 6 }, // #
+      { wch: 34 }, // Title
+      { wch: 48 }, // Description
+      { wch: 28 }, // Project
+      { wch: 14 }, // Priority
+      { wch: 18 }, // Status
+      { wch: 30 }, // Assignees
+      { wch: 16 }, // Created
+      { wch: 16 }, // Due
+    ];
+
+    // =========================================================
+    // APPEND SHEETS
+    // =========================================================
+
+    XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
+
+    XLSX.utils.book_append_sheet(workbook, tasksSheet, "Tasks");
+
+    // =========================================================
+    // DOWNLOAD
+    // =========================================================
+
+    XLSX.writeFile(
+      workbook,
+      `my_tasks_report_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+  };
   const sortedProjects = [...projects].sort((a, b) => {
     if (sortBy === "name") return a.name.localeCompare(b.name);
     if (sortBy === "status")
@@ -249,6 +392,7 @@ function DeveloperReport({ tasks = [], projects = [], bugs = [], userName }) {
   return (
     <div className="space-y-4">
       {/* Stat strip */}
+
       <div className="grid grid-cols-4 gap-3">
         <StatCard
           label="Total Tasks"
@@ -278,7 +422,15 @@ function DeveloperReport({ tasks = [], projects = [], bugs = [], userName }) {
           warn={m.overdue > 0}
         />
       </div>
-
+      <div className="flex justify-end">
+        <button
+          onClick={exportMyTasksExcel}
+          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-2 rounded-lg text-sm font-semibold transition"
+        >
+          <Icons.Download />
+          Export My Tasks
+        </button>
+      </div>
       {/* Charts row */}
       <div className="grid grid-cols-3 gap-4">
         {/* Completion donut */}
@@ -543,9 +695,169 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
     wontFix: bugs.filter((b) => b.status === "WONT_FIX").length,
   };
 
+  const formatTaskStatus = (status) =>
+    ({
+      TODO: "Todo",
+      IN_PROGRESS: "In Progress",
+      QA_TESTING: "QA Testing",
+      DONE: "Done",
+    })[status] ||
+    status ||
+    "";
+
+  const formatDate = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+    });
+  };
+
+  const getProjectName = (task) => {
+    const pid =
+      typeof task?.projectId === "object"
+        ? task?.projectId?._id
+        : task?.projectId;
+    return (
+      projects.find((p) => p._id === pid || p.id === pid)?.name ||
+      projects.find((p) => p._id === pid || p.id === pid)?.title ||
+      "Unassigned Project"
+    );
+  };
+
+  const exportQAReportExcel = () => {
+    // eslint-disable-next-line no-undef
+    void 0;
+
+    const summaryRows = [
+      {
+        "My Tasks": m.total,
+        Done: m.done,
+        "In Progress": m.inProgress,
+        "QA Testing": m.qa,
+        Todo: m.todo,
+        Overdue: m.overdue,
+        "Completion Rate": `${m.rate}%`,
+        "Bugs Total": bugCounts.total,
+        "Bugs Open": bugCounts.open,
+        "Bugs In Progress": bugCounts.progress,
+        "Bugs Resolved": bugCounts.resolved,
+        "Bugs Won't Fix": bugCounts.wontFix,
+      },
+    ];
+
+    // =========================================================
+    // TASK ROWS
+    // =========================================================
+
+    const taskRows = tasks.length
+      ? tasks.map((task, index) => ({
+          "#": index + 1,
+
+          Title: task.title || "",
+
+          Description: task.description || "",
+
+          Project:
+            task.projectId?.name ||
+            task.project?.name ||
+            getProjectName(task) ||
+            "",
+
+          Priority: task.priority || "",
+
+          Status: formatTaskStatus(task.status),
+
+          Assignees:
+            task.assignees?.length > 0
+              ? task.assignees
+                  .map((a) =>
+                    typeof a === "object"
+                      ? a.name || a.email
+                      : users.find((u) => u._id === a)?.name || a,
+                  )
+                  .join(", ")
+              : "Unassigned",
+
+          Created: formatDate(task.createdAt),
+
+          Due: formatDate(task.dueDate),
+        }))
+      : [
+          {
+            Title: "No task data found for QA report",
+          },
+        ];
+
+    // =========================================================
+    // WORKBOOK
+    // =========================================================
+
+    const workbook = XLSX.utils.book_new();
+
+    const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+
+    const taskSheet = XLSX.utils.json_to_sheet(taskRows);
+
+    // =========================================================
+    // BUG ROWS
+    // =========================================================
+
+    const bugRows = bugs.length
+      ? bugs.map((b, index) => ({
+          "#": index + 1,
+
+          Title: b.title || b.bugTitle || "",
+
+          Message: b.message || b.description || "",
+
+          Task: b.taskId?.title || "",
+
+          Project: b.taskId?.projectId?.name || "",
+
+          "Reported By": b.reportedBy?.name || b.reporter?.name || "",
+
+          Severity: b.severity || "",
+
+          Status: b.status || "",
+
+          "Created At": formatDate(b.createdAt),
+
+          "Updated At": formatDate(b.updatedAt),
+        }))
+      : [];
+
+    // =========================================================
+    // APPEND SHEETS
+    // =========================================================
+
+    XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
+
+    XLSX.utils.book_append_sheet(workbook, taskSheet, "Tasks");
+
+    if (bugRows.length) {
+      const bugSheet = XLSX.utils.json_to_sheet(bugRows);
+
+      XLSX.utils.book_append_sheet(workbook, bugSheet, "Bugs");
+    }
+
+    // =========================================================
+    // DOWNLOAD
+    // =========================================================
+
+    XLSX.writeFile(
+      workbook,
+      `qa_task_report_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Stats */}
+
       <div className="grid grid-cols-4 gap-3">
         <StatCard
           label="My Tasks"
@@ -574,6 +886,15 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
           Icon={Icons.Check}
           ok
         />
+      </div>
+      <div className="flex justify-end">
+        <button
+          onClick={exportQAReportExcel}
+          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-2 rounded-lg text-sm font-semibold transition"
+        >
+          <Icons.Download />
+          Export QA Report
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -731,11 +1052,13 @@ function AdminReport({
   allBugs = [],
   allProjects = [],
   allUsers = [],
+  currentUser,
 }) {
-  // Normalize IDs so we can match records even when backend returns:
-  // - populated objects (e.g. { _id })
-  // - plain id strings
-  // - alternative key names
+  // Safety normalization
+  allTasks = Array.isArray(allTasks) ? allTasks : [];
+  allBugs = Array.isArray(allBugs) ? allBugs : [];
+  allProjects = Array.isArray(allProjects) ? allProjects : [];
+  allUsers = Array.isArray(allUsers) ? allUsers : [];
   const toId = (v) => {
     if (!v) return null;
     if (typeof v === "string") return v;
@@ -746,26 +1069,34 @@ function AdminReport({
     return null;
   };
 
-  const getTaskAssigneeId = (t) => {
-    const candidates = [
+  const getTaskAssigneeIds = (t) => {
+    const ids = new Set();
+    const assigneeArrays = [t?.assignees, t?.members].filter(Array.isArray);
+
+    assigneeArrays.forEach((arr) => {
+      arr.forEach((item) => {
+        const id = toId(item);
+        if (id) ids.add(id);
+      });
+    });
+
+    [
       t?.assignee,
       t?.assignedTo,
       t?.assigneeId,
       t?.assignedToId,
       t?.developerId,
       t?.owner,
-    ];
+    ].forEach((item) => {
+      const id = toId(item);
+      if (id) ids.add(id);
+    });
 
-    for (const c of candidates) {
-      const id = toId(c);
-      if (id) return id;
-    }
-
-    // Some backends might store assignee as `assignee` but inside an array or other shapes
-    // Fall back to common alternatives if present.
-    const fallback = toId(t?.assignees?.[0] ?? t?.members?.[0]);
-    return fallback || null;
+    return [...ids];
   };
+
+  const taskBelongsToEmployee = (task, employeeId) =>
+    getTaskAssigneeIds(task).includes(employeeId);
 
   const getBugReporterId = (b) => {
     const candidates = [
@@ -788,6 +1119,77 @@ function AdminReport({
     if (!Array.isArray(arr)) return [];
     return arr.map((m) => toId(m)).filter(Boolean);
   };
+
+  const formatDate = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+    });
+  };
+
+  const getPersonName = (value) => {
+    if (!value) return "";
+    if (typeof value === "string") {
+      return (
+        allUsers.find((u) => u._id === value || u.id === value)?.name || ""
+      );
+    }
+    return value.name || value.email || "";
+  };
+
+  const getTaskProjectId = (task) => toId(task?.projectId ?? task?.project);
+
+  const getTaskProjectName = (task) => {
+    const projectValue = task?.projectId ?? task?.project;
+    if (projectValue && typeof projectValue === "object") {
+      return projectValue.name || projectValue.title || "";
+    }
+    const projectId = getTaskProjectId(task);
+    return (
+      allProjects.find((p) => p._id === projectId || p.id === projectId)
+        ?.name || "Unassigned Project"
+    );
+  };
+
+  const getTaskAssigneeNames = (task) => {
+    const names = [];
+    const assignees = Array.isArray(task?.assignees) ? task.assignees : [];
+
+    assignees.forEach((assignee) => {
+      const name = getPersonName(assignee);
+      if (name) names.push(name);
+    });
+
+    if (!names.length) {
+      getTaskAssigneeIds(task).forEach((id) => {
+        const name = allUsers.find((u) => u._id === id || u.id === id)?.name;
+        if (name) names.push(name);
+      });
+    }
+
+    return names.length ? [...new Set(names)].join(", ") : "Unassigned";
+  };
+
+  const formatTaskStatus = (status) =>
+    ({
+      TODO: "Todo",
+      IN_PROGRESS: "In Progress",
+      QA_TESTING: "QA Testing",
+      DONE: "Done",
+    })[status] ||
+    status ||
+    "";
+
+  const safeFileName = (value) =>
+    String(value || "employee")
+      .trim()
+      .replace(/[^a-z0-9]+/gi, "_")
+      .replace(/^_+|_+$/g, "")
+      .toLowerCase();
 
   const [empSearch, setEmpSearch] = useState("");
   const [selectedEmp, setSelectedEmp] = useState(null);
@@ -817,20 +1219,12 @@ function AdminReport({
       if (sortBy === "name") return a.name.localeCompare(b.name);
       if (sortBy === "role") return a.role.localeCompare(b.role);
       if (sortBy === "tasks") {
-        const aTasks = allTasks.filter((t) => {
-          const aid =
-            typeof (t.assignee || t.assignedTo) === "object"
-              ? (t.assignee || t.assignedTo)?._id
-              : t.assignee || t.assignedTo;
-          return aid === a._id;
-        }).length;
-        const bTasks = allTasks.filter((t) => {
-          const bid =
-            typeof (t.assignee || t.assignedTo) === "object"
-              ? (t.assignee || t.assignedTo)?._id
-              : t.assignee || t.assignedTo;
-          return bid === b._id;
-        }).length;
+        const aTasks = allTasks.filter((t) =>
+          taskBelongsToEmployee(t, a._id),
+        ).length;
+        const bTasks = allTasks.filter((t) =>
+          taskBelongsToEmployee(t, b._id),
+        ).length;
         return bTasks - aTasks;
       }
       return 0;
@@ -846,23 +1240,192 @@ function AdminReport({
   };
 
   const empTasks = selectedEmp
-    ? allTasks.filter((t) => getTaskAssigneeId(t) === selectedEmp._id)
+    ? allTasks.filter((t) => taskBelongsToEmployee(t, selectedEmp._id))
     : [];
   const empBugs = selectedEmp
-    ? allBugs.filter((b) => {
-        const rid =
-          typeof b.reportedBy === "object" ? b.reportedBy?._id : b.reportedBy;
-        return rid === selectedEmp._id;
-      })
+    ? allBugs.filter((b) => getBugReporterId(b) === selectedEmp._id)
     : [];
   const empProjects = selectedEmp
     ? allProjects.filter((p) =>
-        (p.teamMembers || []).some(
-          (m) => (typeof m === "object" ? m._id : m) === selectedEmp._id,
-        ),
+        getProjectTeamMemberIds(p).includes(selectedEmp._id),
       )
     : [];
   const empM = computeTaskMetrics(empTasks);
+  const quickExportEmp =
+    selectedEmp || (filteredEmps.length === 1 ? filteredEmps[0] : null);
+  const canExportEmployeeReport = currentUser?.role === "ADMIN";
+
+  const exportEmployeeReportExcel = (employee) => {
+    // =========================================================
+    // EMPLOYEE TASKS
+    // =========================================================
+
+    const employeeTasks = allTasks
+      .filter((task) => taskBelongsToEmployee(task, employee._id))
+      .sort((a, b) => {
+        const projectCompare = getTaskProjectName(a).localeCompare(
+          getTaskProjectName(b),
+        );
+
+        if (projectCompare !== 0) return projectCompare;
+
+        return (a.title || "").localeCompare(b.title || "");
+      });
+
+    // =========================================================
+    // METRICS
+    // =========================================================
+
+    const metrics = computeTaskMetrics(employeeTasks);
+
+    const tasksByProject = employeeTasks.reduce((acc, task) => {
+      const projectName = getTaskProjectName(task);
+
+      if (!acc[projectName]) {
+        acc[projectName] = [];
+      }
+
+      acc[projectName].push(task);
+
+      return acc;
+    }, {});
+
+    // =========================================================
+    // SUMMARY SHEET
+    // =========================================================
+
+    const summaryRows = [
+      {
+        "Employee Name": employee.name || "",
+
+        Email: employee.email || "",
+
+        Role: employee.role || "",
+
+        "Total Tasks": metrics.total,
+
+        Done: metrics.done,
+
+        "In Progress": metrics.inProgress,
+
+        "QA Testing": metrics.qa,
+
+        Todo: metrics.todo,
+
+        Overdue: metrics.overdue,
+
+        "Completion Rate": `${metrics.rate}%`,
+      },
+
+      {},
+
+      ...Object.entries(tasksByProject).map(([projectName, tasks]) => {
+        const projectMetrics = computeTaskMetrics(tasks);
+
+        return {
+          Project: projectName,
+
+          "Total Tasks": projectMetrics.total,
+
+          Done: projectMetrics.done,
+
+          "In Progress": projectMetrics.inProgress,
+
+          "QA Testing": projectMetrics.qa,
+
+          Todo: projectMetrics.todo,
+
+          Overdue: projectMetrics.overdue,
+
+          "Completion Rate": `${projectMetrics.rate}%`,
+        };
+      }),
+    ];
+
+    // =========================================================
+    // TASK ROWS
+    // =========================================================
+
+    const taskRows = employeeTasks.length
+      ? employeeTasks.map((task, index) => ({
+          "#": index + 1,
+
+          Title: task.title || "",
+
+          Description: task.description || "",
+
+          Project: getTaskProjectName(task),
+
+          Priority: task.priority || "",
+
+          Status: formatTaskStatus(task.status),
+
+          Assignees: getTaskAssigneeNames(task),
+
+          Created: formatDate(task.createdAt),
+
+          Due: formatDate(task.dueDate),
+
+          "Created By": getPersonName(task.createdBy),
+        }))
+      : [
+          {
+            Title: "No task data found for this employee",
+          },
+        ];
+
+    // =========================================================
+    // WORKBOOK
+    // =========================================================
+
+    const workbook = XLSX.utils.book_new();
+
+    const summarySheet = XLSX.utils.json_to_sheet(summaryRows, {
+      skipHeader: false,
+    });
+
+    const taskSheet = XLSX.utils.json_to_sheet(taskRows, {
+      skipHeader: false,
+    });
+
+    // =========================================================
+    // COLUMN WIDTHS
+    // =========================================================
+
+    summarySheet["!cols"] = Array(10).fill({ wch: 18 });
+
+    taskSheet["!cols"] = [
+      { wch: 6 }, // #
+      { wch: 34 }, // Title
+      { wch: 48 }, // Description
+      { wch: 28 }, // Project
+      { wch: 14 }, // Priority
+      { wch: 18 }, // Status
+      { wch: 28 }, // Assignees
+      { wch: 16 }, // Created
+      { wch: 16 }, // Due
+      { wch: 24 }, // Created By
+    ];
+
+    // =========================================================
+    // APPEND SHEETS
+    // =========================================================
+
+    XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
+
+    XLSX.utils.book_append_sheet(workbook, taskSheet, "Project Wise Tasks");
+
+    // =========================================================
+    // DOWNLOAD
+    // =========================================================
+
+    XLSX.writeFile(
+      workbook,
+      `${safeFileName(employee.name)}_employee_task_report_${new Date()
+        .toISOString()
+        .slice(0, 10)}.xlsx`,
+    );
+  };
 
   // Filter tasks for project filter
   const filteredTasks =
@@ -910,7 +1473,7 @@ function AdminReport({
           icon={Icons.BarChart}
         >
           <div className="flex justify-center mb-3">
-            <Donut   value={gm.done} total={gm.total} size={88} />
+            <Donut value={gm.done} total={gm.total} size={88} />
           </div>
           <div className="space-y-2">
             <HBar
@@ -1107,8 +1670,8 @@ function AdminReport({
               </p>
             ) : (
               filteredEmps.map((emp) => {
-                const empT = allTasks.filter(
-                  (t) => getTaskAssigneeId(t) === emp._id,
+                const empT = allTasks.filter((t) =>
+                  taskBelongsToEmployee(t, emp._id),
                 );
                 const doneT = empT.filter((t) => t.status === "DONE").length;
                 const rate =
@@ -1180,6 +1743,16 @@ function AdminReport({
                     {selectedEmp.email}
                   </p>
                 </div>
+                {canExportEmployeeReport && quickExportEmp && (
+                  <button
+                    onClick={() => exportEmployeeReportExcel(quickExportEmp)}
+                    className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition"
+                    title={`Export ${quickExportEmp.name || "employee"} task report to Excel`}
+                  >
+                    <Icons.Download />
+                    Export Excel
+                  </button>
+                )}
                 <div className="flex items-center gap-2">
                   <Badge label={selectedEmp.role} variant="default" />
                   <button
@@ -1474,43 +2047,135 @@ export default function ReportsPage({
 
     async function loadAdminData() {
       // Only needed when AdminDashboard doesn't pass the heavy collections
-      const needUsers = !adminUsers || adminUsers.length === 0;
-      const needTasks = !adminTasks || adminTasks.length === 0;
-      const needBugs = !adminBugs || adminBugs.length === 0;
-      const needProjects = !adminProjects || adminProjects.length === 0;
+      const needUsers = !Array.isArray(adminUsers) || adminUsers.length === 0;
 
-      if (!(needUsers || needTasks || needBugs || needProjects)) return;
+      const needTasks = !Array.isArray(adminTasks) || adminTasks.length === 0;
+
+      const needBugs = !Array.isArray(adminBugs) || adminBugs.length === 0;
+
+      const needProjects =
+        !Array.isArray(adminProjects) || adminProjects.length === 0;
+
+      if (!(needUsers || needTasks || needBugs || needProjects)) {
+        return;
+      }
 
       setAdminLoading(true);
+
       try {
         const [usersRes, projectsRes, tasksRes, bugsRes] = await Promise.all([
-          API.get("/users").catch(() => ({ data: [] })),
-          API.get("/projects").catch(() => ({ data: [] })),
-          API.get("/tasks").catch(() => ({ data: [] })),
-          API.get("/bugs").catch(() => ({ data: [] })),
+          API.get("/users").catch(() => ({
+            data: [],
+          })),
+
+          API.get("/projects").catch(() => ({
+            data: [],
+          })),
+
+          API.get("/tasks").catch(() => ({
+            data: [],
+          })),
+
+          API.get("/bugs").catch(() => ({
+            data: [],
+          })),
         ]);
 
-        const users = usersRes?.data || [];
-        const projectsData = projectsRes?.data || [];
-        const tasksData = tasksRes?.data?.data || tasksRes?.data || [];
-        const bugsData = bugsRes?.data?.data || bugsRes?.data || [];
+        // ─────────────────────────────────────
+        // Universal array normalizer
+        // Handles:
+        // []
+        // { data: [] }
+        // { users: [] }
+        // { tasks: [] }
+        // { projects: [] }
+        // { bugs: [] }
+        // ─────────────────────────────────────
+        const normalizeArray = (response, possibleKeys = []) => {
+          const data = response?.data;
+
+          // Direct array
+          if (Array.isArray(data)) {
+            return data;
+          }
+
+          // Nested direct keys
+          for (const key of possibleKeys) {
+            if (Array.isArray(data?.[key])) {
+              return data[key];
+            }
+          }
+
+          // Generic nested data array
+          if (Array.isArray(data?.data)) {
+            return data.data;
+          }
+
+          // Deep nested possible keys
+          for (const key of possibleKeys) {
+            if (Array.isArray(data?.data?.[key])) {
+              return data.data[key];
+            }
+          }
+
+          return [];
+        };
+
+        const users = normalizeArray(usersRes, ["users"]);
+
+        const projectsData = normalizeArray(projectsRes, ["projects"]);
+
+        const tasksData = normalizeArray(tasksRes, ["tasks"]);
+
+        const bugsData = normalizeArray(bugsRes, ["bugs"]);
+
+        // Safety fallback
+        const safeUsers = Array.isArray(users) ? users : [];
+
+        const safeProjects = Array.isArray(projectsData) ? projectsData : [];
+
+        const safeTasks = Array.isArray(tasksData) ? tasksData : [];
+
+        const safeBugs = Array.isArray(bugsData) ? bugsData : [];
 
         if (cancelled) return;
-        if (needUsers) setAdminUsers(users);
-        if (needProjects) setAdminProjects(projectsData);
-        if (needTasks) setAdminTasks(tasksData);
-        if (needBugs) setAdminBugs(bugsData);
+
+        if (needUsers) {
+          setAdminUsers(safeUsers);
+        }
+
+        if (needProjects) {
+          setAdminProjects(safeProjects);
+        }
+
+        if (needTasks) {
+          setAdminTasks(safeTasks);
+        }
+
+        if (needBugs) {
+          setAdminBugs(safeBugs);
+        }
+      } catch (error) {
+        console.error("Failed loading admin report data:", error);
+
+        // Prevent UI crash
+        if (!cancelled) {
+          setAdminUsers([]);
+          setAdminProjects([]);
+          setAdminTasks([]);
+          setAdminBugs([]);
+        }
       } finally {
-        if (!cancelled) setAdminLoading(false);
+        if (!cancelled) {
+          setAdminLoading(false);
+        }
       }
     }
 
-    if (
-      role === "ADMIN" ||
-      role === "PM" ||
-      role === "MANAGER" ||
-      role === "HR"
-    ) {
+    const isAdminLike = role === "ADMIN";
+    const isPmLike = role === "PM" || role === "MANAGER" || role === "HR";
+
+    if (isAdminLike || isPmLike) {
       loadAdminData();
     }
 
@@ -1520,6 +2185,8 @@ export default function ReportsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
+  const canSeeEmployeeReports = role === "ADMIN";
+
   if (
     role === "ADMIN" ||
     role === "PM" ||
@@ -1528,21 +2195,23 @@ export default function ReportsPage({
   ) {
     if (adminLoading && (!adminUsers || adminUsers.length === 0)) {
       return (
-        <div className="flex items-center justify-center min-h-[300px] w-full">
-          <div className="flex flex-col items-center gap-4">
+        <div className="flex items-center justify-center py-16 w-full">
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
             {/* Spinner */}
-            <div className="relative">
-              <div className="w-12 h-12 rounded-full border-4 border-slate-200" />
-              <div className="absolute inset-0 w-12 h-12 rounded-full border-4 border-slate-900 border-t-transparent animate-spin" />
+            <div className="relative flex items-center justify-center">
+              <div className="h-8 w-8 rounded-full border-2 border-slate-200" />
+
+              <div className="absolute inset-0 h-8 w-8 rounded-full border-2 border-slate-900 border-t-transparent animate-spin" />
             </div>
 
             {/* Text */}
-            <div className="text-center">
-              <p className="text-sm font-semibold text-slate-700">
+            <div>
+              <p className="text-sm font-semibold text-slate-700 leading-none">
                 Loading Reports
               </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Please wait while we fetch the latest data...
+
+              <p className="mt-1 text-[11px] text-slate-400 leading-none">
+                Fetching latest data...
               </p>
             </div>
           </div>
@@ -1556,6 +2225,7 @@ export default function ReportsPage({
         allBugs={adminBugs || []}
         allProjects={adminProjects || []}
         allUsers={adminUsers || []}
+        currentUser={user}
       />
     );
   }
@@ -1577,6 +2247,7 @@ export default function ReportsPage({
       tasks={tasks || []}
       projects={projects || []}
       bugs={bugs || []}
+      currentUser={user}
     />
   );
 }

@@ -1,114 +1,19 @@
 import { useState, useEffect } from "react";
 import { API, getSprintComments, addSprintComment } from "../services/api";
 import { useAuth } from "../context/AuthContext";
-
-// ── SVG Icons ────────────────────────────────────────────────────────────────
-const Icon = {
-  Back: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="19" y1="12" x2="5" y2="12" />
-      <polyline points="12 19 5 12 12 5" />
-    </svg>
-  ),
-  Edit: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </svg>
-  ),
-  Trash: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      <line x1="10" y1="11" x2="10" y2="17" />
-      <line x1="14" y1="11" x2="14" y2="17" />
-    </svg>
-  ),
-  Calendar: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  ),
-  X: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-};
+import Icons from "../components/Icons";
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
   const styles = {
-    active: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-    planning: "bg-violet-50 text-violet-700 border border-violet-200",
-    completed: "bg-slate-100 text-slate-600 border border-slate-200",
+    active: "bg-blue-50 text-blue-700 border border-blue-200",
+    planning: "bg-amber-50 text-amber-700 border border-amber-200",
+    completed: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+    default: "bg-slate-50 text-slate-600 border border-slate-200",
   };
   return (
     <span
-      className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${styles[variant] || styles.default}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${styles[variant] || styles.default}`}
     >
       {label}
     </span>
@@ -120,21 +25,63 @@ function getStatusVariant(s) {
   return m[s] || "default";
 }
 
-// ── Field wrapper ─────────────────────────────────────────────────────────────
 function Field({ label, error, children }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
-        {label}
-      </label>
+      {label && (
+        <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+          {label}
+        </label>
+      )}
       {children}
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+      {error && (
+        <p className="text-[11px] text-red-500 mt-1 flex items-center gap-1">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 const inputCls =
-  "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
+  "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-[13px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
+
+// ── Stat card ─────────────────────────────────────────────────────────────────
+function StatCard({ label, value, sub, iconColor, iconBg, icon }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+          {label}
+        </span>
+        <div
+          className={`w-6 h-6 rounded-md flex items-center justify-center ${iconBg} ${iconColor}`}
+        >
+          {icon}
+        </div>
+      </div>
+      <p className="text-[22px] font-bold text-slate-800 leading-none">
+        {value}
+      </p>
+      {sub && <p className="text-[11px] text-slate-400 mt-1">{sub}</p>}
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 export default function SprintDetail({
@@ -149,8 +96,8 @@ export default function SprintDetail({
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
 
-  // Comments state
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
@@ -165,29 +112,20 @@ export default function SprintDetail({
   });
   const [errors, setErrors] = useState({});
 
-  // ✅ Validation
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Sprint name is required";
     if (!form.startDate) e.startDate = "Start date is required";
     if (!form.endDate) e.endDate = "End date is required";
-
     const start = new Date(form.startDate);
     const end = new Date(form.endDate);
-    if (start >= end) {
-      e.endDate = "End date must be after start date";
-    }
-
-    // Project timeline validation
-    if (project && project.startDate && start < new Date(project.startDate)) {
-      e.startDate = `Start date cannot be before project start date (${new Date(project.startDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })})`;
-    }
-
+    if (start >= end) e.endDate = "End date must be after start date";
+    if (project?.startDate && start < new Date(project.startDate))
+      e.startDate = `Cannot be before project start (${new Date(project.startDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })})`;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  // ✅ Update sprint
   const updateSprint = async () => {
     if (!validate()) return;
     setSubmitting(true);
@@ -198,7 +136,6 @@ export default function SprintDetail({
       setSuccessMsg("Sprint updated successfully!");
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err) {
-      console.error(err);
       setErrors({
         submit: err.response?.data?.message || "Failed to update sprint",
       });
@@ -207,24 +144,19 @@ export default function SprintDetail({
     }
   };
 
-  // ✅ Delete sprint
   const deleteSprint = async () => {
     setSubmitting(true);
     try {
       await API.delete(`/sprints/${sprint._id}`);
-      setSuccessMsg("Sprint deleted successfully!");
-      setTimeout(() => {
-        onSprintUpdated();
-      }, 1500);
+      setSuccessMsg("Sprint deleted!");
+      setTimeout(() => onSprintUpdated(), 1500);
     } catch (err) {
-      console.error(err);
       alert(err.response?.data?.message || "Failed to delete sprint");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Fetch comments
   useEffect(() => {
     const fetchComments = async () => {
       if (!sprint?._id) return;
@@ -241,7 +173,6 @@ export default function SprintDetail({
     fetchComments();
   }, [sprint?._id]);
 
-  // Add comment
   const handleAddComment = async () => {
     if (!newComment.trim() || !sprint?._id) return;
     try {
@@ -250,435 +181,828 @@ export default function SprintDetail({
       setComments(res.data.data || res.data.comments || []);
       setNewComment("");
     } catch (err) {
-      console.error("Failed to add comment:", err);
-      alert("Failed to post comment. Please try again.");
+      alert("Failed to post comment.");
     } finally {
       setCommentLoading(false);
     }
   };
 
-  // ✅ RBAC checks
   const canEdit = hasRole(["ADMIN", "PM"]);
-
   if (!sprint) return null;
 
   const project = projects.find((p) => p._id === sprint.projectId?._id);
   const startDate = new Date(sprint.startDate).toLocaleDateString("en-US", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
   });
   const endDate = new Date(sprint.endDate).toLocaleDateString("en-US", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
   });
   const endDateTime = new Date(sprint.endDate);
+  const startDateTime = new Date(sprint.startDate);
   const now = new Date();
-  const timeDiff = endDateTime - now;
-  const daysLeft =
-    timeDiff > 0 ? Math.floor(timeDiff / (1000 * 60 * 60 * 24)) : 0;
+  const totalDays = Math.ceil(
+    (endDateTime - startDateTime) / (1000 * 60 * 60 * 24),
+  );
+  const elapsed = Math.ceil((now - startDateTime) / (1000 * 60 * 60 * 24));
+  const daysLeft = Math.ceil((endDateTime - now) / (1000 * 60 * 60 * 24));
+  const progress = Math.min(
+    100,
+    Math.max(0, Math.round((elapsed / totalDays) * 100)),
+  );
+  const isOverdue = daysLeft < 0 && sprint.status !== "Completed";
+  const isDone = sprint.status === "Completed";
+
+  const statusDot =
+    {
+      Active: "#3b82f6",
+      Planning: "#f59e0b",
+      Completed: "#10b981",
+    }[sprint.status] || "#94a3b8";
+
+  const tabs = [
+    { key: "overview", label: "Overview" },
+    { key: "comments", label: `Comments (${comments.length})` },
+  ];
 
   return (
-    <div
-      style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-      className="max-w-4xl"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-5">
+    <div className="w-full max-w-4xl space-y-4">
+      {/* ── Top nav bar ── */}
+      <div className="flex items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-slate-600 hover:text-slate-800 transition text-sm"
+          className="flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-800 transition font-medium"
         >
-          <Icon.Back /> Back to Sprints
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          Back to Sprints
         </button>
-        {canEdit && (
-          <div className="flex gap-2">
-            {!isEditing && (
-              <>
-                <button
-                  onClick={() => {
-                    setIsEditing(true);
-                    setErrors({});
-                  }}
-                  className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition"
-                >
-                  <Icon.Edit /> Edit
-                </button>
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="flex items-center gap-1.5 bg-red-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-red-700 transition"
-                >
-                  <Icon.Trash /> Delete
-                </button>
-              </>
-            )}
+
+        {canEdit && !isEditing && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setIsEditing(true);
+                setErrors({});
+              }}
+              className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+              </svg>
+              Edit
+            </button>
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              className="h-8 px-3 rounded-lg border border-red-200 bg-red-50 text-[12.5px] font-semibold text-red-600 hover:bg-red-100 transition flex items-center gap-1.5"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14H6L5 6" />
+                <path d="M10 11v6" />
+                <path d="M14 11v6" />
+                <path d="M9 6V4h6v2" />
+              </svg>
+              Delete
+            </button>
+          </div>
+        )}
+        {isEditing && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setIsEditing(false);
+                setForm({
+                  name: sprint.name,
+                  startDate: sprint.startDate.split("T")[0],
+                  endDate: sprint.endDate.split("T")[0],
+                  goal: sprint.goal,
+                  status: sprint.status,
+                });
+                setErrors({});
+              }}
+              className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 transition"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={updateSprint}
+              disabled={submitting}
+              className="h-8 px-4 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <div className="w-3 h-3 border-2 border-white/30 border-r-white rounded-full animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Save Changes
+                </>
+              )}
+            </button>
           </div>
         )}
       </div>
 
-      {/* Success message */}
+      {/* ── Success banner ── */}
       {successMsg && (
-        <div className="mb-4 flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-lg text-xs font-medium">
-          <Icon.Check /> {successMsg}
+        <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-lg text-[12.5px] font-medium">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          {successMsg}
         </div>
       )}
 
-      {/* Main content */}
+      {/* ── Hero card ── */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        {/* Header section */}
-        <div className="px-6 py-5 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-start justify-between mb-3">
-            <div>
+        {/* Colored top strip */}
+        <div className="h-1.5 w-full" style={{ backgroundColor: statusDot }} />
+
+        <div className="px-5 py-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex-1 min-w-0">
               {isEditing ? (
-                <input
-                  type="text"
-                  className={`${inputCls} text-lg font-bold mb-2`}
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
+                <Field error={errors.name}>
+                  <input
+                    type="text"
+                    value={form.name}
+                    autoFocus
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="Sprint name"
+                    className={`${inputCls} text-[15px] font-bold`}
+                  />
+                </Field>
               ) : (
-                <h1 className="text-xl font-bold text-slate-800">
+                <h1 className="text-[18px] font-bold text-slate-900 truncate">
                   {sprint.name}
                 </h1>
               )}
-              {!isEditing && project && (
-                <p className="text-sm text-slate-500 mt-1">
-                  Project: {project.name}
-                </p>
-              )}
-            </div>
-            {(isEditing || canEdit) && (
-              <div>
-                {isEditing ? (
-                  <Field label="Status" error={errors.status}>
-                    <select
-                      className={inputCls}
-                      value={form.status}
-                      onChange={(e) =>
-                        setForm({ ...form, status: e.target.value })
-                      }
-                    >
-                      <option value="Planning">Planning</option>
-                      <option value="Active">Active</option>
-                      <option value="Completed">Completed</option>
-                    </select>
-                  </Field>
-                ) : (
-                  <select
-                    className="text-sm font-semibold px-2.5 py-1 border border-slate-200 rounded-md bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
-                    value={sprint.status}
-                    onChange={async (e) => {
-                      try {
-                        setSubmitting(true);
-                        const res = await API.put(`/sprints/${sprint._id}`, {
-                          status: e.target.value,
-                        });
-                        setSprint(res.data.sprint);
-                        setSuccessMsg("Status updated!");
-                        setTimeout(() => setSuccessMsg(""), 2000);
-                      } catch (err) {
-                        alert("Failed to update status");
-                      } finally {
-                        setSubmitting(false);
-                      }
-                    }}
-                    disabled={submitting}
+              {project && !isEditing && (
+                <div className="flex items-center gap-1.5 mt-1">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#94a3b8"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   >
-                    <option value="Planning">Planning</option>
-                    <option value="Active">Active</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="px-6 py-5 space-y-6">
-          {/* Goal */}
-          <div>
-            <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
-              Goal
-            </h3>
-            {isEditing ? (
-              <Field label="" error={errors.goal}>
-                <textarea
-                  className={`${inputCls} resize-none`}
-                  placeholder="Sprint goal..."
-                  rows="3"
-                  value={form.goal}
-                  onChange={(e) => setForm({ ...form, goal: e.target.value })}
-                />
-              </Field>
-            ) : (
-              <p className="text-sm text-slate-700">
-                {sprint.goal || "No goal defined"}
-              </p>
-            )}
-          </div>
-
-          {/* Dates */}
-          <div className="grid grid-cols-2 gap-6">
-            <div>
-              <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
-                <Icon.Calendar className="inline mr-1" /> Start Date
-              </h3>
-              {isEditing ? (
-                <Field label="" error={errors.startDate}>
-                  <input
-                    type="date"
-                    className={inputCls}
-                    value={form.startDate}
-                    min={
-                      project?.startDate ? project.startDate.split("T")[0] : ""
-                    }
-                    onChange={(e) =>
-                      setForm({ ...form, startDate: e.target.value })
-                    }
-                  />
-                  {project?.startDate && (
-                    <p className="text-[10px] text-slate-500 mt-1">
-                      Project starts:{" "}
-                      {new Date(project.startDate).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </p>
-                  )}
-                </Field>
-              ) : (
-                <p className="text-sm text-slate-700 font-medium">
-                  {startDate}
-                </p>
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span className="text-[12px] text-slate-400">
+                    {project.name}
+                  </span>
+                </div>
               )}
             </div>
 
-            <div>
-              <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
-                <Icon.Calendar className="inline mr-1" /> End Date
-              </h3>
+            {/* Status selector */}
+            <div className="shrink-0">
               {isEditing ? (
-                <Field label="" error={errors.endDate}>
-                  <input
-                    type="date"
-                    className={inputCls}
-                    value={form.endDate}
-                    onChange={(e) =>
-                      setForm({ ...form, endDate: e.target.value })
-                    }
-                  />
-                </Field>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
+                >
+                  <option value="Planning">Planning</option>
+                  <option value="Active">Active</option>
+                  <option value="Completed">Completed</option>
+                </select>
               ) : (
-                <p className="text-sm text-slate-700 font-medium">{endDate}</p>
+                <select
+                  value={sprint.status}
+                  disabled={submitting}
+                  onChange={async (e) => {
+                    try {
+                      setSubmitting(true);
+                      const res = await API.put(`/sprints/${sprint._id}`, {
+                        status: e.target.value,
+                      });
+                      setSprint(res.data.sprint);
+                      setSuccessMsg("Status updated!");
+                      setTimeout(() => setSuccessMsg(""), 2000);
+                    } catch {
+                      alert("Failed to update status");
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className={`h-8 px-2.5 rounded-lg border text-[12.5px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition cursor-pointer ${
+                    sprint.status === "Active"
+                      ? "bg-blue-50 border-blue-200 text-blue-700"
+                      : sprint.status === "Completed"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                        : "bg-amber-50 border-amber-200 text-amber-700"
+                  }`}
+                >
+                  <option value="Planning">Planning</option>
+                  <option value="Active">Active</option>
+                  <option value="Completed">Completed</option>
+                </select>
               )}
             </div>
           </div>
 
-          {/* Timeline info */}
+          {/* Progress bar */}
           {!isEditing && (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <p className="text-xs text-slate-600 mb-1">
-                <span className="font-semibold">Duration:</span>{" "}
-                {Math.floor(
-                  (endDateTime - new Date(sprint.startDate)) /
-                    (1000 * 60 * 60 * 24),
-                )}{" "}
-                days
-              </p>
-              <p className="text-xs text-slate-600">
-                <span className="font-semibold">Time remaining:</span>{" "}
-                {daysLeft > 0 ? (
-                  <span className="text-emerald-600 font-medium">
-                    {daysLeft} days
-                  </span>
-                ) : sprint.status === "Completed" ? (
-                  <span className="text-slate-600">Completed</span>
-                ) : (
-                  <span className="text-red-600 font-medium">
-                    Overdue by {Math.abs(daysLeft)} days
-                  </span>
-                )}
-              </p>
-            </div>
-          )}
-
-          {/* Meta info */}
-          <div className="pt-4 border-t border-slate-100">
-            <p className="text-xs text-slate-500">
-              Created by:{" "}
-              <span className="font-medium text-slate-700">
-                {sprint.createdBy?.name}
-              </span>
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Created on:{" "}
-              <span className="font-medium text-slate-700">
-                {new Date(sprint.createdAt).toLocaleDateString("en-US", {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </span>
-            </p>
-          </div>
-
-          {/* Comments Section */}
-          <div className="pt-6 border-t border-slate-100">
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-4 block">
-              Comments ({comments.length})
-            </label>
-
-            {commentsLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mr-2" />
-                <span className="text-sm text-slate-500">
-                  Loading comments...
+            <div className="mt-4">
+              <div className="flex justify-between items-center mb-1.5">
+                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Timeline Progress
+                </span>
+                <span className="text-[10.5px] font-bold text-slate-600">
+                  {isDone ? "100" : progress}%
                 </span>
               </div>
-            ) : (
-              <>
-                <div className="space-y-3 max-h-72 overflow-y-auto mb-4 pr-2">
-                  {comments.length === 0 ? (
-                    <p className="text-sm text-slate-500 text-center py-8 italic">
-                      No comments yet. Be the first to add one!
-                    </p>
-                  ) : (
-                    comments.map((comment) => (
-                      <div
-                        key={comment._id}
-                        className="bg-slate-50 border border-slate-100 rounded-lg p-3"
-                      >
-                        <div className="flex items-start gap-2.5 mb-1.5">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center text-xs font-semibold text-slate-700 flex-shrink-0 mt-0.5">
-                            {comment.user?.name?.charAt(0)?.toUpperCase() ||
-                              "U"}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <span className="font-semibold text-sm text-slate-900 truncate">
-                                {comment.user?.name || "Anonymous"}
-                              </span>
-                              {comment.user?.role && (
-                                <span className="px-1.5 py-0.5 bg-slate-100 text-xs font-medium text-slate-700 rounded-full">
-                                  {comment.user.role.replace("_", " ")}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-slate-500">
-                              {new Date(comment.createdAt).toLocaleString()}
-                            </p>
-                          </div>
-                        </div>
-                        <p className="text-sm text-slate-800 ml-10">
-                          {comment.text}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Add Comment Form */}
-                <div className="border-t border-slate-200 pt-4">
-                  <div className="flex gap-2 items-end">
-                    <input
-                      className="flex-1 border border-slate-200 bg-white px-3 py-2.5 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition resize-none"
-                      placeholder="Add a comment..."
-                      value={newComment}
-                      onChange={(e) => setNewComment(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleAddComment();
-                        }
-                      }}
-                      disabled={commentLoading}
-                      rows={1}
-                      style={{ minHeight: "44px" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddComment}
-                      disabled={!newComment.trim() || commentLoading}
-                      className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap"
-                    >
-                      {commentLoading ? (
-                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        "Post"
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Edit form errors */}
-          {isEditing && errors.submit && (
-            <p className="text-[11px] text-red-500 bg-red-50 border border-red-200 p-2 rounded">
-              {errors.submit}
-            </p>
-          )}
-
-          {/* Edit actions */}
-          {isEditing && (
-            <div className="flex gap-2 pt-4 border-t border-slate-100">
-              <button
-                onClick={updateSprint}
-                disabled={submitting}
-                className="flex-1 bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 transition disabled:opacity-50"
-              >
-                {submitting ? "Saving..." : "Save Changes"}
-              </button>
-              <button
-                onClick={() => {
-                  setIsEditing(false);
-                  setForm({
-                    name: sprint.name,
-                    startDate: sprint.startDate.split("T")[0],
-                    endDate: sprint.endDate.split("T")[0],
-                    goal: sprint.goal,
-                    status: sprint.status,
-                  });
-                  setErrors({});
-                }}
-                className="flex-1 bg-slate-100 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-200 transition"
-              >
-                Cancel
-              </button>
+              <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{
+                    width: `${isDone ? 100 : progress}%`,
+                    backgroundColor: isDone
+                      ? "#10b981"
+                      : isOverdue
+                        ? "#ef4444"
+                        : "#3b82f6",
+                  }}
+                />
+              </div>
+              <div className="flex justify-between items-center mt-1.5">
+                <span className="text-[10.5px] text-slate-400">
+                  {startDate}
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    isDone
+                      ? "bg-emerald-50 text-emerald-600"
+                      : isOverdue
+                        ? "bg-red-50 text-red-600"
+                        : daysLeft <= 7
+                          ? "bg-amber-50 text-amber-600"
+                          : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {isDone
+                    ? "✓ Completed"
+                    : isOverdue
+                      ? `${Math.abs(daysLeft)}d overdue`
+                      : `${daysLeft}d left`}
+                </span>
+                <span className="text-[10.5px] text-slate-400">{endDate}</span>
+              </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* Delete confirmation modal */}
+      {/* ── Stat cards ── */}
+      {!isEditing && (
+        <div className="grid grid-cols-4 gap-3">
+          <StatCard
+            label="Duration"
+            value={`${totalDays}d`}
+            sub="total days"
+            iconBg="bg-slate-100"
+            iconColor="text-slate-500"
+            icon={
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            }
+          />
+          <StatCard
+            label="Elapsed"
+            value={`${Math.max(0, elapsed)}d`}
+            sub={`${progress}% done`}
+            iconBg="bg-blue-50"
+            iconColor="text-blue-500"
+            icon={
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            }
+          />
+          <StatCard
+            label="Remaining"
+            value={isDone ? "Done" : isOverdue ? "OD" : `${daysLeft}d`}
+            sub={
+              isDone
+                ? "sprint finished"
+                : isOverdue
+                  ? `${Math.abs(daysLeft)}d over`
+                  : "days left"
+            }
+            iconBg={
+              isDone
+                ? "bg-emerald-50"
+                : isOverdue
+                  ? "bg-red-50"
+                  : daysLeft <= 7
+                    ? "bg-amber-50"
+                    : "bg-slate-100"
+            }
+            iconColor={
+              isDone
+                ? "text-emerald-500"
+                : isOverdue
+                  ? "text-red-500"
+                  : daysLeft <= 7
+                    ? "text-amber-500"
+                    : "text-slate-500"
+            }
+            icon={
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            }
+          />
+          <StatCard
+            label="Comments"
+            value={comments.length}
+            sub="total notes"
+            iconBg="bg-violet-50"
+            iconColor="text-violet-500"
+            icon={
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            }
+          />
+        </div>
+      )}
+
+      {/* ── Tabs ── */}
+      {!isEditing && (
+        <div className="flex gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setActiveTab(t.key)}
+              className={`px-4 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+                activeTab === t.key
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* ── Main panel ── */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        {/* OVERVIEW TAB */}
+        {(activeTab === "overview" || isEditing) && (
+          <div className="divide-y divide-slate-100">
+            {/* Goal */}
+            <div className="px-5 py-4">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                Sprint Goal
+              </p>
+              {isEditing ? (
+                <Field error={errors.goal}>
+                  <textarea
+                    rows="3"
+                    value={form.goal}
+                    onChange={(e) => setForm({ ...form, goal: e.target.value })}
+                    placeholder="What should this sprint achieve?"
+                    className={`${inputCls} resize-none`}
+                  />
+                </Field>
+              ) : (
+                <p className="text-[13px] text-slate-700 leading-relaxed">
+                  {sprint.goal || (
+                    <span className="italic text-slate-300">
+                      No goal defined for this sprint.
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+
+            {/* Dates */}
+            <div className="px-5 py-4">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                Timeline
+              </p>
+              {isEditing ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Start Date" error={errors.startDate}>
+                    <input
+                      type="date"
+                      value={form.startDate}
+                      min={
+                        project?.startDate
+                          ? project.startDate.split("T")[0]
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setForm({ ...form, startDate: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                    {project?.startDate && (
+                      <p className="text-[10.5px] text-slate-400 mt-1">
+                        Project start:{" "}
+                        {new Date(project.startDate).toLocaleDateString(
+                          "en-US",
+                          { month: "short", day: "numeric", year: "numeric" },
+                        )}
+                      </p>
+                    )}
+                  </Field>
+                  <Field label="End Date" error={errors.endDate}>
+                    <input
+                      type="date"
+                      value={form.endDate}
+                      min={form.startDate}
+                      onChange={(e) =>
+                        setForm({ ...form, endDate: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
+                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-1">
+                      Start
+                    </p>
+                    <p className="text-[13px] font-bold text-slate-800">
+                      {startDate}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
+                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-1">
+                      End
+                    </p>
+                    <p className="text-[13px] font-bold text-slate-800">
+                      {endDate}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Edit errors */}
+            {isEditing && errors.submit && (
+              <div className="px-5 py-3">
+                <p className="text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 flex items-center gap-1.5">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                  {errors.submit}
+                </p>
+              </div>
+            )}
+
+            {/* Meta */}
+            {!isEditing && (
+              <div className="px-5 py-4">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                  Details
+                </p>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] text-slate-400">
+                      Created by
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-[9px] font-bold text-white">
+                        {sprint.createdBy?.name?.charAt(0)?.toUpperCase() ||
+                          "U"}
+                      </div>
+                      <span className="text-[12.5px] font-semibold text-slate-700">
+                        {sprint.createdBy?.name || "—"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] text-slate-400">
+                      Created on
+                    </span>
+                    <span className="text-[12.5px] font-semibold text-slate-700">
+                      {new Date(sprint.createdAt).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                  </div>
+                  {project && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12px] text-slate-400">
+                        Project
+                      </span>
+                      <span className="text-[12.5px] font-semibold text-slate-700">
+                        {project.name}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* COMMENTS TAB */}
+        {activeTab === "comments" && !isEditing && (
+          <div className="flex flex-col h-[480px]">
+            {/* Comment list */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {commentsLoading ? (
+                <div className="flex flex-col items-center justify-center h-full gap-2">
+                  <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+                  <span className="text-[12px] text-slate-400">
+                    Loading comments...
+                  </span>
+                </div>
+              ) : comments.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#94a3b8"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                  </div>
+                  <p className="text-[13px] font-semibold text-slate-600">
+                    No comments yet
+                  </p>
+                  <p className="text-[12px] text-slate-400">
+                    Be the first to leave a note
+                  </p>
+                </div>
+              ) : (
+                comments.map((comment) => (
+                  <div key={comment._id} className="flex gap-3 group">
+                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-[10px] font-bold text-white shrink-0 mt-0.5">
+                      {comment.user?.name?.charAt(0)?.toUpperCase() || "U"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-[12.5px] font-bold text-slate-900">
+                          {comment.user?.name || "Anonymous"}
+                        </span>
+                        {comment.user?.role && (
+                          <span className="px-1.5 py-0.5 bg-slate-100 text-[10px] font-semibold text-slate-500 rounded-full">
+                            {comment.user.role.replace("_", " ")}
+                          </span>
+                        )}
+                       <span className="text-[10.5px] text-slate-400 ml-auto">
+  {comment.createdAt || comment.date
+    ? new Date(
+        comment.createdAt || comment.date,
+      ).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "Just now"}
+</span>
+                      </div>
+                      <div className="bg-slate-50 border border-slate-100 rounded-xl rounded-tl-sm px-3 py-2.5">
+                        <p className="text-[13px] text-slate-700 leading-relaxed">
+                          {comment.text}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Comment input */}
+            <div className="border-t border-slate-100 px-5 py-3.5 bg-slate-50">
+              <div className="flex gap-2 items-center">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
+                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                </div>
+                <input
+                  className="flex-1 h-9 border border-slate-200 bg-white px-3 rounded-lg text-[13px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 placeholder-slate-400 transition"
+                  placeholder="Write a comment… (Enter to post)"
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleAddComment();
+                    }
+                  }}
+                  disabled={commentLoading}
+                />
+                <button
+                  onClick={handleAddComment}
+                  disabled={!newComment.trim() || commentLoading}
+                  className="h-9 px-3.5 bg-slate-900 text-white rounded-lg text-[12.5px] font-semibold hover:bg-black transition disabled:opacity-40 flex items-center gap-1.5 shrink-0"
+                >
+                  {commentLoading ? (
+                    <div className="w-3.5 h-3.5 border-2 border-white/30 border-r-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                      </svg>
+                      Post
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Delete confirm modal ── */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 rounded-lg">
-          <div className="bg-white rounded-xl shadow-lg max-w-sm mx-4 p-6">
-            <h3 className="text-lg font-bold text-slate-800 mb-2">
-              Delete Sprint?
-            </h3>
-            <p className="text-sm text-slate-600 mb-6">
-              Are you sure you want to delete "
-              <span className="font-semibold">{sprint.name}</span>"? This action
-              cannot be undone.
-            </p>
-            <div className="flex gap-2">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+            <div className="p-5">
+              <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center mx-auto mb-3">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#ef4444"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                  <path d="M10 11v6" />
+                  <path d="M14 11v6" />
+                  <path d="M9 6V4h6v2" />
+                </svg>
+              </div>
+              <h3 className="text-[15px] font-bold text-slate-900 text-center mb-1">
+                Delete Sprint?
+              </h3>
+              <p className="text-[12.5px] text-slate-500 text-center leading-relaxed">
+                Are you sure you want to delete{" "}
+                <span className="font-semibold text-slate-700">
+                  "{sprint.name}"
+                </span>
+                ? This cannot be undone.
+              </p>
+            </div>
+            <div className="px-5 pb-5 flex gap-2">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 bg-slate-100 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-200 transition"
+                className="flex-1 h-9 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-600 hover:bg-slate-50 transition"
               >
                 Cancel
               </button>
               <button
                 onClick={deleteSprint}
                 disabled={submitting}
-                className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-red-700 transition disabled:opacity-50"
+                className="flex-1 h-9 rounded-lg bg-red-600 text-white text-[13px] font-semibold hover:bg-red-700 transition disabled:opacity-50"
               >
-                {submitting ? "Deleting..." : "Delete"}
+                {submitting ? "Deleting..." : "Delete Sprint"}
               </button>
             </div>
           </div>

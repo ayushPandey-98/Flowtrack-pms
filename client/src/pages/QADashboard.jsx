@@ -60,27 +60,35 @@ const STATUS_STYLES = {
 function getTaskPriorityVariant(p) {
   return { High: "high", Medium: "medium", Low: "low" }[p] || "default";
 }
-
+const normalizeStatus = (status = "") => {
+  return String(status || "")
+    .replace(/\s+/g, "_")
+    .trim()
+    .toUpperCase();
+};
 function TaskStatusSelect({ value, onChange, task, user }) {
-  // For self-created tasks, allow all statuses
-  const isSelfCreated =
-    task?.createdBy?._id === user?._id || task?.createdBy === user?._id;
+  const normalizedValue = value?.toString()?.trim()?.toUpperCase();
 
+  // QA self-created task
+  const isSelfCreated =
+    task?.createdBy?._id?.toString() === user?._id?.toString() ||
+    task?.createdBy?.toString() === user?._id?.toString();
+
+  // Self-created QA tasks can access QA_TESTING
   const options = isSelfCreated
     ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
-    : ["TODO", "IN_PROGRESS", "DONE"];
+    : ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"];
 
   return (
     <div className="relative w-full min-w-[120px]">
-      {/* Status Dot */}
       <div className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
         <div
           className={`h-2 w-2 rounded-full ${
-            value === "DONE"
+            normalizedValue === "DONE"
               ? "bg-emerald-500"
-              : value === "IN_PROGRESS"
+              : normalizedValue === "IN_PROGRESS"
                 ? "bg-blue-500"
-                : value === "QA_TESTING"
+                : normalizedValue === "QA_TESTING"
                   ? "bg-purple-500"
                   : "bg-slate-400"
           }`}
@@ -88,8 +96,8 @@ function TaskStatusSelect({ value, onChange, task, user }) {
       </div>
 
       <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={normalizeStatus(normalizedValue)}
+        onChange={(e) => onChange(normalizeStatus(e.target.value))}
         className={`
           h-8 w-full appearance-none rounded-xl border
           pl-6 pr-7 text-[11px] font-semibold
@@ -98,11 +106,11 @@ function TaskStatusSelect({ value, onChange, task, user }) {
           cursor-pointer
 
           ${
-            value === "DONE"
+            normalizedValue === "DONE"
               ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : value === "IN_PROGRESS"
+              : normalizedValue === "IN_PROGRESS"
                 ? "border-blue-200 bg-blue-50 text-blue-700"
-                : value === "QA_TESTING"
+                : normalizedValue === "QA_TESTING"
                   ? "border-purple-200 bg-purple-50 text-purple-700"
                   : "border-slate-200 bg-slate-50 text-slate-600"
           }
@@ -116,26 +124,10 @@ function TaskStatusSelect({ value, onChange, task, user }) {
                 ? "QA Testing"
                 : opt === "TODO"
                   ? "Todo"
-                  : opt}
+                  : "Done"}
           </option>
         ))}
       </select>
-
-      {/* Chevron */}
-      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </div>
     </div>
   );
 }
@@ -310,38 +302,14 @@ export default function QADashboard() {
     try {
       setTaskLoading(true);
 
-      const res = await API.get("/tasks");
-      const allTasks = res.data?.data || res.data || [];
-
-      const qaTasks = allTasks.filter((task) => {
-        const ids = [];
-
-        if (task.assignees) {
-          task.assignees.forEach((a) => {
-            ids.push(typeof a === "object" ? a._id : a);
-          });
-        }
-
-        if (task.assignedTo) {
-          ids.push(
-            typeof task.assignedTo === "object"
-              ? task.assignedTo._id
-              : task.assignedTo,
-          );
-        }
-
-        if (task.assignee) {
-          ids.push(
-            typeof task.assignee === "object"
-              ? task.assignee._id
-              : task.assignee,
-          );
-        }
-
-        return ids.includes(user?._id);
-      });
-
-      setTasks(qaTasks);
+      const res = await API.get("/tasks/qa");
+      const qaTasks = Array.isArray(res?.data?.data) ? res.data.data : [];
+      setTasks(
+        qaTasks.map((task) => ({
+          ...task,
+          status: normalizeStatus(task.status),
+        })),
+      );
     } catch {
       setTasks([]);
     } finally {
@@ -564,15 +532,29 @@ export default function QADashboard() {
     high: bugs.filter((b) => b.severity === "HIGH").length,
   };
 
+  const normalizeStatus = (status = "") => {
+    return String(status || "")
+      .replace(/\s+/g, "_")
+      .trim()
+      .toUpperCase();
+  };
+
   const taskCounts = {
     total: tasks.length,
-    todo: tasks.filter((t) => t.status === "TODO").length,
-    inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    done: tasks.filter((t) => t.status === "DONE").length,
+
+    todo: tasks.filter((t) => normalizeStatus(t.status) === "TODO").length,
+
+    inProgress: tasks.filter((t) => normalizeStatus(t.status) === "IN_PROGRESS")
+      .length,
+
+    done: tasks.filter((t) => normalizeStatus(t.status) === "DONE").length,
+
     overdue: tasks.filter((t) => {
       if (!t.dueDate) return false;
+
       const dueDate = new Date(t.dueDate);
-      return dueDate < new Date() && t.status !== "DONE";
+
+      return dueDate < new Date() && normalizeStatus(t.status) !== "DONE";
     }).length,
   };
 
@@ -591,7 +573,10 @@ export default function QADashboard() {
   // 👇 Task filtering & analytics
   const filteredTasks = tasks.filter((task) => {
     /* Status Filter */
-    if (filterTaskStatus !== "ALL" && task.status !== filterTaskStatus) {
+    if (
+      filterTaskStatus !== "ALL" &&
+      normalizeStatus(task.status) !== normalizeStatus(filterTaskStatus)
+    ) {
       return false;
     }
 
@@ -645,7 +630,9 @@ export default function QADashboard() {
 
   const handleAddTask = async (e) => {
     e.preventDefault();
-    if (!newTask.title.trim() || !newTask.projectId || !newTask.dueDate) {
+
+    // Validation
+    if (!newTask.title?.trim() || !newTask.projectId || !newTask.dueDate) {
       setTaskError("Title, project, and due date are required");
       return;
     }
@@ -654,9 +641,30 @@ export default function QADashboard() {
     setTaskError("");
 
     try {
-      const res = await API.post("/tasks", newTask);
+      // Clean payload
+      const payload = {
+        title: newTask.title.trim(),
+
+        description: newTask.description?.trim() || "",
+
+        projectId: newTask.projectId,
+
+        priority: newTask.priority || "Medium",
+
+        dueDate: newTask.dueDate,
+
+        // Always normalize status
+        status: newTask.status?.toString()?.trim()?.toUpperCase() || "TODO",
+      };
+
+      const res = await API.post("/tasks", payload);
+
       const created = res.data?.data || res.data;
-      setTasks([created, ...tasks]);
+
+      // Update UI immediately
+      setTasks((prev) => [created, ...prev]);
+
+      // Reset form
       setNewTask({
         title: "",
         description: "",
@@ -665,29 +673,46 @@ export default function QADashboard() {
         dueDate: "",
         status: "TODO",
       });
+
       setShowTaskForm(false);
+
+      toast.success("Task created successfully");
     } catch (err) {
-      console.error(err);
-      setTaskError("Failed to create task");
+      console.error("CREATE TASK ERROR:", err);
+
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        "Failed to create task";
+
+      setTaskError(message);
+
+      toast.error(message);
     } finally {
       setAddingTask(false);
     }
   };
-
   const handleUpdateTaskStatus = async (taskId, status) => {
     try {
-      await API.put(`/tasks/${taskId}`, { status });
-      setTasks(tasks.map((t) => (t._id === taskId ? { ...t, status } : t)));
+      await API.put(`/tasks/${taskId}`, {
+        status,
+      });
+
+      // Refresh from server so DONE tasks remain visible on QA dashboard
+      // (server now returns QA_TESTING + DONE tasks).
+      await fetchTasks();
+
+      toast.success("Task updated");
     } catch (err) {
-      console.error("Status update failed:", err);
+      console.error("STATUS UPDATE ERROR:", err);
+
+      toast.error(err?.response?.data?.message || "Failed to update task");
     }
   };
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", Ic: Icons.Dashboard },
-
     { id: "projects", label: "Projects", Ic: Icons.Projects },
-
     { id: "tasks", label: "My Tasks", Ic: Icons.Tasks },
     { id: "sprints", label: "Sprints", Ic: Icons.SprintBoardIcon },
     { id: "bugs", label: "Bug Reports", Ic: Icons.Bug },
@@ -856,366 +881,568 @@ export default function QADashboard() {
 
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
 
-
-{activeTab === "dashboard" && (
-  <div className="space-y-4 max-w-6xl"
-    style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}>
-
-    {/* ── Metric cards ──────────────────────────────────────────────── */}
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-      {[
-        {
-          label: "Assigned Projects",
-          value: counts.totalproject,
-          sub:   "overall projects",
-          Icon:  Icons.Folder,
-          dark:  true,
-        },
-        {
-          label: "Total Bugs",
-          value: counts.total,
-          sub:   "reported bugs",
-          Icon:  Icons.Bug,
-          warn:  counts.open > 0,
-        },
-        {
-          label: "Total Tasks",
-          value: taskCounts.total,
-          sub:   "assigned tasks",
-          Icon:  Icons.Tasks,
-        },
-        {
-          label: "Open Issues",
-          value: counts.open + counts.progress,
-          sub:   "need attention",
-          Icon:  Icons.Alert,
-          warn:  (counts.open + counts.progress) > 0,
-        },
-      ].map((card) => (
-        <div key={card.label}
-          className={`rounded-xl p-4 border shadow-sm ${card.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
-          <div className="flex items-center justify-between mb-2">
-            <p className={`text-[10px] font-bold uppercase tracking-widest ${card.dark ? "text-slate-400" : "text-slate-500"}`}>
-              {card.label}
-            </p>
-            <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-              card.dark ? "bg-slate-700 text-slate-300"
-              : card.warn ? "bg-red-50 text-red-500"
-              : "bg-slate-100 text-slate-500"
-            }`}>
-              <card.Icon/>
-            </div>
-          </div>
-          <p className={`text-3xl font-bold ${card.dark ? "text-white" : card.warn ? "text-red-600" : "text-slate-900"}`}>
-            {card.value}
-          </p>
-          <p className={`text-[11px] mt-0.5 ${card.dark ? "text-slate-400" : "text-slate-400"}`}>
-            {card.sub}
-          </p>
-        </div>
-      ))}
-    </div>
-
-    {/* ── Charts row ────────────────────────────────────────────────── */}
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-
-      {/* Bug Analytics */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-              <Icons.Bug/>
-            </div>
-            <p className="text-sm font-bold text-slate-800">Bug Analytics</p>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-            {counts.total} total
-          </span>
-        </div>
-        <div className="p-4 space-y-3.5">
-          {[
-            { label: "Open",        value: counts.open,                                         color: "#dc2626" },
-            { label: "In Progress", value: counts.progress,                                     color: "#3b82f6" },
-            { label: "Resolved",    value: counts.resolved,                                     color: "#059669" },
-            { label: "Won't Fix",   value: bugs.filter(b => b.status === "WONT_FIX").length,    color: "#94a3b8" },
-          ].map(item => {
-            const pct = counts.total > 0 ? Math.round((item.value / counts.total) * 100) : 0;
-            return (
-              <div key={item.label}>
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }}/>
-                    <p className="text-[11px] font-medium text-slate-600">{item.label}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-slate-400">{pct}%</span>
-                    <span className="text-[11px] font-bold text-slate-800 w-5 text-right">{item.value}</span>
-                  </div>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-100">
-                  <div className="h-1.5 rounded-full transition-all duration-700"
-                    style={{ width: `${pct}%`, backgroundColor: item.color }}/>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Task Analytics */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-              <Icons.Tasks/>
-            </div>
-            <p className="text-sm font-bold text-slate-800">Task Analytics</p>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-            {taskCounts.total} total
-          </span>
-        </div>
-        <div className="p-4 space-y-3.5">
-          {[
-            { label: "Todo",        value: tasks.filter(t => t.status === "TODO").length,        color: "#94a3b8" },
-            { label: "In Progress", value: tasks.filter(t => t.status === "IN_PROGRESS").length, color: "#3b82f6" },
-            { label: "QA Testing",  value: tasks.filter(t => t.status === "QA_TESTING").length,  color: "#7c3aed" },
-            { label: "Done",        value: tasks.filter(t => t.status === "DONE").length,        color: "#059669" },
-          ].map(item => {
-            const pct = taskCounts.total > 0 ? Math.round((item.value / taskCounts.total) * 100) : 0;
-            return (
-              <div key={item.label}>
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }}/>
-                    <p className="text-[11px] font-medium text-slate-600">{item.label}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-slate-400">{pct}%</span>
-                    <span className="text-[11px] font-bold text-slate-800 w-5 text-right">{item.value}</span>
-                  </div>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-100">
-                  <div className="h-1.5 rounded-full transition-all duration-700"
-                    style={{ width: `${pct}%`, backgroundColor: item.color }}/>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-
-    {/* ── Severity + Priority ───────────────────────────────────────── */}
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-
-      {/* Bugs by Severity */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center gap-2 px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-          <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-            <Icons.Alert/>
-          </div>
-          <p className="text-sm font-bold text-slate-800">Bugs by Severity</p>
-        </div>
-        <div className="p-4 space-y-2">
-          {Object.entries(SEVERITY).map(([key, cfg]) => {
-            const count = bugs.filter(b => b.severity === key).length;
-            const pct   = counts.total > 0 ? Math.round((count / counts.total) * 100) : 0;
-            const dotColor = {
-              CRITICAL: "#dc2626",
-              HIGH:     "#ea580c",
-              MEDIUM:   "#f59e0b",
-              LOW:      "#22c55e",
-            }[key] || "#94a3b8";
-            const badgeCls = {
-              CRITICAL: "bg-red-50 text-red-700 border-red-200",
-              HIGH:     "bg-orange-50 text-orange-700 border-orange-200",
-              MEDIUM:   "bg-amber-50 text-amber-700 border-amber-200",
-              LOW:      "bg-green-50 text-green-700 border-green-200",
-            }[key] || "bg-slate-50 text-slate-600 border-slate-200";
-
-            return (
-              <div key={key}
-                className="flex items-center gap-3 px-3 py-2.5 border border-slate-100 rounded-xl bg-slate-50/60 hover:bg-slate-50 transition">
-                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }}/>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badgeCls}`}>
-                  {cfg.label}
-                </span>
-                <div className="flex-1 bg-slate-200 rounded-full h-1.5 mx-1">
-                  <div className="h-1.5 rounded-full transition-all duration-700"
-                    style={{ width: `${pct}%`, backgroundColor: dotColor }}/>
-                </div>
-                <span className="text-[10px] text-slate-400 w-6 text-right">{pct}%</span>
-                <span className="text-xs font-bold text-slate-800 w-5 text-right">{count}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tasks by Priority */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center gap-2 px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-          <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-            <Icons.Tasks/>
-          </div>
-          <p className="text-sm font-bold text-slate-800">Tasks by Priority</p>
-        </div>
-        <div className="p-4 space-y-2">
-          {[
-            { key: "High",   dotColor: "#dc2626", badge: "bg-red-50 text-red-700 border-red-200"   },
-            { key: "Medium", dotColor: "#f59e0b", badge: "bg-amber-50 text-amber-700 border-amber-200" },
-            { key: "Low",    dotColor: "#22c55e", badge: "bg-green-50 text-green-700 border-green-200" },
-          ].map(({ key, dotColor, badge }) => {
-            const count = tasks.filter(t => t.priority === key || t.priority === key.toUpperCase()).length;
-            const pct   = taskCounts.total > 0 ? Math.round((count / taskCounts.total) * 100) : 0;
-            return (
-              <div key={key}
-                className="flex items-center gap-3 px-3 py-2.5 border border-slate-100 rounded-xl bg-slate-50/60 hover:bg-slate-50 transition">
-                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }}/>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badge}`}>{key}</span>
-                <div className="flex-1 bg-slate-200 rounded-full h-1.5 mx-1">
-                  <div className="h-1.5 rounded-full transition-all duration-700"
-                    style={{ width: `${pct}%`, backgroundColor: dotColor }}/>
-                </div>
-                <span className="text-[10px] text-slate-400 w-6 text-right">{pct}%</span>
-                <span className="text-xs font-bold text-slate-800 w-5 text-right">{count}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-
-    {/* ── Recent data ───────────────────────────────────────────────── */}
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-
-      {/* Recent Bugs */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-              <Icons.Bug/>
-            </div>
-            <p className="text-sm font-bold text-slate-800">Recent Bugs</p>
-          </div>
-          <button onClick={() => setActiveTab("bugs")}
-            className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition">
-            View all →
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="flex items-center justify-center py-10">
-            <div className="w-5 h-5 border-2 border-slate-200 border-t-slate-900 rounded-full animate-spin"/>
-          </div>
-        ) : bugs.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-400">No bugs yet</div>
-        ) : (
-          <div className="divide-y divide-slate-50">
-            {bugs.slice(0, 5).map(bug => {
-              const sevColor = {
-                CRITICAL: "#dc2626", HIGH: "#ea580c", MEDIUM: "#f59e0b", LOW: "#22c55e",
-              }[bug.severity] || "#94a3b8";
-              const statusBadge = {
-                OPEN:        "bg-red-50 text-red-700 border-red-200",
-                IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
-                RESOLVED:    "bg-emerald-50 text-emerald-700 border-emerald-200",
-                WONT_FIX:    "bg-slate-100 text-slate-600 border-slate-200",
-              }[bug.status] || "bg-slate-100 text-slate-600 border-slate-200";
-              return (
-                <div key={bug._id}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition group">
-                  <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: sevColor }}/>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 truncate">{bug.title}</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">
-                      {bug.createdAt
-                        ? new Date(bug.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-                        : ""}
+          {activeTab === "dashboard" && (
+            <div
+              className="space-y-4 max-w-6xl"
+              style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
+            >
+              {/* ── Metric cards ──────────────────────────────────────────────── */}
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                {[
+                  {
+                    label: "Assigned Projects",
+                    value: counts.totalproject,
+                    sub: "overall projects",
+                    Icon: Icons.Folder,
+                    dark: true,
+                  },
+                  {
+                    label: "Total Bugs",
+                    value: counts.total,
+                    sub: "reported bugs",
+                    Icon: Icons.Bug,
+                    warn: counts.open > 0,
+                  },
+                  {
+                    label: "Total Tasks",
+                    value: taskCounts.total,
+                    sub: "assigned tasks",
+                    Icon: Icons.Tasks,
+                  },
+                  {
+                    label: "Open Issues",
+                    value: counts.open + counts.progress,
+                    sub: "need attention",
+                    Icon: Icons.Alert,
+                    warn: counts.open + counts.progress > 0,
+                  },
+                ].map((card) => (
+                  <div
+                    key={card.label}
+                    className={`rounded-xl p-4 border shadow-sm ${card.dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <p
+                        className={`text-[10px] font-bold uppercase tracking-widest ${card.dark ? "text-slate-400" : "text-slate-500"}`}
+                      >
+                        {card.label}
+                      </p>
+                      <div
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                          card.dark
+                            ? "bg-slate-700 text-slate-300"
+                            : card.warn
+                              ? "bg-red-50 text-red-500"
+                              : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        <card.Icon />
+                      </div>
+                    </div>
+                    <p
+                      className={`text-3xl font-bold ${card.dark ? "text-white" : card.warn ? "text-red-600" : "text-slate-900"}`}
+                    >
+                      {card.value}
+                    </p>
+                    <p
+                      className={`text-[11px] mt-0.5 ${card.dark ? "text-slate-400" : "text-slate-400"}`}
+                    >
+                      {card.sub}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge}`}>
-                      {bug.status?.replace("_", " ")}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500 border border-slate-200 bg-slate-50 px-2 py-0.5 rounded">
-                      {bug.severity}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                ))}
+              </div>
 
-      {/* Recent Tasks */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-              <Icons.Tasks/>
-            </div>
-            <p className="text-sm font-bold text-slate-800">Recent Tasks</p>
-          </div>
-          <button onClick={() => setActiveTab("tasks")}
-            className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition">
-            View all →
-          </button>
-        </div>
-
-        {tasks.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-400">No tasks yet</div>
-        ) : (
-          <div className="divide-y divide-slate-50">
-            {tasks.slice(0, 5).map(task => {
-              const statusDot = {
-                DONE:        "bg-emerald-500",
-                IN_PROGRESS: "bg-blue-500",
-                QA_TESTING:  "bg-purple-500",
-                TODO:        "bg-slate-300",
-              }[task.status] || "bg-slate-300";
-              const priorityBadge = {
-                High:   "bg-red-50 text-red-700 border-red-200",
-                Medium: "bg-amber-50 text-amber-700 border-amber-200",
-                Low:    "bg-green-50 text-green-700 border-green-200",
-              }[task.priority] || "bg-slate-100 text-slate-600 border-slate-200";
-              const statusBadge = {
-                DONE:        "bg-emerald-50 text-emerald-700 border-emerald-200",
-                IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
-                QA_TESTING:  "bg-purple-50 text-purple-700 border-purple-200",
-                TODO:        "bg-slate-50 text-slate-600 border-slate-200",
-              }[task.status] || "bg-slate-50 text-slate-600 border-slate-200";
-              return (
-                <div key={task._id}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition">
-                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`}/>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 truncate">{task.title}</p>
-                    {task.dueDate && (
-                      <p className="text-[10px] text-slate-400 mt-0.5">
-                        Due {new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              {/* ── Charts row ────────────────────────────────────────────────── */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {/* Bug Analytics */}
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                        <Icons.Bug />
+                      </div>
+                      <p className="text-sm font-bold text-slate-800">
+                        Bug Analytics
                       </p>
-                    )}
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {counts.total} total
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge}`}>
-                      {task.status?.replace(/_/g, " ")}
-                    </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${priorityBadge}`}>
-                      {task.priority}
-                    </span>
+                  <div className="p-4 space-y-3.5">
+                    {[
+                      { label: "Open", value: counts.open, color: "#dc2626" },
+                      {
+                        label: "In Progress",
+                        value: counts.progress,
+                        color: "#3b82f6",
+                      },
+                      {
+                        label: "Resolved",
+                        value: counts.resolved,
+                        color: "#059669",
+                      },
+                      {
+                        label: "Won't Fix",
+                        value: bugs.filter((b) => b.status === "WONT_FIX")
+                          .length,
+                        color: "#94a3b8",
+                      },
+                    ].map((item) => {
+                      const pct =
+                        counts.total > 0
+                          ? Math.round((item.value / counts.total) * 100)
+                          : 0;
+                      return (
+                        <div key={item.label}>
+                          <div className="flex items-center justify-between mb-1">
+                            <div className="flex items-center gap-1.5">
+                              <div
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <p className="text-[11px] font-medium text-slate-600">
+                                {item.label}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-slate-400">
+                                {pct}%
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-800 w-5 text-right">
+                                {item.value}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-slate-100">
+                            <div
+                              className="h-1.5 rounded-full transition-all duration-700"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: item.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  </div>
-)}
+
+                {/* Task Analytics */}
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                        <Icons.Tasks />
+                      </div>
+                      <p className="text-sm font-bold text-slate-800">
+                        Task Analytics
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {taskCounts.total} total
+                    </span>
+                  </div>
+                  <div className="p-4 space-y-3.5">
+                    {[
+                      {
+                        label: "Todo",
+                        value: tasks.filter(
+                          (t) => normalizeStatus(t.status) === "TODO",
+                        ).length,
+                        color: "#94a3b8",
+                      },
+                      {
+                        label: "In Progress",
+                        value: tasks.filter(
+                          (t) => normalizeStatus(t.status) === "IN_PROGRESS",
+                        ).length,
+                        color: "#3b82f6",
+                      },
+                      {
+                        label: "QA Testing",
+                        value: tasks.filter(
+                          (t) => normalizeStatus(t.status) === "QA_TESTING",
+                        ).length,
+                        color: "#7c3aed",
+                      },
+                      {
+                        label: "Done",
+                        value: tasks.filter(
+                          (t) => normalizeStatus(t.status) === "DONE",
+                        ).length,
+                        color: "#059669",
+                      },
+                    ].map((item) => {
+                      const pct =
+                        taskCounts.total > 0
+                          ? Math.round((item.value / taskCounts.total) * 100)
+                          : 0;
+                      return (
+                        <div key={item.label}>
+                          <div className="flex items-center justify-between mb-1">
+                            <div className="flex items-center gap-1.5">
+                              <div
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <p className="text-[11px] font-medium text-slate-600">
+                                {item.label}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-slate-400">
+                                {pct}%
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-800 w-5 text-right">
+                                {item.value}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-slate-100">
+                            <div
+                              className="h-1.5 rounded-full transition-all duration-700"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: item.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Severity + Priority ───────────────────────────────────────── */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {/* Bugs by Severity */}
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                  <div className="flex items-center gap-2 px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                      <Icons.Alert />
+                    </div>
+                    <p className="text-sm font-bold text-slate-800">
+                      Bugs by Severity
+                    </p>
+                  </div>
+                  <div className="p-4 space-y-2">
+                    {Object.entries(SEVERITY).map(([key, cfg]) => {
+                      const count = bugs.filter(
+                        (b) => b.severity === key,
+                      ).length;
+                      const pct =
+                        counts.total > 0
+                          ? Math.round((count / counts.total) * 100)
+                          : 0;
+                      const dotColor =
+                        {
+                          CRITICAL: "#dc2626",
+                          HIGH: "#ea580c",
+                          MEDIUM: "#f59e0b",
+                          LOW: "#22c55e",
+                        }[key] || "#94a3b8";
+                      const badgeCls =
+                        {
+                          CRITICAL: "bg-red-50 text-red-700 border-red-200",
+                          HIGH: "bg-orange-50 text-orange-700 border-orange-200",
+                          MEDIUM: "bg-amber-50 text-amber-700 border-amber-200",
+                          LOW: "bg-green-50 text-green-700 border-green-200",
+                        }[key] || "bg-slate-50 text-slate-600 border-slate-200";
+
+                      return (
+                        <div
+                          key={key}
+                          className="flex items-center gap-3 px-3 py-2.5 border border-slate-100 rounded-xl bg-slate-50/60 hover:bg-slate-50 transition"
+                        >
+                          <div
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: dotColor }}
+                          />
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badgeCls}`}
+                          >
+                            {cfg.label}
+                          </span>
+                          <div className="flex-1 bg-slate-200 rounded-full h-1.5 mx-1">
+                            <div
+                              className="h-1.5 rounded-full transition-all duration-700"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: dotColor,
+                              }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-slate-400 w-6 text-right">
+                            {pct}%
+                          </span>
+                          <span className="text-xs font-bold text-slate-800 w-5 text-right">
+                            {count}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Tasks by Priority */}
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                  <div className="flex items-center gap-2 px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                      <Icons.Tasks />
+                    </div>
+                    <p className="text-sm font-bold text-slate-800">
+                      Tasks by Priority
+                    </p>
+                  </div>
+                  <div className="p-4 space-y-2">
+                    {[
+                      {
+                        key: "High",
+                        dotColor: "#dc2626",
+                        badge: "bg-red-50 text-red-700 border-red-200",
+                      },
+                      {
+                        key: "Medium",
+                        dotColor: "#f59e0b",
+                        badge: "bg-amber-50 text-amber-700 border-amber-200",
+                      },
+                      {
+                        key: "Low",
+                        dotColor: "#22c55e",
+                        badge: "bg-green-50 text-green-700 border-green-200",
+                      },
+                    ].map(({ key, dotColor, badge }) => {
+                      const count = tasks.filter(
+                        (t) =>
+                          t.priority === key ||
+                          t.priority === key.toUpperCase(),
+                      ).length;
+                      const pct =
+                        taskCounts.total > 0
+                          ? Math.round((count / taskCounts.total) * 100)
+                          : 0;
+                      return (
+                        <div
+                          key={key}
+                          className="flex items-center gap-3 px-3 py-2.5 border border-slate-100 rounded-xl bg-slate-50/60 hover:bg-slate-50 transition"
+                        >
+                          <div
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: dotColor }}
+                          />
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badge}`}
+                          >
+                            {key}
+                          </span>
+                          <div className="flex-1 bg-slate-200 rounded-full h-1.5 mx-1">
+                            <div
+                              className="h-1.5 rounded-full transition-all duration-700"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: dotColor,
+                              }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-slate-400 w-6 text-right">
+                            {pct}%
+                          </span>
+                          <span className="text-xs font-bold text-slate-800 w-5 text-right">
+                            {count}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Recent data ───────────────────────────────────────────────── */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {/* Recent Bugs */}
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                        <Icons.Bug />
+                      </div>
+                      <p className="text-sm font-bold text-slate-800">
+                        Recent Bugs
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab("bugs")}
+                      className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition"
+                    >
+                      View all →
+                    </button>
+                  </div>
+
+                  {loading ? (
+                    <div className="flex items-center justify-center py-10">
+                      <div className="w-5 h-5 border-2 border-slate-200 border-t-slate-900 rounded-full animate-spin" />
+                    </div>
+                  ) : bugs.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-400">
+                      No bugs yet
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-50">
+                      {bugs.slice(0, 5).map((bug) => {
+                        const sevColor =
+                          {
+                            CRITICAL: "#dc2626",
+                            HIGH: "#ea580c",
+                            MEDIUM: "#f59e0b",
+                            LOW: "#22c55e",
+                          }[bug.severity] || "#94a3b8";
+                        const statusBadge =
+                          {
+                            OPEN: "bg-red-50 text-red-700 border-red-200",
+                            IN_PROGRESS:
+                              "bg-blue-50 text-blue-700 border-blue-200",
+                            RESOLVED:
+                              "bg-emerald-50 text-emerald-700 border-emerald-200",
+                            WONT_FIX:
+                              "bg-slate-100 text-slate-600 border-slate-200",
+                          }[bug.status] ||
+                          "bg-slate-100 text-slate-600 border-slate-200";
+                        return (
+                          <div
+                            key={bug._id}
+                            className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition group"
+                          >
+                            <div
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: sevColor }}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">
+                                {bug.title}
+                              </p>
+                              <p className="text-[10px] text-slate-400 mt-0.5">
+                                {bug.createdAt
+                                  ? new Date(bug.createdAt).toLocaleDateString(
+                                      "en-US",
+                                      { month: "short", day: "numeric" },
+                                    )
+                                  : ""}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge}`}
+                              >
+                                {bug.status?.replace("_", " ")}
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-500 border border-slate-200 bg-slate-50 px-2 py-0.5 rounded">
+                                {bug.severity}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Recent Tasks */}
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                        <Icons.Tasks />
+                      </div>
+                      <p className="text-sm font-bold text-slate-800">
+                        Recent Tasks
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab("tasks")}
+                      className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition"
+                    >
+                      View all →
+                    </button>
+                  </div>
+
+                  {tasks.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-400">
+                      No tasks yet
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-50">
+                      {tasks.slice(0, 5).map((task) => {
+                        const statusDot =
+                          normalizeStatus(task.status) === "DONE"
+                            ? "bg-emerald-500"
+                            : normalizeStatus(task.status) === "IN_PROGRESS"
+                              ? "bg-blue-500"
+                              : normalizeStatus(task.status) === "QA_TESTING"
+                                ? "bg-purple-500"
+                                : "bg-slate-300";
+                        const priorityBadge =
+                          {
+                            High: "bg-red-50 text-red-700 border-red-200",
+                            Medium:
+                              "bg-amber-50 text-amber-700 border-amber-200",
+                            Low: "bg-green-50 text-green-700 border-green-200",
+                          }[task.priority] ||
+                          "bg-slate-100 text-slate-600 border-slate-200";
+                        const statusBadge =
+                          normalizeStatus(task.status) === "DONE"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : normalizeStatus(task.status) === "IN_PROGRESS"
+                              ? "bg-blue-50 text-blue-700 border-blue-200"
+                              : normalizeStatus(task.status) === "QA_TESTING"
+                                ? "bg-purple-50 text-purple-700 border-purple-200"
+                                : "bg-slate-50 text-slate-600 border-slate-200";
+                        return (
+                          <div
+                            key={task._id}
+                            className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition"
+                          >
+                            <div
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">
+                                {task.title}
+                              </p>
+                              {task.dueDate && (
+                                <p className="text-[10px] text-slate-400 mt-0.5">
+                                  Due{" "}
+                                  {new Date(task.dueDate).toLocaleDateString(
+                                    "en-US",
+                                    { month: "short", day: "numeric" },
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge}`}
+                              >
+                                {task.status?.replace(/_/g, " ")}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded border ${priorityBadge}`}
+                              >
+                                {task.priority}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {/* ── BUG REPORTS ────────────────────────────────────────────── */}
           {activeTab === "bugs" && (
             <div className="max-w-5xl space-y-4">
@@ -1826,11 +2053,11 @@ export default function QADashboard() {
 
           {/* ── MY TASKS TAB ───────────────────────────────────────────────── */}
           {activeTab === "tasks" && (
-            <div className="max-w-7xl space-y-3">
+            <div className="max-w-7xl space-y-1">
               {/* ================================================= */}
               {/* TOP HEADER */}
               {/* ================================================= */}
-              <div className="flex items-center justify-between rounded-2xl   px-2 py-2">
+              <div className="flex items-center justify-between rounded-2xl   px-1 py-1">
                 {/* Left */}
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-white">
@@ -1876,7 +2103,7 @@ export default function QADashboard() {
                 </div>
               </div>
               {/* Summary Cards */}
-              <div className="mt-3 grid grid-cols-4 gap-2">
+              <div className="mt-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                 {[
                   {
                     label: "Total",
@@ -1884,73 +2111,109 @@ export default function QADashboard() {
                     icon: <Icons.Tasks />,
                     bg: "bg-slate-900",
                     text: "text-white",
-                    sub: "All Tasks",
+
+                    iconBg: "bg-white/10",
                   },
 
                   {
                     label: "Todo",
-                    value: tasks.filter((t) => t.status === "TODO").length,
+                    value: tasks.filter(
+                      (t) => normalizeStatus(t.status) === "TODO",
+                    ).length,
                     icon: <Icons.Alert />,
-                    bg: "bg-slate-100",
+                    bg: "bg-slate-50",
                     text: "text-slate-800",
-                    sub: "Pending",
+
+                    iconBg: "bg-slate-200",
                   },
 
                   {
                     label: "Progress",
-                    value: tasks.filter((t) => t.status === "IN_PROGRESS")
-                      .length,
+                    value: tasks.filter(
+                      (t) => normalizeStatus(t.status) === "IN_PROGRESS",
+                    ).length,
                     icon: <Icons.Refresh />,
                     bg: "bg-blue-50",
                     text: "text-blue-700",
-                    sub: "Active",
+
+                    iconBg: "bg-blue-100",
+                  },
+
+                  {
+                    label: "QA",
+                    value: tasks.filter(
+                      (t) => normalizeStatus(t.status) === "QA_TESTING",
+                    ).length,
+                    icon: <Icons.Edit />,
+                    bg: "bg-purple-50",
+                    text: "text-purple-700",
+
+                    iconBg: "bg-purple-100",
                   },
 
                   {
                     label: "Done",
-                    value: tasks.filter((t) => t.status === "DONE").length,
+                    value: tasks.filter(
+                      (t) => normalizeStatus(t.status) === "DONE",
+                    ).length,
                     icon: <Icons.Check />,
                     bg: "bg-emerald-50",
                     text: "text-emerald-700",
-                    sub: "Completed",
+
+                    iconBg: "bg-emerald-100",
                   },
                 ].map((item, i) => (
                   <div
                     key={i}
-                    className={`${item.bg} ${item.text} rounded-xl border border-slate-200 px-2 py-2 `}
+                    className={`
+        ${item.bg} ${item.text}
+        rounded-lg border border-slate-200
+        px-3 py-2.5
+        flex items-center justify-between
+        min-w-0
+        
+        
+      `}
                   >
-                    {/* Top */}
-                    <div className="flex items-center justify-between">
-                      {/* Label */}
-                      <span
-                        className={`text-[10px] font-semibold uppercase tracking-wide ${
+                    {/* Left */}
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[10px] font-bold uppercase tracking-wide ${
                           item.label === "Total"
                             ? "text-slate-300"
-                            : "opacity-70"
+                            : "opacity-60"
                         }`}
                       >
                         {item.label}
-                      </span>
+                      </p>
 
-                      {/* Icon */}
-                      <div className="opacity-80">{item.icon}</div>
+                      <div className="flex items-end gap-1 mt-1">
+                        <h3 className="text-lg font-bold leading-none">
+                          {item.value}
+                        </h3>
+
+                        <span
+                          className={`text-[10px] pb-0.5 ${
+                            item.label === "Total"
+                              ? "text-slate-400"
+                              : "opacity-70"
+                          }`}
+                        >
+                          {item.sub}
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Value */}
-                    <div className="mt-2 flex items-end justify-between">
-                      <h3 className="text-xl font-bold leading-none">
-                        {item.value}
-                      </h3>
-
-                      <span
-                        className={`text-[10px] font-medium ${
-                          item.label === "Total"
-                            ? "text-slate-400"
-                            : "opacity-70"
-                        }`}
-                      >
-                        {item.sub}
-                      </span>
+                    {/* Right Icon */}
+                    <div
+                      className={`
+          h-8 w-8 rounded-xl
+          flex items-center justify-center
+          ${item.iconBg}
+          shrink-0
+        `}
+                    >
+                      {item.icon}
                     </div>
                   </div>
                 ))}
@@ -1958,49 +2221,72 @@ export default function QADashboard() {
               {/* ================================================= */}
               {/* FILTER TOOLBAR */}
               {/* ================================================= */}
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2">
                 {/* Search */}
-                <div className="relative min-w-[240px] flex-1">
+                <div className="relative min-w-[220px] flex-1">
                   <input
                     type="text"
                     placeholder="Search task, project, user..."
                     value={taskSearch}
                     onChange={(e) => setTaskSearch(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:bg-white focus:outline-none"
+                    className="
+        h-9 w-full rounded-xl
+        border border-slate-200
+        bg-slate-50
+        pl-9 pr-3
+        text-xs font-medium text-slate-700
+        placeholder:text-slate-400
+        focus:border-slate-300
+        focus:bg-white
+        focus:outline-none
+      "
                   />
 
-                  <div className="absolute left-3 top-3 text-slate-400">
+                  <div className="absolute left-3 top-2.5 scale-90 text-slate-400">
                     <Icons.Search />
                   </div>
                 </div>
 
                 {/* Status */}
                 <select
-                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none"
+                  className="
+      h-9 min-w-[120px]
+      rounded-xl
+      border border-slate-200
+      bg-slate-50
+      px-3
+      text-xs font-semibold text-slate-700
+      focus:outline-none
+      focus:border-slate-300
+    "
                   value={filterTaskStatus}
                   onChange={(e) => setFilterTaskStatus(e.target.value)}
                 >
                   <option value="ALL">All Status</option>
-
                   <option value="TODO">Todo</option>
-
-                  <option value="IN_PROGRESS">In Progress</option>
-
+                  <option value="IN_PROGRESS">Progress</option>
+                  <option value="QA_TESTING">QA Testing</option>
                   <option value="DONE">Done</option>
                 </select>
 
                 {/* Priority */}
                 <select
-                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none"
+                  className="
+      h-9 min-w-[120px]
+      rounded-xl
+      border border-slate-200
+      bg-slate-50
+      px-3
+      text-xs font-semibold text-slate-700
+      focus:outline-none
+      focus:border-slate-300
+    "
                   value={filterPriority}
                   onChange={(e) => setFilterPriority(e.target.value)}
                 >
                   <option value="ALL">All Priority</option>
-
                   <option value="Low">Low</option>
-
                   <option value="Medium">Medium</option>
-
                   <option value="High">High</option>
                 </select>
 
@@ -2014,9 +2300,20 @@ export default function QADashboard() {
                       setFilterPriority("ALL");
                       setTaskSearch("");
                     }}
-                    className="flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+                    className="
+        flex h-9 items-center gap-1.5
+        rounded-xl
+        border border-slate-200
+        bg-slate-50
+        px-3
+        text-xs font-semibold text-slate-600
+        transition
+        hover:bg-slate-100
+      "
                   >
-                    <Icons.X />
+                    <div className="scale-75">
+                      <Icons.X />
+                    </div>
                     Clear
                   </button>
                 )}
@@ -2075,6 +2372,10 @@ export default function QADashboard() {
                           <th className="w-[12%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
                             Due
                           </th>
+
+                          {/* <th className="w-[15%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Assignees
+                          </th> */}
 
                           <th className="w-[15%] px-2 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
                             Status
@@ -2237,6 +2538,35 @@ export default function QADashboard() {
                                 </div>
                               </td>
 
+                              {/* ASSIGNEES */}
+                              {/* <td className="px-2 py-3 align-top">
+                                <div className="space-y-1">
+                                  {(task.assignees || []).length > 0 ? (
+                                    (task.assignees || [])
+                                      .slice(0, 3)
+                                      .map((a, idx) => (
+                                        <p
+                                          key={idx}
+                                          className="text-[10px] text-slate-700 font-medium truncate"
+                                        >
+                                          {typeof a === "object"
+                                            ? a.name || a.email
+                                            : a}
+                                        </p>
+                                      ))
+                                  ) : (
+                                    <p className="text-[10px] text-slate-400">
+                                      Unassigned
+                                    </p>
+                                  )}
+                                  {(task.assignees || []).length > 3 && (
+                                    <p className="text-[9px] text-slate-400">
+                                      +{(task.assignees || []).length - 3} more
+                                    </p>
+                                  )}
+                                </div>
+                              </td> */}
+
                               {/* STATUS */}
                               <td className="px-2 py-3">
                                 <div className="scale-[0.92] origin-left">
@@ -2318,9 +2648,18 @@ export default function QADashboard() {
             newComment={newTaskComment}
             onNewCommentChange={setNewTaskComment}
             isLoading={taskLoading || commentLoading}
-            getProjectName={(id) =>
-              projects.find((p) => p._id === id)?.name || "Unknown"
-            }
+            getProjectName={(project) => {
+              // populated object
+              if (typeof project === "object" && project?.name) {
+                return project.name;
+              }
+
+              // normal objectId
+              return (
+                projects.find((p) => p._id?.toString() === project?.toString())
+                  ?.name || "Unknown Project"
+              );
+            }}
             getAssigneeName={(a) => (typeof a === "object" ? a.name : "User")}
           />
 

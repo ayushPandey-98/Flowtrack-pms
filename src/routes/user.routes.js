@@ -2,7 +2,10 @@ import express from "express";
 import User from "../models/userModel.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
-import { isTrustedDomain, getAutoApprovalDetails } from "../utils/domainHelper.js";
+import {
+  isTrustedDomain,
+  getAutoApprovalDetails,
+} from "../utils/domainHelper.js";
 
 const router = express.Router();
 
@@ -19,15 +22,12 @@ router.get("/", protect, async (req, res) => {
     if (["ADMIN", "HR", "PM", "DEVELOPER", "QA"].includes(req.user.role)) {
       users = await User.find().select("-password");
     } else {
-      return res
-        .status(403)
-        .json({
-          message:
-            "Access denied - Insufficient permissions to view users",
-        });
+      return res.status(403).json({
+        message: "Access denied - Insufficient permissions to view users",
+      });
     }
 
-    res.json(users);
+    res.json({ success: true, data: users });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -45,11 +45,11 @@ router.post("/", protect, allowRoles("HR"), async (req, res) => {
       email,
       password,
       role,
-      ...(isTrustedDomain(email) ? getAutoApprovalDetails() : { approvalStatus: "Pending" })
+      ...(isTrustedDomain(email)
+        ? getAutoApprovalDetails()
+        : { approvalStatus: "Pending" }),
     };
     const user = await User.create(userData);
-
-   
 
     res.json(userData);
   } catch (err) {
@@ -64,7 +64,7 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
   try {
     const { name, email, role, password } = req.body;
     const user = await User.findById(req.params.id);
-    
+
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -74,7 +74,8 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
       return res.status(400).json({ message: "Invalid role" });
     }
 
-    const hasChanges = name !== user.name || email !== user.email || role !== user.role;
+    const hasChanges =
+      name !== user.name || email !== user.email || role !== user.role;
     if (hasChanges) {
       // Track edits
       user.isEdited = true;
@@ -86,37 +87,39 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
     user.email = email || user.email;
     user.role = role || user.role;
     if (password) user.password = password;
-    
+
     const updatedUser = await user.save();
-    
+
     // Sanitize response
     const userResponse = updatedUser.toObject();
     delete userResponse.password;
 
     res.json({
       message: "User updated successfully",
-      user: userResponse
+      user: userResponse,
     });
   } catch (err) {
-    console.error('User update error:', err); // For debugging
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ 
-        message: 'Validation failed', 
-        errors: Object.values(err.errors).map(e => e.message)
+    console.error("User update error:", err); // For debugging
+    if (err.name === "ValidationError") {
+      return res.status(400).json({
+        message: "Validation failed",
+        errors: Object.values(err.errors).map((e) => e.message),
       });
     }
     if (err.code === 11000) {
-      return res.status(400).json({ 
-        message: 'Duplicate field value entered' 
+      return res.status(400).json({
+        message: "Duplicate field value entered",
       });
     }
-    res.status(500).json({ 
-      message: 'Server error during update',
-      error: process.env.NODE_ENV === 'development' ? err.message : 'Internal server error'
+    res.status(500).json({
+      message: "Server error during update",
+      error:
+        process.env.NODE_ENV === "development"
+          ? err.message
+          : "Internal server error",
     });
   }
 });
-
 
 /**
  * DELETE USER (HR only)

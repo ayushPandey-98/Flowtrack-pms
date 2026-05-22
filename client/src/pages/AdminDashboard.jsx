@@ -15,6 +15,7 @@ import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
 import { ROLE_SETTINGS_CONFIG } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
+
 import {
   getActivityClass,
   getActivityLabel,
@@ -163,42 +164,38 @@ export default function AdminDashboard() {
     window.history.replaceState(null, "", window.location.href);
   }, []);
 
+  const fetchStats = async () => {
+    try {
+      setLoading(true);
+
+      const [projectRes, employeeRes, summaryRes, bugRes] = await Promise.all([
+        API.get("/projects").catch(() => ({ data: [] })),
+        API.get("/users").catch(() => ({ data: { data: [] } })),
+        API.get("/tasks/summary").catch(() => ({ data: {} })),
+        API.get("/bugs").catch(() => ({ data: [] })),
+      ]);
+
+      const projects = projectRes.data?.data || projectRes.data || [];
+      const employees = employeeRes.data?.data ?? employeeRes.data ?? [];
+      const taskSummary = summaryRes.data?.data || summaryRes.data || {};
+      const bugs = bugRes.data?.data || bugRes.data || [];
+
+      setStats({
+        projects: Array.isArray(projects) ? projects : [],
+        employees: Array.isArray(employees) ? employees : [],
+        tasks: [],
+        taskSummary,
+        bugs: Array.isArray(bugs) ? bugs : [],
+      });
+    } catch (err) {
+      console.error("Error fetching stats:", err);
+    } finally {
+      setLoading(false);
+      setMetricsLoading(false);
+    }
+  };
+  // metricsLoading will be turned off in finally above
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setLoading(true);
-        const [projectRes, employeeRes, summaryRes, bugRes] = await Promise.all(
-          [
-            API.get("/projects").catch(() => ({ data: [] })),
-            API.get("/users").catch(() => ({ data: [] })),
-            // Keep dashboard payload light: do NOT load /tasks list here.
-            // Summary is enough for counts.
-            API.get("/tasks/summary").catch(() => ({ data: {} })),
-            API.get("/bugs").catch(() => ({ data: [] })),
-          ],
-        );
-
-        const projects = projectRes.data?.data || projectRes.data || [];
-        const employees = employeeRes.data?.data || employeeRes.data || [];
-        const taskSummary = summaryRes.data?.data || summaryRes.data || {};
-        const bugs = bugRes.data?.data || bugRes.data || [];
-
-        // taskRes removed -> tasks will be filled later by TasksPage when opened.
-        setStats({
-          projects: Array.isArray(projects) ? projects : [],
-          employees: Array.isArray(employees) ? employees : [],
-          tasks: [],
-          taskSummary,
-          bugs: Array.isArray(bugs) ? bugs : [],
-        });
-      } catch (err) {
-        console.error("Error fetching stats:", err);
-      } finally {
-        setLoading(false);
-        setMetricsLoading(false);
-      }
-    };
-    // metricsLoading will be turned off in finally above
     fetchStats();
   }, []);
 
@@ -1496,7 +1493,8 @@ export default function AdminDashboard() {
           )}
 
           {/* ── TASKS TAB ───────────────────────────────────────────────── */}
-          {activeTab === "tasks" && <TasksPage />}
+          {/* {activeTab === "tasks" && <TasksPage />} */}
+          {activeTab === "tasks" && <TasksPage onTaskUpdated={fetchStats} />}
           {/* ── BUGS TAB ────────────────────────────────────────────────── */}
 
           {activeTab === "bugs" && (

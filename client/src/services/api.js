@@ -1,12 +1,93 @@
 import axios from "axios";
 export { projectAPI } from "./projectApi.js";
 
-// ✅ Create axios instance
 export const API = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL}/api`, // Backend server port
+  baseURL: `${import.meta.env.VITE_API_URL}/api`,
 });
 
-// ✅ Request Interceptor - Add token to all requests
+const GET_CACHE_TTL = 15000;
+const getCache = new Map();
+const inFlightGets = new Map();
+
+const stableStringify = (value) => {
+  if (!value || typeof value !== "object") return String(value ?? "");
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+
+  return `{${Object.keys(value)
+    .sort()
+    .map((key) => `${key}:${stableStringify(value[key])}`)
+    .join(",")}}`;
+};
+
+const cloneData = (data) => {
+  if (data === undefined || data === null) return data;
+  if (typeof structuredClone === "function") return structuredClone(data);
+  return JSON.parse(JSON.stringify(data));
+};
+
+const cloneResponse = (response) => ({
+  ...response,
+  data: cloneData(response.data),
+});
+
+const getCacheKey = (url, config = {}) => {
+  const token = localStorage.getItem("token") || "";
+  return [
+    token,
+    config.baseURL || API.defaults.baseURL || "",
+    url,
+    stableStringify(config.params),
+  ].join("|");
+};
+
+export const clearApiGetCache = () => {
+  getCache.clear();
+  inFlightGets.clear();
+};
+
+const originalGet = API.get.bind(API);
+API.get = (url, config = {}) => {
+  const shouldCache = config.cache !== false && config.noCache !== true;
+
+  if (!shouldCache) {
+    return originalGet(url, config);
+  }
+
+  const key = getCacheKey(url, config);
+  const cached = getCache.get(key);
+
+  if (cached && Date.now() - cached.timestamp < GET_CACHE_TTL) {
+    return Promise.resolve(cloneResponse(cached.response));
+  }
+
+  const inFlight = inFlightGets.get(key);
+  if (inFlight) return inFlight.then(cloneResponse);
+
+  const request = originalGet(url, config)
+    .then((response) => {
+      getCache.set(key, {
+        timestamp: Date.now(),
+        response: cloneResponse(response),
+      });
+      return response;
+    })
+    .finally(() => {
+      inFlightGets.delete(key);
+    });
+
+  inFlightGets.set(key, request);
+  return request.then(cloneResponse);
+};
+
+["post", "put", "patch", "delete"].forEach((method) => {
+  const originalMethod = API[method].bind(API);
+  API[method] = (...args) =>
+    originalMethod(...args).then((response) => {
+      clearApiGetCache();
+      return response;
+    });
+});
+
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
@@ -20,23 +101,20 @@ API.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// ✅ Response Interceptor - Handle auth errors (logout only on specific routes)
 API.interceptors.response.use(
   (response) => response,
   (error) => {
-    // 🆕 Only logout for LOGIN/REGISTER endpoints, not data fetches
-    const unauthorizedPaths = ['/auth/login', '/auth/register', '/auth/azure'];
-    const isAuthRoute = unauthorizedPaths.some(path => 
-      error.config?.url?.includes(path)
+    const unauthorizedPaths = ["/auth/login", "/auth/register", "/auth/azure"];
+    const isAuthRoute = unauthorizedPaths.some((path) =>
+      error.config?.url?.includes(path),
     );
-    
+
     if (error.response?.status === 401 && isAuthRoute) {
-      console.log('🔐 Auth route 401 - clearing storage');
+      console.log("Auth route 401 - clearing storage");
       localStorage.clear();
       window.location.href = "/";
     } else if (error.response?.status === 401) {
-      console.warn('⚠️ 401 on data route - token stale, refreshing auth context');
-      // Let AuthContext handle gracefully (no auto-logout)
+      console.warn("401 on data route - token stale, refreshing auth context");
     }
 
     return Promise.reject(error);
@@ -66,9 +144,10 @@ export const updateUser = (id, data) => API.put(`/users/${id}`, data);
 export const deleteUser = (id) => API.delete(`/users/${id}`);
 
 // Microsoft Login Tracking APIs
-export const getMicrosoftLoginLogs = () => API.get("/auth/microsoft-login-logs");
-export const getMicrosoftLoginErrors = () => API.get("/auth/microsoft-login-errors");
+export const getMicrosoftLoginLogs = () =>
+  API.get("/auth/microsoft-login-logs");
+export const getMicrosoftLoginErrors = () =>
+  API.get("/auth/microsoft-login-errors");
 
 // Notification API
-export { notificationAPI } from './notificationApi.js';
-
+export { notificationAPI } from "./notificationApi.js";

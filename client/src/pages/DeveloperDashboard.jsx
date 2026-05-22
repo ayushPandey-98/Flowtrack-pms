@@ -17,6 +17,7 @@ import {
   ROLE_SETTINGS_CONFIG,
 } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
+import QaAssignModal from "../components/QaAssignModal";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ completed, total }) {
@@ -180,6 +181,11 @@ export default function DeveloperDashboard() {
 
   const [filterPriority, setFilterPriority] = useState("ALL");
 
+  // QA assign modal
+  const [showQaAssignModal, setShowQaAssignModal] = useState(false);
+  const [qaAssignTask, setQaAssignTask] = useState(null);
+  const [qaAssignSuccess, setQaAssignSuccess] = useState(null);
+
   // StatusSelect component for Developer
   const StatusSelect = ({ value, onChange, task }) => {
     const colors = {
@@ -194,6 +200,8 @@ export default function DeveloperDashboard() {
     // For self-created tasks, allow all statuses
     const isSelfCreated =
       task?.createdBy?._id === user?._id || task?.createdBy === user?._id;
+
+      
     const isDone = value === "DONE";
     const options = isSelfCreated
       ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
@@ -273,7 +281,40 @@ export default function DeveloperDashboard() {
     );
   };
 
-  const handleStatusChange = async (taskId, newStatus) => {
+  const refreshMyTasks = async () => {
+    try {
+      setLoading(true);
+      const tasksRes = await API.get("/tasks");
+      const allTasks = tasksRes.data?.data || tasksRes.data || [];
+
+      const employeeTasks = allTasks.filter((task) => {
+        const assigneeIds =
+          task.assignees?.map((a) => (typeof a === "object" ? a._id : a)) || [];
+
+        const createdById =
+          typeof task.createdBy === "object"
+            ? task.createdBy?._id
+            : task.createdBy;
+
+        return assigneeIds.includes(user?._id) || createdById === user?._id;
+      });
+
+      setTasks(employeeTasks);
+    } catch (err) {
+      console.error("Failed to refresh tasks:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (taskId, newStatus, task) => {
+    // If moving to QA_TESTING, require QA assignment flow
+    if (newStatus === "QA_TESTING") {
+      setQaAssignTask(task);
+      setShowQaAssignModal(true);
+      return;
+    }
+
     try {
       setUpdatingTask(taskId);
       await API.put(`/tasks/${taskId}`, { status: newStatus });
@@ -1373,6 +1414,7 @@ export default function DeveloperDashboard() {
                                             handleStatusChange(
                                               task._id,
                                               newStatus,
+                                              task,
                                             )
                                           }
                                           task={task}
@@ -1456,6 +1498,29 @@ export default function DeveloperDashboard() {
                 }}
                 userProjects={userProjects}
                 editingTask={selectedTask}
+              />
+
+              {/* QA Assign Modal */}
+              <QaAssignModal
+                isOpen={showQaAssignModal}
+                onClose={() => {
+                  setShowQaAssignModal(false);
+                  setQaAssignTask(null);
+                  setQaAssignSuccess(null);
+                }}
+                task={qaAssignTask}
+                onAssigned={(updatedTask) => {
+                  setQaAssignSuccess(updatedTask);
+
+                  // Close modal and refresh developer list
+                  setShowQaAssignModal(false);
+                  setQaAssignTask(null);
+                  setQaAssignSuccess(updatedTask);
+
+                  refreshMyTasks();
+
+                  toast.success("Task moved to QA Testing");
+                }}
               />
             </>
           )}

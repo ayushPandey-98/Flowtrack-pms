@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import { useParams } from "react-router-dom";
 import CloneProjectModal from "../components/CloneProjectModal.jsx";
+import CreateTaskModal from "../components/CreateTaskModal";
 
 import Icons from "../components/Icons.jsx";
 
@@ -130,10 +131,7 @@ function Field({ label, children }) {
 }
 
 // ── Inline status select ──────────────────────────────────────────────────────
-function StatusSelect({
-  value,
-  onChange,
-}) {
+function StatusSelect({ value, onChange }) {
   return (
     <div className="relative w-[110px]">
       {/* Status Dot */}
@@ -153,9 +151,7 @@ function StatusSelect({
 
       <select
         value={value}
-        onChange={(e) =>
-          onChange(e.target.value)
-        }
+        onChange={(e) => onChange(e.target.value)}
         className={`
           h-7 w-full appearance-none rounded-lg border
           pl-5 pr-6 text-[10px] font-semibold
@@ -174,21 +170,13 @@ function StatusSelect({
           }
         `}
       >
-        <option value="TODO">
-          Todo
-        </option>
+        <option value="TODO">Todo</option>
 
-        <option value="IN_PROGRESS">
-          Progress
-        </option>
+        <option value="IN_PROGRESS">In Progress</option>
 
-        <option value="QA_TESTING">
-          QA Test
-        </option>
+        <option value="QA_TESTING">QA Testing</option>
 
-        <option value="DONE">
-          Done
-        </option>
+        <option value="DONE">Done</option>
       </select>
 
       {/* Chevron */}
@@ -223,12 +211,27 @@ function roleColor(role) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+const PROJECT_TASKS_PAGE_SIZE = 20;
+
 export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   const { user } = useAuth();
   const { projectId } = useParams();
 
   const [project, setProject] = useState(initialProject || null);
-  const [tasks, setTasks] = useState(initialProject?.tasks || []);
+  const [tasks, setTasks] = useState(
+    initialProject?.tasks?.slice(0, PROJECT_TASKS_PAGE_SIZE) || [],
+  );
+  const [tasksLoading, setTasksLoading] = useState(false);
+  const [taskPagination, setTaskPagination] = useState({
+    page: 1,
+    limit: PROJECT_TASKS_PAGE_SIZE,
+    pages: Math.max(
+      Math.ceil((initialProject?.tasks?.length || 0) / PROJECT_TASKS_PAGE_SIZE),
+      1,
+    ),
+    total: initialProject?.tasks?.length || 0,
+  });
+  const [taskSummary, setTaskSummary] = useState(null);
   const [activeTab, setActiveTab] = useState("tasks");
   const [loading, setLoading] = useState(!initialProject);
   const [projectLoading, setProjectLoading] = useState(false);
@@ -239,18 +242,15 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   const [usersLoading, setUsersLoading] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [teamUpdating, setTeamUpdating] = useState({});
-  const [addTaskForm, setAddTaskForm] = useState({
-    title: "",
-    description: "",
-    assignees: [],
-    priority: "Medium",
-    Created: "",
-    dueDate: "",
-    status: "TODO",
-  });
-  const [showAddTask, setShowAddTask] = useState(false);
-  const [addingTask, setAddingTask] = useState(false);
+  // NOTE: Use CreateTaskModal for "Create Task" flow (same as other dashboards)
+  // to ensure Add Task works correctly.
+  // Task creation is handled via TaskPage UI
+  const [showCreateTaskModal, setShowCreateTaskModal] = useState(false);
   const [taskError, setTaskError] = useState("");
+
+  // All projects user can access (admin: all projects)
+  const [userProjects, setUserProjects] = useState([]);
+
   const [projectUsers, setProjectUsers] = useState([]);
   const [showCloneModal, setShowCloneModal] = useState(false);
 
@@ -275,7 +275,8 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     projectLead: "",
   });
 
-  const isLead = user?.role === "ADMIN" || user?.role === "PM";
+  const role = (user?.role || "").toUpperCase();
+  const isLead = role === "ADMIN" || role === "PM";
 
   // ── Load project ────────────────────────────────────────────────────────────
   const loadProject = useCallback(async (idToLoad) => {
@@ -406,82 +407,55 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       setSprintsCount(project.sprints?.length || sprints.length || 0);
     }
   }, [project]);
-  // load project wise task
-  useEffect(() => {
-    if (!project || !project._id) return;
+  const loadProjectTasks = useCallback(
+    async (page = 1) => {
+      if (!project?._id) return;
 
-    const loadTasks = async () => {
+      setTasksLoading(true);
       try {
-        console.log("Current Project ID:", project._id);
+        const [taskRes, summaryRes] = await Promise.all([
+          projectAPI.getProjectTasks(project._id, {
+            page,
+            limit: PROJECT_TASKS_PAGE_SIZE,
+          }),
+          API.get(`/tasks/summary?projectId=${project._id}`, {
+            noCache: true,
+          }),
+        ]);
+        const taskData = taskRes?.data || [];
+        const pagination = taskRes?.pagination || {};
+        const summary = summaryRes?.data?.data || null;
 
-        const res = await projectAPI.getProjectTasks(project._id);
-        const taskData = res.data?.data || res.data || [];
-        console.log(
-          "✅ Tasks loaded:",
-          taskData.length,
-          "for project",
-          project._id,
-        );
-        if (taskData.length > 0) {
-          console.log("First task:", taskData[0]);
-        }
-        setTasks(taskData);
+        setTasks(Array.isArray(taskData) ? taskData : []);
+        setTaskPagination({
+          page: pagination.page || page,
+          limit: pagination.limit || PROJECT_TASKS_PAGE_SIZE,
+          pages: pagination.pages || 1,
+          total: pagination.total || 0,
+        });
+        setTaskSummary(summary);
       } catch (error) {
         console.error("Task load error:", error);
         toast.error("Failed to load project tasks");
         setTasks([]);
+        setTaskPagination({
+          page: 1,
+          limit: PROJECT_TASKS_PAGE_SIZE,
+          pages: 1,
+          total: 0,
+        });
+        setTaskSummary(null);
+      } finally {
+        setTasksLoading(false);
       }
-    };
+    },
+    [project?._id],
+  );
 
-    loadTasks();
-  }, [project?._id]);
-  const handleAddTask = async (e) => {
-    e.preventDefault();
-
-    if (
-      !addTaskForm.title.trim() ||
-      !(addTaskForm.assignees || []).length ||
-      !addTaskForm.dueDate
-    ) {
-      setTaskError("Please fill in all required fields");
-      return;
-    }
-
-    setAddingTask(true);
-    setTaskError("");
-
-    try {
-      const res = await API.post("/tasks", {
-        title: addTaskForm.title,
-        description: addTaskForm.description || "",
-        projectId: project._id,
-        assignees: addTaskForm.assignees || [],
-        dueDate: addTaskForm.dueDate,
-        priority: addTaskForm.priority,
-        status: addTaskForm.status,
-      });
-
-      const created = res.data?.data || res.data;
-      const taskRes = await API.get(`/tasks?projectId=${project._id}`);
-      setTasks(taskRes.data.data || []);
-
-      setAddTaskForm({
-        title: "",
-        description: "",
-        assignees: [],
-        priority: "Medium",
-        dueDate: "",
-        status: "TODO",
-      });
-
-      setShowAddTask(false);
-    } catch (e) {
-      console.error(e);
-      setTaskError("Failed to create task. Please try again.");
-    } finally {
-      setAddingTask(false);
-    }
-  };
+  // load project wise task
+  useEffect(() => {
+    loadProjectTasks(1);
+  }, [loadProjectTasks]);
 
   const updateTaskStatus = async (taskId, status) => {
     try {
@@ -489,6 +463,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       setTasks((prev) =>
         prev.map((t) => (t._id === taskId ? { ...t, status } : t)),
       );
+      loadProjectTasks(taskPagination.page);
       toast.success("Task status updated successfully!");
     } catch (e) {
       console.error(e);
@@ -563,22 +538,34 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   }, []);
 
   // ── Analytics ────────────────────────────────────────────────────────────────
+  const summaryTotal = taskSummary?.total ?? tasks.length;
+  const summaryDone =
+    taskSummary?.done ?? tasks.filter((t) => t.status === "DONE").length;
+  const summaryInProgress =
+    taskSummary?.progress ??
+    tasks.filter((t) => t.status === "IN_PROGRESS").length;
+  const summaryTodo =
+    taskSummary?.todo ?? tasks.filter((t) => t.status === "TODO").length;
+
   const analytics = {
-    total: tasks.length,
-    completed: tasks.filter((t) => t.status === "DONE").length,
-    inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    todo: tasks.filter((t) => t.status === "TODO").length,
+    total: summaryTotal,
+    completed: summaryDone,
+    inProgress: summaryInProgress,
+    todo: summaryTodo,
     high: tasks.filter((t) => t.priority === "High").length,
     medium: tasks.filter((t) => t.priority === "Medium").length,
     low: tasks.filter((t) => t.priority === "Low").length,
-    rate:
-      tasks.length > 0
-        ? Math.round(
-            (tasks.filter((t) => t.status === "DONE").length / tasks.length) *
-              100,
-          )
-        : 0,
+    rate: summaryTotal > 0 ? Math.round((summaryDone / summaryTotal) * 100) : 0,
   };
+  const projectTaskTotal = taskPagination.total || summaryTotal;
+  const taskRangeStart =
+    projectTaskTotal > 0
+      ? (taskPagination.page - 1) * PROJECT_TASKS_PAGE_SIZE + 1
+      : 0;
+  const taskRangeEnd = Math.min(
+    taskPagination.page * PROJECT_TASKS_PAGE_SIZE,
+    projectTaskTotal,
+  );
 
   const today = new Date();
 
@@ -609,8 +596,24 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
   if (loading || projectLoading) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+      <div className="flex min-h-[300px] items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          {/* Spinner */}
+          <div className="relative">
+            <div className="h-12 w-12 rounded-full border-4 border-slate-200" />
+
+            <div className="absolute inset-0 h-12 w-12 rounded-full border-4 border-slate-900 border-t-transparent animate-spin" />
+          </div>
+
+          {/* Text */}
+          <div className="text-center">
+            <p className="text-sm font-semibold text-slate-700">Loading Data</p>
+
+            <p className="mt-1 text-xs text-slate-400">
+              Please wait a moment...
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
@@ -750,6 +753,24 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         />
       )}
 
+      {/* Create Task Modal */}
+      <CreateTaskModal
+        isOpen={showCreateTaskModal}
+        onClose={() => setShowCreateTaskModal(false)}
+        userProjects={[project]}
+        allowAdminAssign={true}
+        assigneesOptions={projectEmployees}
+        defaultAssigneeIds={[]}
+        onTaskCreated={(newTask) => {
+          setShowCreateTaskModal(false);
+
+          // reload task list
+          loadProjectTasks(1);
+
+          toast.success("Task created successfully!");
+        }}
+      />
+
       {/* ── Metric strip ────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 px-6 py-3">
         <div className="flex items-center gap-4">
@@ -830,20 +851,20 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             {/* Summary cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {(() => {
-                const total = tasks.length;
-                const todo = tasks.filter((t) => t.status === "TODO").length;
-                const inProgress = tasks.filter(
-                  (t) => t.status === "IN_PROGRESS",
-                ).length;
-                const qaTesting = tasks.filter(
-                  (t) => t.status === "QA_TESTING",
-                ).length;
-                const done = tasks.filter((t) => t.status === "DONE").length;
-                const overdue = tasks.filter((t) => {
-                  if (!t.dueDate) return false;
-                  const due = new Date(t.dueDate);
-                  return due < today && t.status !== "DONE";
-                }).length;
+                const total = summaryTotal;
+                const todo = summaryTodo;
+                const inProgress = summaryInProgress;
+                const qaTesting =
+                  taskSummary?.qaTesting ??
+                  tasks.filter((t) => t.status === "QA_TESTING").length;
+                const done = summaryDone;
+                const overdue =
+                  taskSummary?.overdue ??
+                  tasks.filter((t) => {
+                    if (!t.dueDate) return false;
+                    const due = new Date(t.dueDate);
+                    return due < today && t.status !== "DONE";
+                  }).length;
 
                 const cardData = [
                   {
@@ -916,16 +937,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             {/* Action row */}
             <div className="flex items-center justify-between">
               <p className="text-xs text-slate-500 truncate">
-                {tasks.length} task{tasks.length !== 1 ? "s" : ""} in this
-                project
+                Showing {tasks.length} of {projectTaskTotal} task
+                {projectTaskTotal !== 1 ? "s" : ""} in this project
               </p>
               {isLead && (
                 <button
-                  onClick={() => {
-                    setActiveTab("tasks");
-                    setShowAddTask((v) => !v);
-                    setTaskError("");
-                  }}
+                  onClick={() => setShowCreateTaskModal(true)}
                   className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                 >
                   <Icons.Plus />
@@ -935,7 +952,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Task table */}
-            {tasks.length === 0 ? (
+            {tasksLoading && tasks.length === 0 ? (
+              <div className="bg-white rounded-xl border border-slate-200 p-14 text-center">
+                <div className="w-10 h-10 rounded-full border-4 border-slate-200 border-t-slate-900 animate-spin mx-auto mb-3" />
+                <p className="text-sm font-semibold text-slate-600">
+                  Loading tasks
+                </p>
+              </div>
+            ) : tasks.length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200 p-14 text-center">
                 <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
                   <Icons.Tasks />
@@ -1027,8 +1051,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                   >
                                     {task.title}
                                   </p>
-
-                                
                                 </div>
                               </div>
                             </td>
@@ -1038,7 +1060,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                               {task.assignees && task.assignees.length > 0 ? (
                                 <div className="flex flex-col gap-1.5">
                                   {/* Avatars */}
-                                  <div className="flex items-center">
+                                  {/* <div className="flex items-center">
                                     <div className="flex -space-x-1.5">
                                       {task.assignees
                                         .slice(0, 3)
@@ -1055,7 +1077,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                     bg-slate-200 text-[9px]
                                     font-bold text-slate-700
                                   "
-                                              
                                             >
                                               {name?.charAt(0)?.toUpperCase()}
                                             </div>
@@ -1075,7 +1096,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                         </div>
                                       )}
                                     </div>
-                                  </div>
+                                  </div> */}
 
                                   {/* Names */}
                                   <div className="space-y-0.5">
@@ -1183,6 +1204,36 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                       })}
                     </tbody>
                   </table>
+                </div>
+                <div className="flex flex-col gap-2 border-t border-slate-100 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Showing {taskRangeStart}-{taskRangeEnd} of{" "}
+                    {projectTaskTotal}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={tasksLoading || taskPagination.page <= 1}
+                      onClick={() => loadProjectTasks(taskPagination.page - 1)}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Prev
+                    </button>
+                    <span className="min-w-[88px] text-center text-[11px] font-semibold text-slate-600">
+                      Page {taskPagination.page} of {taskPagination.pages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        tasksLoading ||
+                        taskPagination.page >= taskPagination.pages
+                      }
+                      onClick={() => loadProjectTasks(taskPagination.page + 1)}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -1460,9 +1511,9 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   {isLead && (
                     <button
                       onClick={() => {
-                        setActiveTab("sprints");
-                        setShowAddTask((v) => !v);
-                        setTaskError("");
+                        toast.info(
+                          "Add Sprint not implemented on Project Details page",
+                        );
                       }}
                       className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                     >

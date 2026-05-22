@@ -25,7 +25,7 @@ router.get("/", protect, getProjects);
 router.get("/:id", protect, getProjectById);
 
 // get project employees - for task assignment dropdown
-router.get("/:projectId/employees", protect, allowRoles("ADMIN", "PM"), getProjectEmployees);
+router.get("/:projectId/employees", protect, allowRoles("ADMIN", "PM", "DEVELOPER", "QA"), getProjectEmployees);
 
 // update project details
 router.put("/:id", protect, allowRoles("ADMIN", "PM"), updateProject);

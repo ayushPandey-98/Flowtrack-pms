@@ -9,8 +9,14 @@ import { API } from "./api.js";
     },
 
     // Get tasks for a specific project (for ProjectDetail Tasks tab)
-    getProjectTasks: async (projectId) => {
-      const response = await API.get(`/tasks?projectId=${projectId}`);
+    getProjectTasks: async (projectId, params = {}) => {
+      const query = new URLSearchParams({
+        projectId,
+        ...Object.fromEntries(
+          Object.entries(params).filter(([, value]) => value !== undefined),
+        ),
+      });
+      const response = await API.get(`/tasks?${query.toString()}`);
       return response.data;
     },
 
