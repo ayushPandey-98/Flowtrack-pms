@@ -4,59 +4,65 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+
+        uses: actions/checkout@v4
 
       - name: Set up Node.js version
+
         uses: actions/setup-node@v3
+
         with:
           node-version: "22.x"
 
-      - name: Install and build frontend
+      # FRONTEND BUILD
+
+      - name: Install frontend dependencies
+
         run: |
+
           cd client
+
           npm install --legacy-peer-deps
+
+      - name: Build frontend
+
+        run: |
+
+          cd client
+
           VITE_API_URL=https://flowtrack-encjc3bcbbfrcvg5.southindia-01.azurewebsites.net npm run build
 
+      # BACKEND DEPENDENCIES
+
       - name: Install backend dependencies
-        run: |
-          npm install
-         
 
-      - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v4
-        with:
-          name: fullstack-app
-          path: |
-            client/dist
-            src
-            package.json
-            package-lock.json
-            server.js
+        run: npm install
 
-  deploy:
-    runs-on: ubuntu-latest
-    needs: build
-
-    steps:
-      - name: Download artifact from build job
-        uses: actions/download-artifact@v4
-        with:
-          name: fullstack-app
+      # DEPLOY TO AZURE
 
       - name: Deploy to Azure Web App
+
         id: deploy-to-webapp
+
         uses: azure/webapps-deploy@v3
+
         with:
           app-name: "flowtrack"
+
           slot-name: "Production"
+
           package: .
+
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_8F617F29577649099602B09DF5A598E7 }}
