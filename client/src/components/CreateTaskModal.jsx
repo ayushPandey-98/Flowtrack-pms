@@ -27,12 +27,15 @@ export default function CreateTaskModal({
   allowAdminAssign = false,
   assigneesOptions = [],
   defaultAssigneeIds = null,
+  defaultProjectId = null,
 }) {
   const { user } = useAuth();
+  const currentUserId = user?._id || user?.id;
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    projectId: userProjects?.[0]?._id || "",
+    projectId:
+      defaultProjectId || userProjects?.[0]?._id || "",
     priority: "Medium",
     status: "TODO",
     dueDate: "",
@@ -55,8 +58,14 @@ export default function CreateTaskModal({
         status: editingTask.status || "TODO",
         dueDate: editingTask.dueDate ? editingTask.dueDate.split("T")[0] : "",
       });
+    } else if (isOpen) {
+      // Create mode: keep inputs empty, but apply defaultProjectId if provided
+      setFormData((prev) => ({
+        ...prev,
+        projectId: defaultProjectId || userProjects?.[0]?._id || "",
+      }));
     }
-  }, [editingTask]);
+  }, [editingTask, isOpen, defaultProjectId, userProjects]);
 
   const selectedProject = Array.isArray(userProjects)
     ? userProjects.find((p) => p._id === formData.projectId)
@@ -114,7 +123,7 @@ export default function CreateTaskModal({
         // Create new task
         const assigneesToSend = allowAdminAssign
           ? (formData.assignees || []).filter(Boolean)
-          : [user._id];
+          : [currentUserId].filter(Boolean);
 
         response = await API.post("/tasks", {
           ...formData,

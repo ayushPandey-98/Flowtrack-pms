@@ -283,10 +283,9 @@ export const getProjectEmployees = async (req, res) => {
 
 
 
-    const project = await Project.findById(projectId).populate(
-      "teamMembers",
-      "name email role",
-    );
+    const project = await Project.findById(projectId)
+      .populate("projectLead", "name email role")
+      .populate("teamMembers", "name email role");
 
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
@@ -306,16 +305,8 @@ export const getProjectEmployees = async (req, res) => {
     // - team member (project.teamMembers)
     // - project lead (project.projectLead)
     // Always exclude ADMIN users from the assign dropdown.
-    const employees = project.teamMembers
-      .filter((member) => member.role !== "ADMIN")
-      .concat(
-        project.projectLead &&
-          !project.teamMembers.some(
-            (m) => m._id?.toString() === project.projectLead?._id?.toString(),
-          )
-          ? [project.projectLead]
-          : [],
-      )
+    const employees = [...project.teamMembers, project.projectLead]
+      .filter((member) => member && member.role !== "ADMIN")
       // De-dupe by _id
       .filter(
         (m, idx, arr) =>

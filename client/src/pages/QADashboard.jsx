@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
-import { API } from "../services/api";
+import { API, DATA_MUTATED_EVENT } from "../services/api";
 
 import TaskViewModal from "../components/TaskViewModal";
 import CreateTaskModal from "../components/CreateTaskModal";
@@ -17,6 +17,8 @@ import {
 } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
+import BugReportPage from "./BugReportPage";
+import KeepAliveTab from "../components/KeepAliveTab";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 const SEVERITY = {
@@ -358,6 +360,18 @@ export default function QADashboard() {
     fetchProjects();
     fetchTasks();
     fetchBugs();
+  }, []);
+
+  useEffect(() => {
+    const handleDataMutation = () => {
+      fetchProjects();
+      fetchTasks();
+      fetchBugs();
+    };
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
   }, []);
 
   const fetchBugs = async () => {
@@ -1443,616 +1457,22 @@ export default function QADashboard() {
               </div>
             </div>
           )}
-          {/* ── BUG REPORTS ────────────────────────────────────────────── */}
-          {activeTab === "bugs" && (
-            <div className="max-w-5xl space-y-4">
-              {/* Header row */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-slate-800">
-                    Bug Reports
-                  </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {bugs.length} total bug{bugs.length !== 1 ? "s" : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={fetchBugs}
-                    className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
-                  >
-                    <Icons.Refresh />
-                    Refresh
-                  </button>
-                  <button
-                    onClick={() => setShowForm((v) => !v)}
-                    className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-                  >
-                    <Icons.Plus />
-                    Report Bug
-                  </button>
-                </div>
-              </div>
-
-              {/* Report form */}
-              {showForm && (
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  {/* Header */}
-                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
-                    <div>
-                      <p className="text-sm font-bold text-slate-800">
-                        Report New Bug
-                      </p>
-
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        Create and assign a bug report
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowForm(false);
-                        setError("");
-                      }}
-                      className="
-          rounded-lg p-1.5 text-slate-400
-          transition hover:bg-slate-200
-          hover:text-slate-700
-        "
-                    >
-                      <Icons.X />
-                    </button>
-                  </div>
-
-                  {/* Form */}
-                  <form onSubmit={handleReportBug} className="space-y-4 p-4">
-                    {/* Top Grid */}
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-start">
-                      {/* Title */}
-                      <Field label="Bug Title" required>
-                        <input
-                          type="text"
-                          className={inputCls}
-                          placeholder="e.g. Login button broken on mobile"
-                          value={newBug.title}
-                          onChange={(e) =>
-                            setNewBug({
-                              ...newBug,
-                              title: e.target.value,
-                            })
-                          }
-                          required
-                        />
-                      </Field>
-
-                      {/* Severity */}
-                      <Field label="Severity">
-                        <div className="relative">
-                          <select
-                            className={`
-                ${inputCls}
-                ${
-                  newBug.severity === "CRITICAL"
-                    ? "border-red-200 bg-red-50 text-red-700"
-                    : newBug.severity === "HIGH"
-                      ? "border-orange-200 bg-orange-50 text-orange-700"
-                      : newBug.severity === "MEDIUM"
-                        ? "border-yellow-200 bg-yellow-50 text-yellow-700"
-                        : "border-slate-200 bg-slate-50 text-slate-700"
-                }
-              `}
-                            value={newBug.severity}
-                            onChange={(e) =>
-                              setNewBug({
-                                ...newBug,
-                                severity: e.target.value,
-                              })
-                            }
-                          >
-                            <option value="LOW">Low</option>
-
-                            <option value="MEDIUM">Medium</option>
-
-                            <option value="HIGH">High</option>
-
-                            <option value="CRITICAL">Critical</option>
-                          </select>
-                        </div>
-                      </Field>
-
-                      {/* Description */}
-                      <div className="col-span-2">
-                        <Field label="Description">
-                          <div className="relative">
-                            <textarea
-                              rows="3"
-                              className="
-                  w-full resize-none rounded-xl
-                  border border-slate-200 bg-white
-                  px-3 py-2.5 text-[13px]
-                  text-slate-700 leading-5
-                  placeholder:text-slate-400
-                  focus:outline-none focus:ring-2
-                  focus:ring-slate-100
-                  focus:border-slate-300
-                "
-                              placeholder="Steps to reproduce, expected vs actual behavior..."
-                              value={newBug.description}
-                              onChange={(e) =>
-                                setNewBug({
-                                  ...newBug,
-                                  description: e.target.value,
-                                })
-                              }
-                            />
-
-                            <div className="absolute bottom-2 right-3 text-[10px] text-slate-400">
-                              {newBug.description?.length}
-                              /500
-                            </div>
-                          </div>
-                        </Field>
-                      </div>
-
-                      {/* Status */}
-                      <Field label="Status" required>
-                        <div className="relative">
-                          {/* Dot */}
-                          <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
-                            <div
-                              className={`h-2 w-2 rounded-full ${
-                                newBug.status === "RESOLVED"
-                                  ? "bg-emerald-500"
-                                  : newBug.status === "IN_PROGRESS"
-                                    ? "bg-blue-500"
-                                    : newBug.status === "WONT_FIX"
-                                      ? "bg-slate-500"
-                                      : "bg-red-500"
-                              }`}
-                            />
-                          </div>
-
-                          <select
-                            className={`
-                h-9 w-full appearance-none rounded-xl border
-                pl-8 pr-8 text-[12px] font-semibold
-                focus:outline-none focus:ring-2
-                focus:ring-slate-100
-
-                ${
-                  newBug.status === "RESOLVED"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : newBug.status === "IN_PROGRESS"
-                      ? "border-blue-200 bg-blue-50 text-blue-700"
-                      : newBug.status === "WONT_FIX"
-                        ? "border-slate-200 bg-slate-100 text-slate-700"
-                        : "border-red-200 bg-red-50 text-red-700"
-                }
-              `}
-                            value={newBug.status}
-                            onChange={(e) =>
-                              setNewBug({
-                                ...newBug,
-                                status: e.target.value,
-                              })
-                            }
-                            required
-                          >
-                            <option value="OPEN">Open</option>
-
-                            <option value="IN_PROGRESS">In Progress</option>
-
-                            <option value="RESOLVED">Resolved</option>
-
-                            <option value="WONT_FIX">Won't Fix</option>
-                          </select>
-                        </div>
-                      </Field>
-                      {/* Attachment */}
-                      <Field label="Attachments">
-                        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3">
-                          <input
-                            type="file"
-                            accept=".xlsx,.xls,.csv"
-                            className="
-                w-full text-[11px] text-slate-600
-                file:mr-3 file:rounded-lg
-                file:border-0 file:bg-slate-900
-                file:px-3 file:py-2
-                file:text-[11px]
-                file:font-semibold
-                file:text-white
-                hover:file:bg-slate-800
-              "
-                            multiple
-                            onChange={async (e) => {
-                              const files = Array.from(e.target.files || []);
-
-                              if (!files.length) {
-                                setNewBug((prev) => ({
-                                  ...prev,
-                                  attachments: [],
-                                }));
-
-                                return;
-                              }
-
-                              const allowed = new Set([
-                                ".xlsx",
-                                ".xls",
-                                ".csv",
-                              ]);
-
-                              const bad = files.filter((f) => {
-                                const dot = f.name.lastIndexOf(".");
-
-                                const ext =
-                                  dot >= 0
-                                    ? f.name.slice(dot).toLowerCase()
-                                    : "";
-
-                                return !allowed.has(ext);
-                              });
-
-                              if (bad.length) {
-                                setError("Only Excel files are allowed");
-
-                                return;
-                              }
-
-                              setError("");
-
-                              const toBase64 = (file) =>
-                                new Promise((resolve, reject) => {
-                                  const reader = new FileReader();
-
-                                  reader.onload = () => resolve(reader.result);
-
-                                  reader.onerror = reject;
-
-                                  reader.readAsDataURL(file);
-                                });
-
-                              const attachments = await Promise.all(
-                                files.map(async (file) => {
-                                  const dataUrl = await toBase64(file);
-
-                                  return {
-                                    fileName: file.name,
-                                    fileSize: file.size,
-                                    mimeType: file.type || "",
-                                    contentBase64: dataUrl,
-                                  };
-                                }),
-                              );
-
-                              setNewBug((prev) => ({
-                                ...prev,
-                                attachments,
-                              }));
-                            }}
-                          />
-
-                          <p className="mt-2 text-[10px] text-slate-400">
-                            Supported: .xlsx, .xls, .csv
-                          </p>
-                        </div>
-                      </Field>
-                    </div>
-                    {/* Related Task */}
-                    <Field label="Related Task" required>
-                      <div className="space-y-2">
-                        {/* Search */}
-                        <div className="relative">
-                          <input
-                            type="text"
-                            placeholder="Search task..."
-                            value={taskSearch}
-                            onChange={(e) => setTaskSearch(e.target.value)}
-                            className="
-                  h-9 w-full rounded-xl border
-                  border-slate-200 bg-white
-                  pl-9 pr-3 text-[12px]
-                  text-slate-700
-                  placeholder:text-slate-400
-                  focus:outline-none
-                  focus:ring-2 focus:ring-slate-100
-                  focus:border-slate-300
-                "
-                          />
-
-                          <svg
-                            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle cx="11" cy="11" r="8" />
-                            <path d="m21 21-4.3-4.3" />
-                          </svg>
-                        </div>
-
-                        {/* Task List */}
-                        <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-                          {tasks
-                            .filter((task) => {
-                              if (!taskSearch.trim()) return true;
-
-                              const q = taskSearch.toLowerCase();
-
-                              return (
-                                task.title?.toLowerCase().includes(q) ||
-                                task.status?.toLowerCase().includes(q)
-                              );
-                            })
-                            .map((task) => (
-                              <label
-                                key={task._id}
-                                className={`
-                      flex cursor-pointer
-                      items-start gap-3 px-3 py-2
-                      transition hover:bg-slate-50
-
-                      ${newBug.taskId === task._id ? "bg-slate-50" : ""}
-                    `}
-                              >
-                                <input
-                                  type="radio"
-                                  name="taskId"
-                                  checked={newBug.taskId === task._id}
-                                  onChange={() =>
-                                    setNewBug({
-                                      ...newBug,
-                                      taskId: task._id,
-                                    })
-                                  }
-                                  className="mt-1"
-                                />
-
-                                <div className="min-w-0 flex-1">
-                                  <p className="break-words text-[12px] font-semibold text-slate-800">
-                                    {task.title}
-                                  </p>
-
-                                  <div className="mt-1 flex items-center gap-2">
-                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">
-                                      {task.status}
-                                    </span>
-
-                                    {task.priority && (
-                                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[9px] font-semibold text-red-600">
-                                        {task.priority}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </label>
-                            ))}
-                        </div>
-                      </div>
-                    </Field>
-
-                    {/* Error */}
-                    {error && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
-                        <p className="text-[11px] font-medium text-red-600">
-                          {error}
-                        </p>
-                      </div>
-                    )}
-                    {/* Footer */}
-                    <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                      {/* Cancel */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowForm(false);
-                          setError("");
-                        }}
-                        className="
-      inline-flex h-8 items-center justify-center
-      rounded-lg border border-slate-200
-      bg-slate-100 px-3
-      text-[11px] font-semibold text-slate-600
-      transition hover:bg-slate-200
-    "
-                      >
-                        Cancel
-                      </button>
-
-                      {/* Submit */}
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="
-      inline-flex h-8 items-center justify-center gap-1.5
-      rounded-lg bg-slate-900 px-3.5
-      text-[11px] font-semibold text-white
-      transition hover:bg-slate-800
-      disabled:opacity-60
-    "
-                      >
-                        {submitting ? (
-                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                        ) : (
-                          <Icons.Bug />
-                        )}
-
-                        {submitting ? "Submitting..." : "Submit Bug"}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-
-              {/* Filters */}
-              {!loading && bugs.length > 0 && (
-                <div className="flex items-center gap-3">
-                  <select
-                    className="border border-slate-200 bg-white px-3 py-1.5 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
-                    value={filterSeverity}
-                    onChange={(e) => setFilterSeverity(e.target.value)}
-                  >
-                    <option value="ALL">All Severity</option>
-                    <option value="CRITICAL">Critical</option>
-                    <option value="HIGH">High</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="LOW">Low</option>
-                  </select>
-                  <select
-                    className="border border-slate-200 bg-white px-3 py-1.5 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                  >
-                    <option value="ALL">All Status</option>
-                    <option value="OPEN">Open</option>
-                    <option value="IN_PROGRESS">In Progress</option>
-                    <option value="RESOLVED">Resolved</option>
-                    <option value="WONT_FIX">Won't Fix</option>
-                  </select>
-                  {(filterSeverity !== "ALL" || filterStatus !== "ALL") && (
-                    <button
-                      onClick={() => {
-                        setFilterSeverity("ALL");
-                        setFilterStatus("ALL");
-                      }}
-                      className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-700 transition"
-                    >
-                      <Icons.X />
-                      Clear
-                    </button>
-                  )}
-                  <span className="ml-auto text-[11px] text-slate-400">
-                    {filtered.length} result{filtered.length !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              )}
-
-              {/* Bug list */}
-              {loading ? (
-                <div className="flex items-center justify-center py-16">
-                  <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
-                </div>
-              ) : bugs.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-14 text-center">
-                  <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
-                    <Icons.Empty />
-                  </div>
-                  <p className="text-sm font-semibold text-slate-600">
-                    No bugs reported yet
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1 mb-4">
-                    Great work — the system looks clean!
-                  </p>
-                  <button
-                    onClick={() => setShowForm(true)}
-                    className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition"
-                  >
-                    <Icons.Plus />
-                    Report First Bug
-                  </button>
-                </div>
-              ) : filtered.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
-                  <p className="text-sm font-semibold text-slate-600">
-                    No bugs match filters
-                  </p>
-                  <button
-                    onClick={() => {
-                      setFilterSeverity("ALL");
-                      setFilterStatus("ALL");
-                    }}
-                    className="mt-2 text-xs text-slate-400 hover:text-slate-700 transition"
-                  >
-                    Clear filters
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {filtered.map((bug) => {
-                    const sev = SEVERITY[bug.severity] || SEVERITY.MEDIUM;
-                    return (
-                      <div
-                        key={bug._id}
-                        className={`bg-white rounded-xl border-l-4 border border-slate-200 shadow-sm p-4 hover:shadow-md transition-shadow ${sev.accent}`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <h3 className="text-sm font-bold text-slate-800">
-                                {bug.title}
-                              </h3>
-                              <span
-                                className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${sev.badge}`}
-                              >
-                                {sev.label}
-                              </span>
-                            </div>
-                            {bug.description && (
-                              <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-2">
-                                {bug.description}
-                              </p>
-                            )}
-                            <div className="flex items-center gap-3 text-[11px] text-slate-400 flex-wrap">
-                              {bug.createdAt && (
-                                <span>
-                                  Reported{" "}
-                                  {new Date(bug.createdAt).toLocaleDateString(
-                                    "en-US",
-                                    {
-                                      month: "short",
-                                      day: "numeric",
-                                      year: "numeric",
-                                    },
-                                  )}
-                                </span>
-                              )}
-                              {bug.reportedBy &&
-                                typeof bug.reportedBy === "object" && (
-                                  <span>
-                                    by{" "}
-                                    <span className="font-semibold text-slate-600">
-                                      {bug.reportedBy.name}
-                                    </span>
-                                  </span>
-                                )}
-                            </div>
-                          </div>
-                          <div className="shrink-0 flex flex-col items-end gap-2">
-                            <StatusSelect
-                              value={bug.status || "OPEN"}
-                              onChange={(val) =>
-                                handleUpdateStatus(bug._id, val)
-                              }
-                            />
-                            <button
-                              onClick={() => {
-                                setSelectedBug(bug);
-                                setShowBugModal(true);
-                              }}
-                              className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
-                            >
-                              View Details
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+          {/* Bug Report Tab */}
+          <KeepAliveTab active={activeTab === "bugs"}>
+            <BugReportPage />
+          </KeepAliveTab>
           {/* Sprint */}
-          {activeTab === "projects" && <ProjectPage onRefresh={() => {}} />}
+          <KeepAliveTab active={activeTab === "projects"}>
+            <ProjectPage onRefresh={() => {}} />
+          </KeepAliveTab>
 
           {/* Sprint */}
-          {activeTab === "sprints" && <SprintPage />}
+          <KeepAliveTab active={activeTab === "sprints"}>
+            <SprintPage />
+          </KeepAliveTab>
 
           {/* ── MY TASKS TAB ───────────────────────────────────────────────── */}
-          {activeTab === "tasks" && (
+          <KeepAliveTab active={activeTab === "tasks"}>
             <div className="max-w-7xl space-y-1">
               {/* ================================================= */}
               {/* TOP HEADER */}
@@ -2093,7 +1513,12 @@ export default function QADashboard() {
                   {/* Create */}
                   {userProjects.length > 0 && (
                     <button
-                      onClick={() => setShowCreateModal(true)}
+                      onClick={() => {
+                        // Auto-select project based on the first task in QA list (Task tab)
+                        // (Create modal itself handles defaultProjectId)
+                        setSelectedTask(null);
+                        setShowCreateModal(true);
+                      }}
                       className="flex h-7 items-center gap-1.5 rounded-sm bg-slate-900 px-2 text-[11px] font-semibold text-white transition hover:bg-slate-800"
                     >
                       <Icons.Plus />
@@ -2628,7 +2053,7 @@ export default function QADashboard() {
                 </div>
               )}
             </div>
-          )}
+          </KeepAliveTab>
 
           {/* ── TASK MODAL ───────────────────────────────────────────────── */}
           <TaskViewModal
@@ -2684,17 +2109,18 @@ export default function QADashboard() {
             }}
             userProjects={userProjects}
             editingTask={selectedTask}
+            defaultProjectId={null}
           />
 
           {/* ── REPORTS TAB (moved to ReportsPage.jsx) ───────────────────────── */}
-          {activeTab === "reports" && (
+          <KeepAliveTab active={activeTab === "reports"}>
             <ReportsPage
               metrics={null}
               projects={userProjects}
               tasks={tasks}
               bugs={bugs}
             />
-          )}
+          </KeepAliveTab>
 
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}
           {activeTab === "settings" && (

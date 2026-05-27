@@ -19,11 +19,11 @@ router.get("/", protect, getBugs);
 // PUT /api/bugs/:id - Update bug status
 router.put("/:id", protect, updateBug);
 
-// DELETE /api/bugs/:id - Delete bug (ADMIN ONLY)
+// DELETE /api/bugs/:id - Delete bug (ADMIN any, PM assigned/created projects)
 router.delete(
   "/:id",
   protect,
-  allowRoles("ADMIN"),
+  allowRoles("ADMIN", "PM"),
   deleteBug,
 );
 

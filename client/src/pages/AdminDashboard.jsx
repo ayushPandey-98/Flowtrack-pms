@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { API, deleteBug } from "../services/api";
+import { API, DATA_MUTATED_EVENT } from "../services/api";
+
 import { useAuth } from "../context/AuthContext";
 import { NotificationProvider } from "../context/NotificationContext";
 import NotificationBell from "../components/NotificationBell";
@@ -8,13 +9,15 @@ import ProjectsPage from "./ProjectPage";
 import EmployeesPage from "./EmployeePage";
 import SprintPage from "./SprintPage";
 import TasksPage from "./TaskPage";
-import { BugDetailModal } from "../components/BugComponents";
+
 import { toast } from "sonner";
 import { useNotifications } from "../context/NotificationContext.jsx";
 import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
 import { ROLE_SETTINGS_CONFIG } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
+import BugReportPage from "./BugReportPage";
+import KeepAliveTab from "../components/KeepAliveTab";
 
 import {
   getActivityClass,
@@ -115,44 +118,9 @@ export default function AdminDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [notificationFilter, setNotificationFilter] = useState("all");
 
-  // Bug report search/filter (Bug Reports tab)
-  const [bugSearch, setBugSearch] = useState("");
-  const [projectSearch, setProjectSearch] = useState("");
-  const [filterSeverity, setFilterSeverity] = useState("ALL");
-  const [filterStatus, setFilterStatus] = useState("ALL");
-
-  // Bug detail modal state
-  const [selectedBug, setSelectedBug] = useState(null);
-  const [showBugModal, setShowBugModal] = useState(false);
-
-  const handleViewBug = (bug) => {
-    setSelectedBug(bug);
-    setShowBugModal(true);
-  };
-
-  const handleCloseBugModal = () => {
-    setShowBugModal(false);
-    setSelectedBug(null);
-  };
-
-  const handleDeleteBug = async (bugId) => {
-    try {
-      await deleteBug(bugId);
-      setStats((prev) => ({
-        ...prev,
-        bugs: prev.bugs.filter((b) => b._id !== bugId),
-      }));
-      toast.success("Bug deleted successfully");
-      setShowBugModal(false);
-      setSelectedBug(null);
-    } catch (error) {
-      console.error("Delete bug error:", error);
-      toast.error("Failed to delete bug");
-    }
-  };
-
   const {
     notifications,
+
     unreadCount,
     loading: notifLoading,
     fetchNotifications,
@@ -197,6 +165,14 @@ export default function AdminDashboard() {
   // metricsLoading will be turned off in finally above
   useEffect(() => {
     fetchStats();
+  }, []);
+
+  useEffect(() => {
+    const handleDataMutation = () => fetchStats();
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
   }, []);
 
   const handleLogout = () => {
@@ -899,9 +875,13 @@ export default function AdminDashboard() {
             </div>
           )}
           {/* Project */}
-          {activeTab === "projects" && <ProjectsPage />}
+          <KeepAliveTab active={activeTab === "projects"}>
+            <ProjectsPage />
+          </KeepAliveTab>
           {/* Sprint Page */}
-          {activeTab === "sprints" && <SprintPage />}
+          <KeepAliveTab active={activeTab === "sprints"}>
+            <SprintPage />
+          </KeepAliveTab>
           {/* Notification Tab Page  */}
           {activeTab === "notifications" && (
             <div
@@ -1473,10 +1453,12 @@ export default function AdminDashboard() {
             </div>
           )}
           {/* Employees  */}
-          {activeTab === "employees" && <EmployeesPage />}
+          <KeepAliveTab active={activeTab === "employees"}>
+            <EmployeesPage />
+          </KeepAliveTab>
 
           {/* Reports */}
-          {activeTab === "reports" && (
+          <KeepAliveTab active={activeTab === "reports"}>
             <ReportsPage
               metrics={{
                 total: m.totalTasks,
@@ -1490,515 +1472,19 @@ export default function AdminDashboard() {
               tasks={stats.tasks}
               bugs={stats.bugs}
             />
-          )}
+          </KeepAliveTab>
 
           {/* ── TASKS TAB ───────────────────────────────────────────────── */}
           {/* {activeTab === "tasks" && <TasksPage />} */}
-          {activeTab === "tasks" && <TasksPage onTaskUpdated={fetchStats} />}
-          {/* ── BUGS TAB ────────────────────────────────────────────────── */}
+          <KeepAliveTab active={activeTab === "tasks"}>
+            <TasksPage onTaskUpdated={fetchStats} />
+          </KeepAliveTab>
 
-          {activeTab === "bugs" && (
-            <div className="max-w-6xl space-y-4">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    All Bug Reports ({stats.bugs.length})
-                  </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    All bugs from QA, developers, PMs - system-wide
-                  </p>
-                </div>
+          {/* ── BUGS TAB (uses shared page) ───────────────────────────── */}
+          <KeepAliveTab active={activeTab === "bugs"}>
+            <BugReportPage />
+          </KeepAliveTab>
 
-                {/* Actions */}
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      const rows = (stats.bugs || []).filter((b) => {
-                        const title = (b?.title || "").toLowerCase();
-                        const projectName = (
-                          b?.taskId?.projectId?.name ||
-                          b?.taskId?.projectId ||
-                          ""
-                        )
-                          .toString()
-                          .toLowerCase();
-                        const matchesName =
-                          !bugSearch || title.includes(bugSearch.toLowerCase());
-                        const matchesProject =
-                          !projectSearch ||
-                          projectName.includes(projectSearch.toLowerCase());
-
-                        const matchesSeverity =
-                          filterSeverity === "ALL" ||
-                          (b?.severity || "MEDIUM") === filterSeverity;
-                        const matchesStatus =
-                          filterStatus === "ALL" ||
-                          (b?.status || "OPEN") === filterStatus;
-
-                        return (
-                          matchesName &&
-                          matchesProject &&
-                          matchesSeverity &&
-                          matchesStatus
-                        );
-                      });
-
-                      const escapeCSV = (val) => {
-                        const s =
-                          val === null || val === undefined ? "" : String(val);
-                        const needsQuotes = /[",\n]/.test(s);
-                        const escaped = s.replace(/"/g, '""');
-                        return needsQuotes ? `"${escaped}"` : escaped;
-                      };
-
-                      const header = [
-                        "Bug ID",
-                        "Title",
-                        "Reporter",
-                        "Project",
-                        "Severity",
-                        "Status",
-                        "Related Task",
-                        "Created At",
-                        "Description",
-                      ];
-
-                      const csv = [
-                        header.map(escapeCSV).join(","),
-                        ...rows.map((b) => {
-                          const reporter = b?.reportedBy?.name || "Unknown";
-                          const project =
-                            b?.taskId?.projectId?.name ||
-                            (typeof b?.taskId?.projectId === "string"
-                              ? b?.taskId?.projectId
-                              : "N/A");
-                          const relatedTask = b?.taskId?.title || "N/A";
-                          const createdAt = b?.createdAt
-                            ? new Date(b.createdAt).toLocaleString()
-                            : "";
-
-                          return [
-                            b?._id,
-                            b?.title,
-                            reporter,
-                            project,
-                            b?.severity,
-                            b?.status,
-                            relatedTask,
-                            createdAt,
-                            b?.description || "",
-                          ]
-                            .map(escapeCSV)
-                            .join(",");
-                        }),
-                      ].join("\n");
-
-                      const blob = new Blob([csv], {
-                        type: "text/csv;charset=utf-8;",
-                      });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `bug_reports_${new Date().toISOString().slice(0, 10)}.csv`;
-                      document.body.appendChild(a);
-                      a.click();
-                      a.remove();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
-                    title="Export filtered bug reports to CSV"
-                  >
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                      <polyline points="14 2 14 8 20 8" />
-                      <path d="M12 13v7" />
-                      <path d="m9 17 3 3 3-3" />
-                    </svg>
-                    Export bug report
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      try {
-                        setLoading(true);
-                        const bugRes = await API.get("/bugs").catch(() => ({
-                          data: [],
-                        }));
-                        const next = bugRes?.data?.data || bugRes?.data || [];
-                        setStats((prev) => ({ ...prev, bugs: next }));
-                      } catch (e) {
-                        console.error("Refresh bugs error:", e);
-                        toast.error("Failed to refresh bug reports");
-                      } finally {
-                        setLoading(false);
-                      }
-                    }}
-                    className="flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
-                  >
-                    <svg
-                      width="12"
-                      height="12"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <polyline points="23 4 23 10 17 10" />
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                    </svg>
-                    Refresh
-                  </button>
-                </div>
-              </div>
-
-              {/* Filters */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <div className="relative flex-1 min-w-[220px]">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <circle cx="11" cy="11" r="8" />
-                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                      </svg>
-                    </div>
-                    <input
-                      value={bugSearch}
-                      onChange={(e) => setBugSearch(e.target.value)}
-                      placeholder="Search by bug title..."
-                      className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition"
-                    />
-                    {bugSearch && (
-                      <button
-                        onClick={() => setBugSearch("")}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
-                        title="Clear"
-                      >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <line x1="18" y1="6" x2="6" y2="18" />
-                          <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="relative flex-1 min-w-[220px]">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M3 12h18" />
-                        <path d="M12 3v18" />
-                      </svg>
-                    </div>
-                    <input
-                      value={projectSearch}
-                      onChange={(e) => setProjectSearch(e.target.value)}
-                      placeholder="Search by project name..."
-                      className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition"
-                    />
-                    {projectSearch && (
-                      <button
-                        onClick={() => setProjectSearch("")}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
-                        title="Clear"
-                      >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <line x1="18" y1="6" x2="6" y2="18" />
-                          <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={filterSeverity}
-                      onChange={(e) => setFilterSeverity(e.target.value)}
-                      className="border border-slate-200 bg-white px-2.5 py-2.5 rounded-lg text-sm text-slate-600 font-semibold focus:outline-none"
-                    >
-                      <option value="ALL">All severities</option>
-                      <option value="LOW">Low</option>
-                      <option value="MEDIUM">Medium</option>
-                      <option value="HIGH">High</option>
-                      <option value="CRITICAL">Critical</option>
-                    </select>
-
-                    <select
-                      value={filterStatus}
-                      onChange={(e) => setFilterStatus(e.target.value)}
-                      className="border border-slate-200 bg-white px-2.5 py-2.5 rounded-lg text-sm text-slate-600 font-semibold focus:outline-none"
-                    >
-                      <option value="ALL">All statuses</option>
-                      <option value="OPEN">Open</option>
-                      <option value="IN_PROGRESS">In Progress</option>
-                      <option value="RESOLVED">Resolved</option>
-                      <option value="WONT_FIX">Won't Fix</option>
-                    </select>
-
-                    <button
-                      onClick={() => {
-                        setBugSearch("");
-                        setProjectSearch("");
-                        setFilterSeverity("ALL");
-                        setFilterStatus("ALL");
-                      }}
-                      className="px-3 py-2.5 rounded-lg text-sm font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
-                      title="Clear filters"
-                    >
-                      Reset
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-slate-500">Loading bugs...</p>
-                </div>
-              ) : stats.bugs.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-16 text-center">
-                  <svg
-                    className="w-16 h-16 text-slate-300 mx-auto mb-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M8 2l1.88 1.88" />
-                    <path d="M14.12 3.88L16 2" />
-                    <path d="M9 7.13v-1a3 3 0 1 1 6 0v1" />
-                    <circle cx="12" cy="14" r="3" />
-                  </svg>
-                  <p className="text-lg font-semibold text-slate-600 mb-1">
-                    No bugs
-                  </p>
-                  <p className="text-sm text-slate-500">
-                    No bug reports in the system yet
-                  </p>
-                </div>
-              ) : (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-slate-50">
-                        <th className="px-6 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Bug
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Reporter
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Severity
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Related Task
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Status
-                        </th>
-                        <th className="px-4 py-3 text-left font-bold text-slate-700 uppercase tracking-wider">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(stats.bugs || [])
-                        .filter((b) => {
-                          const title = (b?.title || "").toLowerCase();
-                          const projectName = (
-                            b?.taskId?.projectId?.name ||
-                            b?.taskId?.projectId ||
-                            ""
-                          )
-                            .toString()
-                            .toLowerCase();
-
-                          const matchesName =
-                            !bugSearch ||
-                            title.includes(bugSearch.toLowerCase());
-                          const matchesProject =
-                            !projectSearch ||
-                            projectName.includes(projectSearch.toLowerCase());
-                          const matchesSeverity =
-                            filterSeverity === "ALL" ||
-                            (b?.severity || "MEDIUM") === filterSeverity;
-                          const matchesStatus =
-                            filterStatus === "ALL" ||
-                            (b?.status || "OPEN") === filterStatus;
-
-                          return (
-                            matchesName &&
-                            matchesProject &&
-                            matchesSeverity &&
-                            matchesStatus
-                          );
-                        })
-                        .slice(0, 50)
-                        .map((bug) => {
-                          const severity = bug.severity || "MEDIUM";
-                          const sevColor =
-                            severity === "CRITICAL"
-                              ? "bg-red-50 text-red-700 border-red-200"
-                              : severity === "HIGH"
-                                ? "bg-orange-50 text-orange-700 border-orange-200"
-                                : severity === "MEDIUM"
-                                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                                  : "bg-green-50 text-green-700 border-green-200";
-                          const statusColor =
-                            bug.status === "OPEN"
-                              ? "bg-red-50 text-red-700 border-red-200"
-                              : bug.status === "IN_PROGRESS"
-                                ? "bg-blue-50 text-blue-700 border-blue-200"
-                                : bug.status === "RESOLVED"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-slate-50 text-slate-600 border-slate-200";
-                          const taskTitle = bug.taskId?.title || "N/A";
-                          const reporter = bug.reportedBy?.name || "Unknown";
-                          return (
-                            <tr key={bug._id} className="hover:bg-slate-50">
-                              <td className="px-6 py-4">
-                                <div className="flex items-center gap-3">
-                                  <div
-                                    className={`w-2 h-2 rounded-full ${severity === "CRITICAL" ? "bg-red-500" : severity === "HIGH" ? "bg-orange-500" : severity === "MEDIUM" ? "bg-amber-400" : "bg-green-500"}`}
-                                  />
-                                  <p className="font-medium text-sm text-slate-900">
-                                    {bug.title}
-                                  </p>
-                                </div>
-                              </td>
-                              <td className="px-4 py-4">
-                                <span className="text-xs font-medium text-slate-700">
-                                  {reporter}
-                                </span>
-                              </td>
-                              <td className="px-4 py-4">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${sevColor}`}
-                                >
-                                  {severity}
-                                </span>
-                              </td>
-                              <td className="px-4 py-4">
-                                <span className="text-xs text-slate-500 truncate max-w-[150px] block">
-                                  {taskTitle}
-                                </span>
-                              </td>
-                              <td className="px-4 py-4">
-                                <select
-                                  value={bug.status || "OPEN"}
-                                  onChange={(e) => {
-                                    const newStatus = e.target.value;
-                                    setStats((prev) => ({
-                                      ...prev,
-                                      bugs: prev.bugs.map((b) =>
-                                        b._id === bug._id
-                                          ? { ...b, status: newStatus }
-                                          : b,
-                                      ),
-                                    }));
-                                    API.put(`/bugs/${bug._id}`, {
-                                      status: newStatus,
-                                    }).catch(console.error);
-                                  }}
-                                  className={`text-[11px] font-semibold px-2 py-1 rounded border cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-500 ${statusColor}`}
-                                >
-                                  <option value="OPEN">Open</option>
-                                  <option value="IN_PROGRESS">
-                                    In Progress
-                                  </option>
-                                  <option value="RESOLVED">Resolved</option>
-                                  <option value="WONT_FIX">Won't Fix</option>
-                                </select>
-                              </td>
-                              <td className="px-4 py-4">
-                                <button
-                                  onClick={() => handleViewBug(bug)}
-                                  className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition"
-                                >
-                                  View Details
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                  {stats.bugs.length > 50 && (
-                    <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-center text-sm text-slate-500">
-                      Showing 50 of {stats.bugs.length} bugs •{" "}
-                      <button className="font-semibold hover:underline">
-                        View All
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Bug Detail Modal */}
-              <BugDetailModal
-                bug={selectedBug}
-                isOpen={showBugModal}
-                onClose={handleCloseBugModal}
-                onDelete={handleDeleteBug}
-                canDelete={user?.role === "ADMIN"}
-                canEdit={
-                  user?.role === "ADMIN" ||
-                  (user?.role === "QA" &&
-                    // reportedBy can be object, string id, or missing
-                    (typeof selectedBug?.reportedBy === "object"
-                      ? selectedBug?.reportedBy?._id
-                      : selectedBug?.reportedBy) &&
-                    String(
-                      typeof selectedBug?.reportedBy === "object"
-                        ? selectedBug?.reportedBy?._id
-                        : selectedBug?.reportedBy,
-                    ) === String(user?._id))
-                }
-              />
-            </div>
-          )}
           {/* ── SETTINGS ───────────────────────────────────────────────── */}
           {activeTab === "settings" && (
             <div className="max-w-5xl space-y-5">

@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
-import { API, deleteBug } from "../services/api";
+import { API, DATA_MUTATED_EVENT, deleteBug } from "../services/api";
 import ProjectsPage from "./ProjectPage";
 import TasksPage from "./TaskPage";
 import SprintPage from "./SprintPage";
 import ReportsPage from "./ReportsPage";
-
+import BugReportPage from "./BugReportPage";
+import KeepAliveTab from "../components/KeepAliveTab";
 import { toast } from "sonner";
 import {
   BugIcon,
@@ -223,6 +224,17 @@ export default function ManagerDashboard() {
     fetchData();
     fetchBugs();
   }, [fetchData, refreshKey]);
+
+  useEffect(() => {
+    const handleDataMutation = () => {
+      fetchData();
+      fetchBugs();
+    };
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+  }, [fetchData]);
 
   const handleRefresh = useCallback(() => {
     setRefreshKey((prev) => prev + 1);
@@ -858,573 +870,38 @@ export default function ManagerDashboard() {
             </div>
           )}
 
-          {activeTab === "projects" && (
+          <KeepAliveTab active={activeTab === "projects"}>
             <ProjectsPage onRefresh={handleRefresh} />
-          )}
-          {activeTab === "sprints" && <SprintPage onRefresh={handleRefresh} />}
-          {activeTab === "tasks" && <TasksPage onRefresh={handleRefresh} />}
+          </KeepAliveTab>
+          <KeepAliveTab active={activeTab === "sprints"}>
+            <SprintPage onRefresh={handleRefresh} />
+          </KeepAliveTab>
+          <KeepAliveTab active={activeTab === "tasks"}>
+            <TasksPage onRefresh={handleRefresh} />
+          </KeepAliveTab>
 
           {/* ── REPORTS TAB ─────────────────────────────────────────────────── */}
-          {activeTab === "reports" && (
+          <KeepAliveTab active={activeTab === "reports"}>
             <ReportsPage
               metrics={null}
               projects={projects}
               tasks={tasks}
               bugs={bugs}
             />
-          )}
+          </KeepAliveTab>
 
           {/* ── BUG REPORTS TAB ─────────────────────────────────────────────── */}
-          {activeTab === "bugs" && (
-            <div className="space-y-5 w-full overflow-hidden">
-              {/* ERROR */}
-              {bugError && (
-                <div
-                  className="
-          flex items-center gap-3
-          rounded-2xl border border-red-200
-          bg-red-50 px-4 py-3
-          text-sm text-red-700
-        "
-                >
-                  <div className="text-red-500">
-                    <Icons.Alert />
-                  </div>
-
-                  <p className="font-medium">{bugError}</p>
-
-                  <button
-                    onClick={() => setBugError("")}
-                    className="
-            ml-auto rounded-lg p-1
-            hover:bg-red-100 transition
-          "
-                  >
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                  </button>
-                </div>
-              )}
-
-              {/* TOP HEADER */}
-              <div className="flex items-center justify-between gap-2">
-                {/* LEFT */}
-                <div className="min-w-0">
-                  <h2 className="text-sm text-slate-700 leading-none">
-                    Bug Reports
-                  </h2>
-
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    {bugs.length} bugs
-                  </p>
-                </div>
-
-                {/* RIGHT */}
-                <button
-                  onClick={fetchBugs}
-                  disabled={bugLoading}
-                  className="
-      h-8
-      inline-flex items-center gap-1.5
-      rounded-lg
-      border border-slate-200
-      bg-white
-      px-3
-      text-[11px]
-      text-slate-600
-      hover:bg-slate-50
-      transition
-      disabled:opacity-60
-    "
-                >
-                  <svg
-                    className={`w-3.5 h-3.5 ${
-                      bugLoading ? "animate-spin" : ""
-                    }`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  Refresh
-                </button>
-              </div>
-
-              {/* SUMMARY CARDS */}
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-                {[
-                  {
-                    label: "Total",
-                    value: bugs.length,
-                    bg: "bg-slate-900",
-                    text: "text-white",
-                    icon: <BugIcon />,
-                  },
-                  {
-                    label: "Critical",
-                    value: bugCounts.critical || 0,
-                    bg: "bg-red-50",
-                    text: "text-red-600",
-                    icon: <Icons.Alert />,
-                  },
-                  {
-                    label: "Open",
-                    value: bugs.filter((b) => b.status === "OPEN").length || 0,
-                    bg: "bg-orange-50",
-                    text: "text-orange-600",
-                    icon: <Icons.Clock />,
-                  },
-                  {
-                    label: "Progress",
-                    value:
-                      bugs.filter((b) => b.status === "IN_PROGRESS").length ||
-                      0,
-                    bg: "bg-blue-50",
-                    text: "text-blue-600",
-                    icon: <Icons.TrendUp />,
-                  },
-                  {
-                    label: "Resolved",
-                    value:
-                      bugs.filter((b) => b.status === "RESOLVED").length || 0,
-                    bg: "bg-emerald-50",
-                    text: "text-emerald-600",
-                    icon: <Icons.CheckCircle />,
-                  },
-                ].map((card) => (
-                  <div
-                    key={card.label}
-                    className="
-        border border-slate-200
-        rounded-xl
-        bg-white
-        px-3 py-3
-      "
-                  >
-                    <div className="flex items-center gap-2.5">
-                      {/* ICON */}
-                      <div
-                        className={`
-            h-9 w-9 rounded-lg
-            flex items-center justify-center
-            shrink-0
-            ${card.bg} ${card.text}
-          `}
-                      >
-                        {card.icon}
-                      </div>
-
-                      {/* CONTENT */}
-                      <div className="min-w-0">
-                        <p
-                          className="
-              text-[10px]
-              font-semibold
-              uppercase
-              tracking-wide
-              text-slate-500
-              leading-none
-            "
-                        >
-                          {card.label}
-                        </p>
-
-                        <h3
-                          className="
-              mt-1
-              text-xl
-              font-black
-              leading-none
-              text-slate-900
-            "
-                        >
-                          {card.value}
-                        </h3>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* FILTERS */}
-              {!bugLoading && bugs.length > 0 && (
-                <div
-                  className="
-      flex flex-col lg:flex-row lg:items-center
-      gap-2
-      border border-slate-200
-      rounded-xl
-      bg-white
-      px-2 py-2
-    "
-                >
-                  {/* LEFT */}
-                  <div className="flex flex-1 flex-col sm:flex-row gap-2">
-                    {/* SEARCH */}
-                    <div className="relative flex-1 min-w-0">
-                      <svg
-                        className="
-            absolute left-3 top-1/2 -translate-y-1/2
-            w-3.5 h-3.5 text-slate-400
-          "
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle cx="11" cy="11" r="8" />
-                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                      </svg>
-
-                      <input
-                        type="text"
-                        placeholder="Search bugs..."
-                        value={bugSearch}
-                        onChange={(e) => setBugSearch(e.target.value)}
-                        className="
-            h-9 w-full
-            rounded-lg
-            border border-slate-200
-            bg-slate-50
-            pl-9 pr-3
-            text-xs text-slate-700
-            outline-none
-            focus:border-blue-400
-            focus:bg-white
-          "
-                      />
-                    </div>
-
-                    {/* SEVERITY */}
-                    <select
-                      className="
-          h-9
-          rounded-lg
-          border border-slate-200
-          bg-slate-50
-          px-3
-          text-xs text-slate-700
-          outline-none
-          focus:border-blue-400
-        "
-                      value={filterSeverity}
-                      onChange={(e) => setFilterSeverity(e.target.value)}
-                    >
-                      <option value="ALL">Severity</option>
-                      <option value="CRITICAL">Critical</option>
-                      <option value="HIGH">High</option>
-                      <option value="MEDIUM">Medium</option>
-                      <option value="LOW">Low</option>
-                    </select>
-
-                    {/* STATUS */}
-                    <select
-                      className="
-          h-9
-          rounded-lg
-          border border-slate-200
-          bg-slate-50
-          px-3
-          text-xs text-slate-700
-          outline-none
-          focus:border-blue-400
-        "
-                      value={filterStatus}
-                      onChange={(e) => setFilterStatus(e.target.value)}
-                    >
-                      <option value="ALL">Status</option>
-                      <option value="OPEN">Open</option>
-                      <option value="IN_PROGRESS">Progress</option>
-                      <option value="RESOLVED">Resolved</option>
-                      <option value="WONT_FIX">Won't Fix</option>
-                    </select>
-                  </div>
-
-                  {/* RIGHT */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {(filterSeverity !== "ALL" ||
-                      filterStatus !== "ALL" ||
-                      bugSearch) && (
-                      <button
-                        onClick={() => {
-                          setFilterSeverity("ALL");
-                          setFilterStatus("ALL");
-                          setBugSearch("");
-                        }}
-                        className="
-            h-9
-            rounded-lg
-            border border-slate-200
-            bg-slate-50
-            px-3
-            text-[11px]
-            font-semibold
-            text-slate-600
-            hover:bg-slate-100
-            transition
-          "
-                      >
-                        Clear
-                      </button>
-                    )}
-
-                    <div
-                      className="
-          h-9
-          flex items-center
-          rounded-lg
-          bg-slate-900
-          px-3
-          text-[11px]
-          font-bold
-          text-white
-        "
-                    >
-                      {filteredBugs.length}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* LOADING */}
-              {bugLoading ? (
-                <div
-                  className="
-          flex flex-col items-center justify-center
-          rounded-2xl border border-slate-200
-          bg-white py-20
-        "
-                >
-                  <div className="h-10 w-10 rounded-full border-4 border-slate-200 border-t-slate-900 animate-spin" />
-
-                  <p className="mt-4 text-sm font-medium text-slate-500">
-                    Loading bugs...
-                  </p>
-                </div>
-              ) : bugs.length === 0 ? (
-                <div
-                  className="
-          rounded-2xl border border-slate-200
-          bg-white py-20 text-center
-        "
-                >
-                  <div
-                    className="
-            mx-auto mb-4 flex h-16 w-16
-            items-center justify-center
-            rounded-full bg-slate-100 text-slate-300
-          "
-                  >
-                    <BugIcon />
-                  </div>
-
-                  <h3 className="text-lg font-bold text-slate-700">
-                    No bugs reported
-                  </h3>
-
-                  <p className="mt-2 text-sm text-slate-400">
-                    Everything looks stable right now
-                  </p>
-                </div>
-              ) : filteredBugs.length === 0 ? (
-                <div
-                  className="
-          rounded-2xl border border-slate-200
-          bg-white py-16 text-center
-        "
-                >
-                  <h3 className="text-lg font-bold text-slate-700">
-                    No matching bugs found
-                  </h3>
-
-                  <button
-                    onClick={() => {
-                      setFilterSeverity("ALL");
-                      setFilterStatus("ALL");
-                    }}
-                    className="
-            mt-4 rounded-xl bg-slate-900
-            px-5 py-3 text-sm font-semibold text-white
-          "
-                  >
-                    Clear Filters
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-    {filteredBugs.slice(0, 20).map((bug) => {
-  const sev = SEVERITY[bug.severity] || SEVERITY.MEDIUM;
-
-  return (
-    <div
-      key={bug._id}
-      className={`
-        border border-slate-200
-        border-l-[3px]
-        rounded-xl
-        bg-white
-        px-3 py-2.5
-        ${sev.accent}
-      `}
-    >
-      <div className="flex items-start justify-between gap-3">
-        {/* LEFT */}
-        <div className="min-w-0 flex-1">
-          {/* TOP */}
-          <div className="flex items-center gap-2 min-w-0">
-            <h3
-              className="
-                text-[13px]
-                text-slate-700
-                truncate
-              "
-            >
-              {bug.title}
-            </h3>
-
-            <span
-              className={`
-                shrink-0
-                rounded-md
-                px-1.5 py-0.5
-                text-[9px]
-                border
-                ${sev.badge}
-              `}
-            >
-              {sev.label}
-            </span>
-          </div>
-
-          {/* DESC */}
-          {bug.description && (
-            <p
-              className="
-                mt-1
-                text-[11px]
-                leading-4
-                text-slate-400
-                line-clamp-1
-              "
-            >
-              {bug.description}
-            </p>
-          )}
-
-          {/* META */}
-          <div
-            className="
-              mt-1.5
-              flex flex-wrap items-center gap-2
-              text-[10px]
-              text-slate-400
-            "
-          >
-            {bug.createdAt && (
-              <span>
-                {new Date(
-                  bug.createdAt,
-                ).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                })}
-              </span>
-            )}
-
-            {bug.reportedBy &&
-              typeof bug.reportedBy === "object" && (
-                <span className="truncate">
-                  {bug.reportedBy.name}
-                </span>
-              )}
-          </div>
-        </div>
-
-        {/* RIGHT */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="w-[118px]">
-            <StatusSelect
-              value={bug.status || "OPEN"}
-              onChange={(val) =>
-                handleUpdateStatus(bug._id, val)
-              }
+          <KeepAliveTab active={activeTab === "bugs"}>
+            <BugReportPage
+              bugs={bugs}
+              setBugs={setBugs}
+              loading={bugLoading}
+              error={bugError}
+              setError={setBugError}
+              onRefresh={fetchBugs}
+              user={user}
             />
-          </div>
-
-          <button
-            onClick={() => handleViewBug(bug)}
-            className="
-              h-8
-              rounded-lg
-              border border-slate-200
-              bg-slate-50
-              px-2.5
-              text-[10px]
-              text-slate-600
-              hover:bg-slate-100
-              transition
-            "
-          >
-            View
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-})}
-                </div>
-              )}
-
-              {/* CRITICAL ALERT */}
-              {bugCounts.critical > 0 && (
-                <div
-                  className="
-          flex items-center gap-4
-          rounded-2xl border border-red-200
-          bg-red-50 px-5 py-4
-        "
-                >
-                  <div
-                    className="
-            flex h-12 w-12 items-center justify-center
-            rounded-2xl bg-red-100 text-red-600
-          "
-                  >
-                    <Icons.Alert />
-                  </div>
-
-                  <div>
-                    <h4 className="font-bold text-red-700">
-                      Critical Issues Detected
-                    </h4>
-
-                    <p className="text-sm text-red-600 mt-1">
-                      {bugCounts.critical} critical bug
-                      {bugCounts.critical > 1 ? "s" : ""}
-                      require immediate attention
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* MODAL */}
-              <BugDetailModal
-                bug={selectedBug}
-                isOpen={showBugModal}
-                onClose={handleCloseBugModal}
-                onDelete={handleDeleteBug}
-                canDelete={user?.role === "ADMIN"}
-              />
-            </div>
-          )}
+          </KeepAliveTab>
           {/*Settings  */}
 
           {activeTab === "settings" && (

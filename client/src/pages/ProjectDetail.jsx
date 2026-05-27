@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
-import { API, projectAPI } from "../services/api";
+import { API, projectAPI, getTask, addTaskComment } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import { useParams } from "react-router-dom";
 import CloneProjectModal from "../components/CloneProjectModal.jsx";
 import CreateTaskModal from "../components/CreateTaskModal";
+import TaskViewModal from "../components/TaskViewModal.jsx";
 
 import Icons from "../components/Icons.jsx";
 
@@ -242,7 +243,30 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   const [usersLoading, setUsersLoading] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [teamUpdating, setTeamUpdating] = useState({});
+
+  // ── Task details modal (TaskViewModal) ───────────────────────────────
+  const [taskSearchInput, setTaskSearchInput] = useState("");
+
+  // Filter tasks locally for UI search (server pagination still uses full dataset)
+  const filteredTasks = taskSearchInput
+    ? tasks.filter((t) =>
+        (t?.title || "")
+          .toString()
+          .toLowerCase()
+          .includes(taskSearchInput.toLowerCase()),
+      )
+    : tasks;
+
+  const [showTaskViewModal, setShowTaskViewModal] = useState(false);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [taskDetails, setTaskDetails] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [newComment, setNewComment] = useState("");
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [commentLoading, setCommentLoading] = useState(false);
+
   // NOTE: Use CreateTaskModal for "Create Task" flow (same as other dashboards)
+
   // to ensure Add Task works correctly.
   // Task creation is handled via TaskPage UI
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false);
@@ -265,6 +289,20 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     /* state */
   }
   const [teamSearch, setTeamSearch] = useState("");
+
+  // ── Sprint Create Modal (inside Project Details) ─────────────────────────
+  const [sprintCreateModalOpen, setSprintCreateModalOpen] = useState(false);
+  const [sprintCreateSubmitting, setSprintCreateSubmitting] = useState(false);
+  const [sprintCreateSuccessMsg, setSprintCreateSuccessMsg] = useState("");
+  const [sprintCreateErrors, setSprintCreateErrors] = useState({});
+  const [sprintCreateForm, setSprintCreateForm] = useState({
+    name: "",
+    projectId: "",
+    startDate: "",
+    endDate: "",
+    goal: "",
+  });
+
   const [projectForm, setProjectForm] = useState({
     name: "",
     description: "",
@@ -348,14 +386,280 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     });
   };
 
+  const validateSprintCreate = () => {
+    const e = {};
+    if (!sprintCreateForm.name.trim()) e.name = "Sprint name is required";
+    if (!sprintCreateForm.projectId) e.projectId = "Project is required";
+    if (!sprintCreateForm.startDate) e.startDate = "Start date is required";
+    if (!sprintCreateForm.endDate) e.endDate = "End date is required";
+
+    const start = new Date(sprintCreateForm.startDate);
+    const end = new Date(sprintCreateForm.endDate);
+    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+      if (start >= end) e.endDate = "End date must be after start date";
+      if (project?.startDate && start < new Date(project.startDate)) {
+        e.startDate = `Cannot be before project start (${new Date(
+          project.startDate,
+        ).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        })})`;
+      }
+    }
+
+    setSprintCreateErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const refreshProjectSprints = async () => {
+    if (!project?._id) return;
+    setSprintsLoading(true);
+    try {
+      const res = await projectAPI.getProjectSprints(project._id);
+      const sprintData = res.data || res.sprints || [];
+      setSprints(sprintData);
+      setSprintsCount(sprintData.length);
+    } catch (e) {
+      console.error("Failed to refresh sprints:", e);
+      setSprints([]);
+      setSprintsCount(0);
+    } finally {
+      setSprintsLoading(false);
+    }
+  };
+
+  const createSprintInProjectDetail = async () => {
+    if (!validateSprintCreate()) return;
+    setSprintCreateSubmitting(true);
+    try {
+      await API.post("/sprints", sprintCreateForm);
+      setSprintCreateSuccessMsg("Sprint created successfully!");
+      setTimeout(() => setSprintCreateSuccessMsg(""), 3000);
+      setSprintCreateModalOpen(false);
+      setSprintCreateForm({
+        name: "",
+        projectId: project?._id || "",
+        startDate: "",
+        endDate: "",
+        goal: "",
+      });
+      setSprintCreateErrors({});
+      await refreshProjectSprints();
+    } catch (err) {
+      setSprintCreateErrors({
+        submit: err.response?.data?.message || "Failed to create sprint",
+      });
+    } finally {
+      setSprintCreateSubmitting(false);
+    }
+  };
+
+  // ── Sprint Create Modal UI ─────────────────────────────────────────────
+  const SprintCreateModal = () => {
+    if (!sprintCreateModalOpen) return null;
+
+    const projectMinDateStr = project?.startDate
+      ? new Date(project.startDate).toISOString().split("T")[0]
+      : "";
+
+    return (
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+          {/* Modal Header */}
+          <div className="px-5 py-4 border-b border-slate-100 shrink-0 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-[14px] font-bold text-slate-900">New Sprint</h3>
+                <p className="text-[11px] text-slate-400">Create a sprint for this project</p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setSprintCreateModalOpen(false);
+                setSprintCreateErrors({});
+              }}
+              className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+            {sprintCreateErrors.submit && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[12.5px] text-red-700 flex items-center gap-2">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                {sprintCreateErrors.submit}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Sprint Name</label>
+              <input
+                type="text"
+                value={sprintCreateForm.name}
+                autoFocus
+                onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, name: e.target.value })}
+                placeholder="e.g. Sprint 1 – Authentication"
+                className={inputCls}
+              />
+              {sprintCreateErrors.name && <p className="text-[11px] text-red-500 mt-1">{sprintCreateErrors.name}</p>}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Project</label>
+              <input className={inputCls} value={project?.name || ""} disabled />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Start Date</label>
+                <input
+                  type="date"
+                  min={projectMinDateStr}
+                  value={sprintCreateForm.startDate}
+                  onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, startDate: e.target.value })}
+                  className={inputCls}
+                />
+                {sprintCreateErrors.startDate && (
+                  <p className="text-[11px] text-red-500 mt-1">{sprintCreateErrors.startDate}</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">End Date</label>
+                <input
+                  type="date"
+                  min={sprintCreateForm.startDate}
+                  value={sprintCreateForm.endDate}
+                  onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, endDate: e.target.value })}
+                  className={inputCls}
+                />
+                {sprintCreateErrors.endDate && (
+                  <p className="text-[11px] text-red-500 mt-1">{sprintCreateErrors.endDate}</p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Sprint Goal (optional)</label>
+              <textarea
+                rows="3"
+                value={sprintCreateForm.goal}
+                onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, goal: e.target.value })}
+                placeholder="What does this sprint aim to achieve?"
+                className={`${inputCls} resize-none min-h-[80px]`}
+              />
+            </div>
+          </div>
+
+          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 shrink-0 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={sprintCreateSubmitting}
+              onClick={() => {
+                setSprintCreateModalOpen(false);
+                setSprintCreateErrors({});
+              }}
+              className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-600 hover:bg-slate-50 transition disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={createSprintInProjectDetail}
+              disabled={sprintCreateSubmitting}
+              className="h-9 px-5 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-black transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {sprintCreateSubmitting ? (
+                <>
+                  <div className="w-3.5 h-3.5 border-2 border-white/30 border-r-white rounded-full animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  Create Sprint
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+
+
   // ── Load all users (for settings) ───────────────────────────────────────────
   useEffect(() => {
     if (!project?._id || !isLead) return;
     const loadUsers = async () => {
       try {
         setUsersLoading(true);
-        const res = await API.get("/users");
-        setProjectUsers(res.data || []);
+   const res = await API.get("/users");
+
+const usersData =
+  res?.data?.users ||
+  res?.data?.data ||
+  res?.data ||
+  [];
+
+setProjectUsers(Array.isArray(usersData) ? usersData : []);
         // 👇 Load project employees for task assignment dropdown
         if (project._id) {
           try {
@@ -456,6 +760,48 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   useEffect(() => {
     loadProjectTasks(1);
   }, [loadProjectTasks]);
+
+  const fetchTaskDetails = async (taskId) => {
+    try {
+      setTaskLoading(true);
+      const response = await getTask(taskId);
+      const fullTask = response?.data?.data || response?.data;
+
+      setTaskDetails(fullTask);
+      setComments(fullTask?.comments || []);
+    } catch (e) {
+      console.error("Error fetching task details:", e);
+      toast.error(e?.response?.data?.message || "Failed to load task comments");
+    } finally {
+      setTaskLoading(false);
+    }
+  };
+
+  const handleViewTask = async (task) => {
+    if (!task?._id) return;
+    setSelectedTask(task);
+    await fetchTaskDetails(task._id);
+    setShowTaskViewModal(true);
+  };
+
+  const handleAddTaskComment = async () => {
+    if (!selectedTask?._id || !newComment.trim()) return;
+    try {
+      setCommentLoading(true);
+      const response = await addTaskComment(
+        selectedTask._id,
+        newComment.trim(),
+      );
+      const updated = response?.data?.data || response?.data;
+      setComments(updated?.comments || updated || []);
+      setNewComment("");
+    } catch (e) {
+      console.error("Error adding comment:", e);
+      toast.error(e?.response?.data?.message || "Failed to add comment");
+    } finally {
+      setCommentLoading(false);
+    }
+  };
 
   const updateTaskStatus = async (taskId, status) => {
     try {
@@ -648,6 +994,20 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
       className="min-h-screen bg-slate-50"
     >
+      {/* Task details modal */}
+      <TaskViewModal
+        isOpen={showTaskViewModal}
+        onClose={() => setShowTaskViewModal(false)}
+        selectedTask={selectedTask}
+        comments={comments}
+        isLoading={taskLoading || commentLoading}
+        onAddComment={handleAddTaskComment}
+        newComment={newComment}
+        onNewCommentChange={setNewComment}
+        getProjectName={() => "Project"}
+        getAssigneeName={getAssigneeName}
+        getAssigneesPreview={() => null}
+      />
       {/* ── Sticky header ───────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
         <div className="px-6 py-3.5 flex items-center justify-between">
@@ -844,10 +1204,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       </div>
 
       {/* ── Content ─────────────────────────────────────────────────────── */}
-      <div className="px-6 py-5 max-w-6xl">
+      <SprintCreateModal />
+      <div className="px-2 py-2 max-w-6xl">
+
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
         {activeTab === "tasks" && (
-          <div className="space-y-4">
+          <div className="space-y-2">
             {/* Summary cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {(() => {
@@ -872,6 +1234,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     value: total,
                     icon: <Icons.Tasks />,
                     bg: "bg-slate-900",
+
                     fg: "text-white",
                   },
                   {
@@ -914,7 +1277,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 return cardData.map((c) => (
                   <div
                     key={c.label}
-                    className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-3"
+                    className="bg-white rounded-xl border border-slate-200  px-4 py-3 flex items-center gap-3"
                   >
                     <div
                       className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${c.bg} ${c.fg}`}
@@ -935,19 +1298,34 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Action row */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-slate-500 truncate">
                 Showing {tasks.length} of {projectTaskTotal} task
                 {projectTaskTotal !== 1 ? "s" : ""} in this project
               </p>
+
               {isLead && (
-                <button
-                  onClick={() => setShowCreateTaskModal(true)}
-                  className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-                >
-                  <Icons.Plus />
-                  Add Task
-                </button>
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <div className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
+                      <Icons.Search />
+                    </div>
+                    <input
+                      value={taskSearchInput}
+                      onChange={(e) => setTaskSearchInput(e.target.value)}
+                      placeholder="Search tasks..."
+                      className="h-9 w-[220px] rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-slate-200"
+                    />
+                  </div>
+
+                  <button
+                    onClick={() => setShowCreateTaskModal(true)}
+                    className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
+                  >
+                    <Icons.Plus />
+                    Add Task
+                  </button>
+                </div>
               )}
             </div>
 
@@ -1006,8 +1384,10 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
                     {/* BODY */}
                     <tbody className="divide-y divide-slate-100">
-                      {tasks.map((task) => {
+                      {(filteredTasks || []).map((task) => {
                         const normalizedToday = new Date();
+
+                        const shouldShowModal = Boolean(task?._id);
 
                         normalizedToday.setHours(0, 0, 0, 0);
 
@@ -1042,15 +1422,22 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                 {/* Content */}
                                 <div className="min-w-0 flex-1">
                                   {/* Title */}
-                                  <p
-                                    className="
+                                  <button
+                                    type="button"
+                                    disabled={!shouldShowModal}
+                                    onClick={() => handleViewTask(task)}
+                                    className="w-full text-left"
+                                  >
+                                    <p
+                                      className="
                         break-words whitespace-normal
                         text-[12px] font-semibold
                         leading-5 text-slate-800
                       "
-                                  >
-                                    {task.title}
-                                  </p>
+                                    >
+                                      {task.title}
+                                    </p>
+                                  </button>
                                 </div>
                               </div>
                             </td>
@@ -1511,9 +1898,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   {isLead && (
                     <button
                       onClick={() => {
-                        toast.info(
-                          "Add Sprint not implemented on Project Details page",
-                        );
+                        setSprintCreateModalOpen(true);
+                        setSprintCreateErrors({});
+                        setSprintCreateSubmitting(false);
+                        setSprintCreateSuccessMsg("");
+                        setSprintCreateForm((f) => ({
+                          ...f,
+                          projectId: project._id,
+                        }));
                       }}
                       className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                     >
@@ -1521,6 +1913,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                       Add Sprint
                     </button>
                   )}
+
                 </div>
 
                 {sprints.map((sprint) => {

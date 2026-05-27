@@ -20,6 +20,19 @@ export const NotificationProvider = ({ children }) => {
   const [error, setError] = useState(null);
 
   /* ---------------------------------- */
+  /* Badge / icon update helpers      */
+  /* ---------------------------------- */
+  const trySetAppBadge = useCallback(async (count) => {
+    try {
+      if (!("setAppBadge" in navigator)) return;
+      // Some browsers require integer>=0
+      await navigator.setAppBadge(Math.max(0, count));
+    } catch {
+      // Badge API is not supported everywhere; fail silently.
+    }
+  }, []);
+
+  /* ---------------------------------- */
   /* Fetch unread badge count           */
   /* ---------------------------------- */
   const fetchUnreadCount = useCallback(async () => {
@@ -34,6 +47,7 @@ export const NotificationProvider = ({ children }) => {
       setUnreadCount(0);
     }
   }, [isAuthenticated, authLoading]);
+
 
   /* ---------------------------------- */
   /* Fetch full notifications           */
@@ -168,6 +182,15 @@ export const NotificationProvider = ({ children }) => {
 
     return () => clearInterval(interval);
   }, [isAuthenticated, authLoading, initialized, fetchUnreadCount]);
+
+  /* ---------------------------------- */
+  /* Update PWA app badge             */
+  /* ---------------------------------- */
+  useEffect(() => {
+    if (!isAuthenticated || authLoading || !initialized) return;
+    trySetAppBadge(unreadCount);
+  }, [isAuthenticated, authLoading, initialized, unreadCount, trySetAppBadge]);
+
 
   /* ---------------------------------- */
   /* WebSocket real-time notifications  */

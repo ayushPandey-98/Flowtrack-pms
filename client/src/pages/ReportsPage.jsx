@@ -164,7 +164,7 @@ function statusVariant(s) {
       DONE: "done",
       IN_PROGRESS: "progress",
       TODO: "todo",
-QA_TESTING: "qa",
+      QA_TESTING: "qa",
       Active: "active",
       Planning: "planning",
       Completed: "completed",
@@ -1253,13 +1253,9 @@ function AdminReport({
   const empM = computeTaskMetrics(empTasks);
   const quickExportEmp =
     selectedEmp || (filteredEmps.length === 1 ? filteredEmps[0] : null);
-  const canExportEmployeeReport = currentUser?.role === "ADMIN";
+  const canExportEmployeeReport = currentUser?.role === "ADMIN" || "PM";
 
   const exportEmployeeReportExcel = (employee) => {
-    // =========================================================
-    // EMPLOYEE TASKS
-    // =========================================================
-
     const employeeTasks = allTasks
       .filter((task) => taskBelongsToEmployee(task, employee._id))
       .sort((a, b) => {

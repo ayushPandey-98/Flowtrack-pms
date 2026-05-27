@@ -96,8 +96,36 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 ========================================================= */
 
 const __dirname = path.resolve();
+const clientDistPath = path.join(__dirname, "client", "dist");
 
-app.use(express.static(path.join(__dirname, "client", "dist")));
+const setFrontendCacheHeaders = (res, filePath) => {
+  const fileName = path.basename(filePath);
+
+  if (
+    fileName === "index.html" ||
+    fileName === "sw.js" ||
+    fileName === "registerSW.js" ||
+    fileName === "manifest.webmanifest"
+  ) {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    return;
+  }
+
+  if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    return;
+  }
+
+  res.setHeader("Cache-Control", "public, max-age=3600");
+};
+
+app.use(
+  express.static(clientDistPath, {
+    setHeaders: setFrontendCacheHeaders,
+  }),
+);
 
 /* =========================================================
    ✅ RATE LIMITING (Safe Enhancement)
@@ -144,7 +172,8 @@ const apiLimiter = createRateLimiter({
 const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
-  message: "Too many authentication requests. Please wait a moment and try again.",
+  message:
+    "Too many authentication requests. Please wait a moment and try again.",
 });
 
 app.use("/api/auth", authLimiter);
@@ -176,7 +205,10 @@ app.get("/api", (req, res) => {
 ========================================================= */
 
 app.get(/.*/, (req, res) => {
-  res.sendFile(path.join(__dirname, "client", "dist", "index.html"));
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.sendFile(path.join(clientDistPath, "index.html"));
 });
 /* =========================================================
    ✅ SOCKET.IO INITIALIZATION

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { API } from "../services/api";
+import { API, DATA_MUTATED_EVENT } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import ProtectedRoute from "../components/ProtectedRoute.jsx";
 import ProjectDetail from "./ProjectDetail";
@@ -243,20 +243,30 @@ export default function ProjectsPage({ onRefresh }) {
   const [selectedForClone, setSelectedForClone] = useState(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [leadSearch, setLeadSearch] = useState("");
+  const [mutationVersion, setMutationVersion] = useState(0);
   const canCreate = user?.role === "ADMIN" || user?.role === "PM";
   const canClone = canCreate;
   const refreshProjects = (force = false) =>
     dispatch(fetchProjects({ force }));
 
   useEffect(() => {
-    dispatch(fetchProjects());
-  }, [dispatch]);
+    dispatch(fetchProjects({ force: mutationVersion > 0 }));
+  }, [dispatch, mutationVersion]);
 
   useEffect(() => {
     if (canCreate) {
-      dispatch(fetchUsers());
+      dispatch(fetchUsers({ force: mutationVersion > 0 }));
     }
-  }, [canCreate, dispatch]);
+  }, [canCreate, dispatch, mutationVersion]);
+
+  useEffect(() => {
+    const handleDataMutation = () =>
+      setMutationVersion((version) => version + 1);
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+  }, []);
 
   const validate = () => {
     const e = {};

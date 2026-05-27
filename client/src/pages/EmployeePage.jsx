@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   API,
+  DATA_MUTATED_EVENT,
   getRejectedUsers,
   getEditedUsers,
   reApproveUser,
@@ -12,7 +13,6 @@ import { toast } from "sonner";
 import Icons from "../components/Icons";
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
-
 
 // ── Role colors ───────────────────────────────────────────────────────────────
 function roleColor(role) {
@@ -72,10 +72,17 @@ export default function EmployeesPage() {
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState({});
 
+  const normalizeUsers = (payload) => {
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload?.data)) return payload.data;
+    if (Array.isArray(payload?.users)) return payload.users;
+    return [];
+  };
+
   const fetchPendingUsers = async () => {
     try {
       const res = await API.get("/auth/pending-users");
-      setPendingUsers(res.data.data || []);
+      setPendingUsers(normalizeUsers(res.data));
     } catch {
       toast.error("Failed to fetch pending users");
     }
@@ -84,7 +91,7 @@ export default function EmployeesPage() {
   const fetchApprovedUsers = async () => {
     try {
       const res = await API.get("/users");
-      const approved = (res.data || [])
+      const approved = normalizeUsers(res.data)
         .filter((u) => u.approvalStatus === "Approved")
         .map((u) => ({
           id: u._id,
@@ -106,7 +113,7 @@ export default function EmployeesPage() {
   const fetchRejectedUsers = async () => {
     try {
       const res = await getRejectedUsers();
-      setRejectedUsers(res.data.data || []);
+      setRejectedUsers(normalizeUsers(res.data));
     } catch {
       toast.error("Failed to fetch rejected users");
     }
@@ -115,7 +122,7 @@ export default function EmployeesPage() {
   const fetchEditedUsers = async () => {
     try {
       const res = await getEditedUsers();
-      setEditedUsers(res.data.data || []);
+      setEditedUsers(normalizeUsers(res.data));
     } catch {
       toast.error("Failed to fetch edited users");
     }
@@ -134,6 +141,16 @@ export default function EmployeesPage() {
 
   useEffect(() => {
     fetchAll();
+  }, []);
+
+  useEffect(() => {
+    const handleDataMutation = () => {
+      fetchAll();
+    };
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
   }, []);
 
   const handleApprove = async (id, name = "User") => {
@@ -191,7 +208,10 @@ export default function EmployeesPage() {
                     },
                   });
 
-                  await fetchPendingUsers();
+                  await Promise.all([
+                    fetchPendingUsers(),
+                    fetchApprovedUsers(),
+                  ]);
                 } catch (error) {
                   toast.dismiss(loadingToast);
 
@@ -285,7 +305,10 @@ export default function EmployeesPage() {
                     },
                   });
 
-                  await fetchPendingUsers();
+                  await Promise.all([
+                    fetchPendingUsers(),
+                    fetchRejectedUsers(),
+                  ]);
                 } catch (error) {
                   toast.dismiss(loadingToast);
 

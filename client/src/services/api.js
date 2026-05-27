@@ -5,6 +5,8 @@ export const API = axios.create({
   baseURL: `${import.meta.env.VITE_API_URL}/api`,
 });
 
+export const DATA_MUTATED_EVENT = "flowtrack:data-mutated";
+
 const GET_CACHE_TTL = 15000;
 const getCache = new Map();
 const inFlightGets = new Map();
@@ -43,6 +45,16 @@ const getCacheKey = (url, config = {}) => {
 export const clearApiGetCache = () => {
   getCache.clear();
   inFlightGets.clear();
+};
+
+const notifyDataMutated = ({ method, url }) => {
+  if (typeof window === "undefined") return;
+
+  window.dispatchEvent(
+    new CustomEvent(DATA_MUTATED_EVENT, {
+      detail: { method, url, timestamp: Date.now() },
+    }),
+  );
 };
 
 const originalGet = API.get.bind(API);
@@ -84,6 +96,7 @@ API.get = (url, config = {}) => {
   API[method] = (...args) =>
     originalMethod(...args).then((response) => {
       clearApiGetCache();
+      notifyDataMutated({ method, url: args[0] });
       return response;
     });
 });

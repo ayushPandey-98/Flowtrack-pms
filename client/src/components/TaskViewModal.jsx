@@ -74,17 +74,31 @@ function TaskViewModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER */}
-        <div className="p-6 border-b border-slate-200">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xl font-bold text-slate-900">Task Details</h3>
-            <button
-              onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
-            >
-              <Icons.X />
-            </button>
-          </div>
-        </div>
+   <div className="p-5 border-b border-slate-200">
+  <div className="flex items-center justify-between">
+    <h3 className="text-xl font-bold text-slate-900">
+      Task Details
+    </h3>
+
+    <button
+      onClick={onClose}
+      className="
+        inline-flex items-center gap-2
+        rounded-lg border border-slate-200
+        bg-white px-2 py-1
+        text-sm font-semibold text-slate-600
+        transition-all duration-200
+        hover:bg-slate-100 hover:text-slate-900
+        hover:border-slate-300
+        active:scale-95
+      "
+    >
+  <Icons.X className="w-4 h-4" />
+
+      Close
+    </button>
+  </div>
+</div>
 
         {/* CONTENT */}
         <div className="p-6 space-y-8">

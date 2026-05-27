@@ -3,79 +3,9 @@ import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { checkUserStatus } from "../services/userApi.js";
 import { useAuth } from "../context/AuthContext";
+import Icons from "../components/Icons.jsx";
 
-// ─────────────────────────────────────────────
-// Icons
-// ─────────────────────────────────────────────
-const Icon = {
-  Shield: () => (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  ),
 
-  Bell: () => (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-    </svg>
-  ),
-
-  Check: () => (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
-
-  ArrowLeft: () => (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-    >
-      <line x1="19" y1="12" x2="5" y2="12" />
-      <polyline points="12 19 5 12 12 5" />
-    </svg>
-  ),
-
-  Refresh: () => (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-    >
-      <polyline points="23 4 23 10 17 10" />
-      <path d="M20.49 15A9 9 0 1 1 18.37 5.64L23 10" />
-    </svg>
-  ),
-};
 
 // ─────────────────────────────────────────────
 // Clock
@@ -133,7 +63,7 @@ function Step({ num, label, done }) {
             : "bg-white border-slate-300 text-slate-500"
         }`}
       >
-        {done ? <Icon.Check /> : num}
+        {done ? <Icons.Check /> : num}
       </div>
 
       <span
@@ -301,7 +231,7 @@ export default function WaitingApproval() {
               disabled={checkingStatus || !email}
               className="w-full h-11 rounded-2xl bg-slate-900 text-white text-sm font-semibold hover:bg-black transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Icon.Refresh />
+              <Icons.Refresh />
               {checkingStatus ? "Checking..." : "Check Status"}
             </button>
             <button
@@ -309,7 +239,7 @@ export default function WaitingApproval() {
     onClick={() => navigate("/")}
     className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition flex items-center justify-center gap-2"
   >
-    <Icon.ArrowLeft />
+    <Icons.ArrowLeft />
     Back to Login
   </button>
           </div>

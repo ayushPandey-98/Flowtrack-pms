@@ -1,5 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { API, getTask, addTaskComment } from "../services/api";
+import {
+  API,
+  DATA_MUTATED_EVENT,
+  getTask,
+  addTaskComment,
+} from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import TaskViewModal from "../components/TaskViewModal";
@@ -168,6 +173,7 @@ export default function TasksPage({ onTaskUpdated }) {
   const [showForm, setShowForm] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [hasNewTaskData, setHasNewTaskData] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -299,6 +305,22 @@ export default function TasksPage({ onTaskUpdated }) {
 
   useEffect(() => {
     fetchData();
+  }, []);
+
+  useEffect(() => {
+    const handleDataMutation = (event) => {
+      const { method, url } = event.detail || {};
+      const isDirectTaskUpdate =
+        method === "put" && /^\/tasks\/[^/]+$/.test(String(url || ""));
+
+      if (isDirectTaskUpdate) return;
+
+      setHasNewTaskData(true);
+    };
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
   }, []);
   useEffect(() => {
     const handleGlobalTyping = (e) => {
@@ -541,6 +563,7 @@ export default function TasksPage({ onTaskUpdated }) {
       setLoading(true);
       await fetchInitialMeta();
       await fetchPaginatedTasks({ reset: true });
+      setHasNewTaskData(false);
     } catch (err) {
       console.error("Error fetching data:", err);
     } finally {
@@ -591,6 +614,7 @@ export default function TasksPage({ onTaskUpdated }) {
       const newTask = res.data?.data || res.data;
 
       setTasks((prev) => [...prev, newTask]);
+      setHasNewTaskData(false);
 
       setFormData({
         title: "",
@@ -640,21 +664,7 @@ export default function TasksPage({ onTaskUpdated }) {
         prev.map((t) => (t._id === taskId ? { ...t, status: newStatus } : t)),
       );
 
-      // Refresh summary counts so UI metrics update instantly too
-      try {
-        const params = {};
-        if (filterStatus !== "ALL") params.status = filterStatus;
-        if (filterPriority !== "ALL") params.priority = filterPriority;
-        if (searchQuery.trim().length >= 2) {
-          params.q = searchQuery.trim();
-        }
-
-        const res = await API.get("/tasks/summary", { params });
-        const payload = res.data?.data || res.data;
-        if (payload) setCounts(payload);
-      } catch (summaryErr) {
-        console.error("Error refreshing task summary counts:", summaryErr);
-      }
+      await refreshTaskSummaryCounts();
     } catch (err) {
       console.error("Error updating task:", err);
     }
@@ -706,21 +716,27 @@ export default function TasksPage({ onTaskUpdated }) {
           .slice(0, 6)
       : [];
 
+  const currentUserId = user?._id || user?.id;
+
   // Include current user (Admin/PM) in assignee list if they are creating a personal task
   const qaUsers = allUsers.filter(
     (u) => u.role === "QA" || u.role === "TESTER",
   );
-  const assigneeList = canCreate
-    ? [
-        {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        },
-        ...filteredEmployees,
-      ]
-    : filteredEmployees;
+  const currentUserAssignee = currentUserId
+    ? {
+        _id: currentUserId,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      }
+    : null;
+  const assigneeList =
+    canCreate && currentUserAssignee
+      ? [
+          currentUserAssignee,
+          ...filteredEmployees.filter((emp) => emp._id !== currentUserId),
+        ]
+      : filteredEmployees;
   const handleAddComment = async (e) => {
     e.preventDefault();
     if (!newComment.trim()) return;
@@ -916,6 +932,12 @@ export default function TasksPage({ onTaskUpdated }) {
                 await API.delete(`/tasks/${taskId}`);
 
                 setTasks((prev) => prev.filter((task) => task._id !== taskId));
+                setGlobalSearchResults((prev) =>
+                  prev.filter((task) => task._id !== taskId),
+                );
+                setTotalTasks((prev) => Math.max(0, prev - 1));
+                await refreshTaskSummaryCounts();
+                setHasNewTaskData(false);
 
                 toast.success("Task deleted successfully");
               } catch (err) {
@@ -944,6 +966,10 @@ export default function TasksPage({ onTaskUpdated }) {
 
   const getAssigneeName = (a) => {
     if (typeof a === "object" && a?.name) return a.name;
+    const matchedAssignee =
+      projectEmployees.find((e) => e._id === a) ||
+      assigneeList.find((e) => e._id === a);
+    if (matchedAssignee?.name) return matchedAssignee.name;
     return employees.find((e) => e._id === a)?.name || "—";
   };
   const getProjectName = (p) => {
@@ -954,6 +980,10 @@ export default function TasksPage({ onTaskUpdated }) {
   /* eslint-disable-next-line no-unused-vars */
   const getAssigneeRole = (a) => {
     if (typeof a === "object" && a?.role) return a.role;
+    const matchedAssignee =
+      projectEmployees.find((e) => e._id === a) ||
+      assigneeList.find((e) => e._id === a);
+    if (matchedAssignee?.role) return matchedAssignee.role;
     return employees.find((e) => e._id === a)?.role || "EMPLOYEE";
   };
 
@@ -1032,6 +1062,29 @@ export default function TasksPage({ onTaskUpdated }) {
     overdue: 0,
   });
 
+  const getSummaryParams = () => {
+    const params = {};
+    if (filterStatus !== "ALL") params.status = filterStatus;
+    if (filterPriority !== "ALL") params.priority = filterPriority;
+    if (searchQuery.trim().length >= 2) {
+      params.q = searchQuery.trim();
+    }
+    return params;
+  };
+
+  const refreshTaskSummaryCounts = async () => {
+    try {
+      const res = await API.get("/tasks/summary", {
+        params: getSummaryParams(),
+        cache: false,
+      });
+      const payload = res.data?.data || res.data;
+      if (payload) setCounts(payload);
+    } catch (err) {
+      console.error("Error fetching task summary counts:", err);
+    }
+  };
+
   useEffect(() => {
     // Summary cards must use ALL matching tasks (NOT the current paginated list page).
     // /tasks/summary already returns counts for the full result set.
@@ -1040,20 +1093,7 @@ export default function TasksPage({ onTaskUpdated }) {
     // to avoid hammering backend.
     const t = setTimeout(async () => {
       const fetchSummary = async () => {
-        try {
-          const params = {};
-          if (filterStatus !== "ALL") params.status = filterStatus;
-          if (filterPriority !== "ALL") params.priority = filterPriority;
-          if (searchQuery.trim().length >= 2) {
-            params.q = searchQuery.trim();
-          }
-
-          const res = await API.get("/tasks/summary", { params });
-          const payload = res.data?.data || res.data;
-          if (payload) setCounts(payload);
-        } catch (err) {
-          console.error("Error fetching task summary counts:", err);
-        }
+        await refreshTaskSummaryCounts();
       };
 
       // Summary is for Admin/PM only in this UI.
@@ -1095,10 +1135,21 @@ export default function TasksPage({ onTaskUpdated }) {
             {/* Refresh */}
             <button
               onClick={() => fetchData()}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700  hover:bg-slate-50"
+              className={`flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                hasNewTaskData
+                  ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+              title={
+                hasNewTaskData
+                  ? "New task data is available. Click to refresh."
+                  : "Refresh tasks"
+              }
             >
-              <Icons.Refresh />
-              Refresh
+              <span className={loading ? "animate-spin" : ""}>
+                <Icons.Refresh />
+              </span>
+              {hasNewTaskData ? "Refresh New" : "Refresh"}
             </button>
 
             {/* Export */}
@@ -1621,7 +1672,7 @@ export default function TasksPage({ onTaskUpdated }) {
               {formData.assignees.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {formData.assignees.map((id) => {
-                    const emp = projectEmployees.find((e) => e._id === id);
+                    const emp = assigneeList.find((e) => e._id === id);
                     if (!emp) return null;
                     return (
                       <div
@@ -2805,6 +2856,7 @@ export default function TasksPage({ onTaskUpdated }) {
         projects={projects}
         onImportSuccess={(importedTasks) => {
           setTasks((prev) => [...importedTasks, ...prev]);
+          setHasNewTaskData(false);
         }}
       />
       {/* QA Assign Model  */}

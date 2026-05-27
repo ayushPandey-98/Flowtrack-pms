@@ -4,6 +4,34 @@ import User from "../models/userModel.js";
 
 import Project from "../models/projectModel.js";
 
+const isSameId = (a, b) => {
+  if (!a || !b) return false;
+  // Handle ObjectId and string comparisons
+  const aId = a._id ? a._id : a;
+  const bId = b._id ? b._id : b;
+  return aId.toString() === bId.toString();
+};
+
+const isProjectAssignedToUser = (project, userId) =>
+  isSameId(project?.createdBy, userId) ||
+  isSameId(project?.projectLead, userId) ||
+  (project?.teamMembers || []).some((member) => isSameId(member, userId));
+
+const getReporterId = (bug) =>
+  bug?.reportedBy && typeof bug.reportedBy === "object"
+    ? bug.reportedBy._id
+    : bug?.reportedBy;
+
+const canManageBug = ({ role, userId, bug, project }) => {
+  if (role === "ADMIN") return true;
+  if (role === "PM") return isProjectAssignedToUser(project, userId);
+  if (role === "QA") {
+    const reporterId = getReporterId(bug);
+    return isSameId(reporterId, userId);
+  }
+  return false;
+};
+
 // ================= CREATE BUG =================
 export const createBug = async (req, res) => {
   try {
@@ -33,10 +61,7 @@ export const createBug = async (req, res) => {
       });
     }
 
-    const isMember =
-      project.createdBy?.toString() === req.user.id ||
-      project.projectLead?.toString() === req.user.id ||
-      project.teamMembers.some((m) => m.toString() === req.user.id);
+    const isMember = isProjectAssignedToUser(project, req.user.id);
 
     if (!isMember && req.user.role !== "ADMIN") {
       return res.status(403).json({
@@ -78,9 +103,18 @@ export const createBug = async (req, res) => {
     });
 
     await bug.populate([
-      { path: "taskId", select: "title projectId status" },
-      { path: "reportedBy", select: "name email role" },
-      { path: "taskId.projectId", select: "name" },
+      {
+        path: "taskId",
+        select: "title projectId status",
+        populate: {
+          path: "projectId",
+          select: "name",
+        },
+      },
+      {
+        path: "reportedBy",
+        select: "name email role",
+      },
     ]);
 
     res.status(201).json({
@@ -100,16 +134,15 @@ export const getBugs = async (req, res) => {
     const { status, severity, taskId } = req.query;
     let filter = {};
 
-    // Admin sees all bugs
+    // Role visibility:
+    // - ADMIN: all bugs
+    // - QA: only bugs they reported
+    // - PM: bugs in projects they created/lead/are assigned to, plus their own
+    // - other roles: project/task-based access
     if (req.user.role !== "ADMIN") {
-      // QA should only see bugs they reported.
-      // Current behavior also includes bugs on tasks from QA's accessible projects,
-      // which makes QA see other users' bug reports.
       if (req.user.role === "QA") {
         filter.reportedBy = req.user.id;
       } else {
-        // For other non-admin roles (e.g., PM/DEVELOPER), keep project/task-based access.
-        // Get accessible projects
         const userProjects = await Project.find({
           $or: [
             { createdBy: req.user.id },
@@ -127,7 +160,14 @@ export const getBugs = async (req, res) => {
 
         const taskIds = tasks.map((t) => t._id);
 
-        filter.$or = [{ reportedBy: req.user.id }, { taskId: { $in: taskIds } }];
+        if (req.user.role === "PM") {
+          filter.taskId = { $in: taskIds };
+        } else {
+          filter.$or = [
+            { reportedBy: req.user.id },
+            { taskId: { $in: taskIds } },
+          ];
+        }
       }
     }
 
@@ -141,13 +181,28 @@ export const getBugs = async (req, res) => {
     }
 
     if (taskId) {
-      filter.taskId = taskId;
+      if (filter.taskId?.$in) {
+        filter.taskId = {
+          $in: filter.taskId.$in.filter((id) => isSameId(id, taskId)),
+        };
+      } else if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, { taskId }];
+        delete filter.$or;
+      } else {
+        filter.taskId = taskId;
+      }
     }
 
     const bugs = await Bug.find(filter)
-      .populate("taskId", "title projectId status")
+      .populate({
+        path: "taskId",
+        select: "title projectId status",
+        populate: {
+          path: "projectId",
+          select: "name",
+        },
+      })
       .populate("reportedBy", "name email role")
-      .populate("taskId.projectId", "name")
       .sort({ createdAt: -1 })
       .limit(100);
 
@@ -169,7 +224,16 @@ export const updateBug = async (req, res) => {
     const { title, description, severity, status, attachments } = req.body;
     const bugId = req.params.id;
 
-    const bug = await Bug.findById(bugId).populate("taskId", "projectId title");
+    const bug = await Bug.findById(bugId).populate([
+      {
+        path: "taskId",
+        select: "projectId title",
+      },
+      {
+        path: "reportedBy",
+        select: "_id",
+      },
+    ]);
 
     // Basic attachment validation: app stores attachments as JSON array in DB (no multer)
     if (typeof attachments !== "undefined") {
@@ -224,9 +288,7 @@ export const updateBug = async (req, res) => {
 
         // If we end up with an empty object, treat it as invalid
         if (Object.keys(normalized).length === 0) {
-          return res
-            .status(400)
-            .json({ message: "Invalid attachment item" });
+          return res.status(400).json({ message: "Invalid attachment item" });
         }
 
         normalizedAttachments.push(normalized);
@@ -242,41 +304,37 @@ export const updateBug = async (req, res) => {
       });
     }
 
-    // bug.reportedBy can be either a populated object or an ObjectId/string
-    const reportedById =
-      bug.reportedBy && typeof bug.reportedBy === 'object'
-        ? bug.reportedBy._id
-        : bug.reportedBy;
-
-    // Treat QA as reporter if backend bug stores reporter as either id or populated doc
-    // Sometimes reportedBy can be populated or can arrive as a populated-like object
-    // without a direct _id; handle a few shapes.
-    const isReporter =
-      reportedById != null &&
-      reportedById.toString() === req.user.id;
-
-    const project = await Project.findById(bug.taskId.projectId);
-
-    if (!project) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
-    }
-
-    // Permission rules:
-    // - ADMIN: can edit any bug (including BugReport fields and attachments)
-    // - QA: can edit only bugs they reported
-    // - Others: forbidden
-    if (req.user.role === "QA" && !isReporter) {
+    // Permission check - validate based on role
+    // Note: task/project might be deleted, but we can still allow deletion based on role
+    
+    if (req.user.role === "ADMIN") {
+      // ADMIN can edit any bug - no further checks needed
+    } else if (req.user.role === "PM") {
+      // PM can only edit bugs in their assigned projects (if project still exists)
+      if (bug.taskId) {
+        const projectId = bug.taskId.projectId;
+        if (projectId) {
+          const project = await Project.findById(projectId);
+          if (project && !isProjectAssignedToUser(project, req.user.id)) {
+            return res.status(403).json({
+              message: "Access denied: PM can only edit bugs in assigned projects",
+            });
+          }
+        }
+        // If project doesn't exist, allow PM to edit (graceful degradation)
+      }
+    } else if (req.user.role === "QA") {
+      // QA can only edit their own bug reports
+      const reporterId = getReporterId(bug);
+      if (!isSameId(reporterId, req.user.id)) {
+        return res.status(403).json({
+          message: "Access denied: QA can only edit their own bug reports",
+        });
+      }
+    } else {
+      // Other roles cannot edit
       return res.status(403).json({
-        message: "Access denied: QA can only edit bugs they reported",
-      });
-    }
-
-    if (req.user.role !== "ADMIN" && req.user.role !== "QA") {
-      return res.status(403).json({
-        message:
-          "Access denied: Only ADMIN and QA can edit bug reports and attachments",
+        message: "Access denied: Only ADMIN, PM, and QA can edit bug reports",
       });
     }
 
@@ -299,14 +357,14 @@ export const updateBug = async (req, res) => {
       {
         path: "taskId",
         select: "title projectId status",
+        populate: {
+          path: "projectId",
+          select: "name",
+        },
       },
       {
         path: "reportedBy",
         select: "name email role",
-      },
-      {
-        path: "taskId.projectId",
-        select: "name",
       },
     ]);
 
@@ -349,26 +407,29 @@ export const updateBug = async (req, res) => {
       data: bug,
     });
   } catch (error) {
-    console.error("Update bug error:", error);
+    console.error("Update bug error:", error.message, error.stack);
     res.status(500).json({
       message: "Server error updating bug",
+      error: error.message,
     });
   }
 };
 
-// ================= DELETE BUG (ADMIN ONLY) =================
+// ================= DELETE BUG =================
 export const deleteBug = async (req, res) => {
   try {
     const bugId = req.params.id;
 
-    // Only ADMIN can delete bugs
-    if (req.user.role !== "ADMIN") {
-      return res.status(403).json({
-        message: "Access denied: Only administrators can delete bug reports",
-      });
-    }
-
-    const bug = await Bug.findById(bugId);
+    const bug = await Bug.findById(bugId).populate([
+      {
+        path: "taskId",
+        select: "projectId title",
+      },
+      {
+        path: "reportedBy",
+        select: "_id",
+      },
+    ]);
 
     if (!bug) {
       return res.status(404).json({
@@ -376,29 +437,61 @@ export const deleteBug = async (req, res) => {
       });
     }
 
+    // Permission check - can check even if task/project is missing
+    // ADMIN: can delete all bugs
+    // PM: can delete bugs (we'll check project if it exists)
+    // QA/Others: cannot delete
+    
+    if (req.user.role !== "ADMIN" && req.user.role !== "PM") {
+      return res.status(403).json({
+        message: "Access denied: Only ADMIN and PM can delete bug reports",
+      });
+    }
+
+    // For PM, verify they're assigned to the project (if project still exists)
+    if (req.user.role === "PM" && bug.taskId) {
+      const projectId = bug.taskId.projectId;
+      if (projectId) {
+        const project = await Project.findById(projectId);
+        if (project && !isProjectAssignedToUser(project, req.user.id)) {
+          return res.status(403).json({
+            message: "Access denied: PM can only delete bugs in assigned projects",
+          });
+        }
+      }
+      // If project doesn't exist, allow PM to delete (graceful degradation)
+    }
+
     await Bug.findByIdAndDelete(bugId);
 
     // 🔔 Optional: notify reporter about deletion
-    const { default: createNotification } =
-      await import("../utils/createNotification.js");
-    await createNotification({
-      title: `Bug Deleted: ${bug.title}`,
-      message: `Bug "${bug.title}" has been deleted by an administrator.`,
-      type: "bugDeleted",
-      activityType: "delete",
-      targetUserIds: [bug.reportedBy],
-      bugId: bug._id,
-      performedBy: req.user.id,
-    });
+    try {
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const reportedById = bug.reportedBy?._id || bug.reportedBy;
+      await createNotification({
+        title: `Bug Deleted: ${bug.title}`,
+        message: `Bug "${bug.title}" has been deleted by ${req.user.name}.`,
+        type: "bugDeleted",
+        activityType: "delete",
+        targetUserIds: reportedById ? [reportedById] : [],
+        bugId: bug._id,
+        performedBy: req.user.id,
+      });
+    } catch (notifError) {
+      console.warn("Delete notification failed:", notifError.message);
+      // Don't fail the deletion if notification fails
+    }
 
     res.json({
       message: "Bug deleted successfully",
       data: { _id: bugId },
     });
   } catch (error) {
-    console.error("Delete bug error:", error);
+    console.error("Delete bug error:", error.message, error.stack);
     res.status(500).json({
       message: "Server error deleting bug",
+      error: error.message,
     });
   }
 };

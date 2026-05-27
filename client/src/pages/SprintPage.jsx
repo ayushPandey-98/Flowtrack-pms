@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { API } from "../services/api";
+import { API, DATA_MUTATED_EVENT } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import SprintDetail from "./SprintDetail";
 import { useAppDispatch, useAppSelector } from "../store/hooks.js";
@@ -81,6 +81,7 @@ export default function SprintPage() {
   const [filterProject, setFilterProject] = useState("All");
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [mutationVersion, setMutationVersion] = useState(0);
 
   const [form, setForm] = useState({
     name: "",
@@ -92,9 +93,19 @@ export default function SprintPage() {
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
-    dispatch(fetchSprints());
-    dispatch(fetchProjects());
-  }, [dispatch]);
+    const force = mutationVersion > 0;
+    dispatch(fetchSprints({ force }));
+    dispatch(fetchProjects({ force }));
+  }, [dispatch, mutationVersion]);
+
+  useEffect(() => {
+    const handleDataMutation = () =>
+      setMutationVersion((version) => version + 1);
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+  }, []);
 
   const refreshSprintData = async (showIndicator = false) => {
     if (showIndicator) setRefreshing(true);
@@ -253,72 +264,160 @@ export default function SprintPage() {
       </div>
 
       {/* ── Summary cards ── */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             label: "Total",
             value: totalSprints,
-            color: "#0f172a",
-            iconBg: "bg-slate-100",
-            iconColor: "text-slate-600",
+            bg: "bg-slate-900",
+            text: "text-white",
+            iconBg: "bg-white/10",
+            icon: (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            ),
           },
+
           {
             label: "Active",
             value: activeSprints,
-            color: "#3b82f6",
-            iconBg: "bg-blue-50",
-            iconColor: "text-blue-500",
+            bg: "bg-blue-50",
+            text: "text-blue-700",
+            iconBg: "bg-blue-100",
+            icon: (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+            ),
           },
+
           {
             label: "Planning",
             value: planningSprints,
-            color: "#f59e0b",
-            iconBg: "bg-amber-50",
-            iconColor: "text-amber-500",
+            bg: "bg-amber-50",
+            text: "text-amber-700",
+            iconBg: "bg-amber-100",
+            icon: (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            ),
           },
+
           {
             label: "Completed",
             value: doneSprints,
-            color: "#10b981",
-            iconBg: "bg-emerald-50",
-            iconColor: "text-emerald-500",
+            bg: "bg-emerald-50",
+            text: "text-emerald-700",
+            iconBg: "bg-emerald-100",
+            icon: (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            ),
           },
         ].map((s, i) => (
           <div
             key={i}
             onClick={() => setFilterStatus(i === 0 ? "All" : s.label)}
-            className={`bg-white rounded-xl border shadow-sm p-3.5 cursor-pointer transition-all hover:shadow-md ${
-              (i === 0 ? filterStatus === "All" : filterStatus === s.label)
-                ? "border-slate-900 ring-1 ring-slate-900"
-                : "border-slate-200"
-            }`}
+            className={`
+        rounded-lg border p-3 cursor-pointer transition-all
+        ${
+          i === 0
+            ? `${s.bg} ${s.text} border-slate-800`
+            : `${s.bg} border-slate-200`
+        }
+        ${
+          (i === 0 ? filterStatus === "All" : filterStatus === s.label)
+            ? "ring-2 ring-slate-900 border-slate-900"
+            : ""
+        }
+      `}
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+            {/* Top */}
+            <div className="flex items-center justify-between">
+              <span
+                className={`text-[10px] font-bold uppercase tracking-wider ${
+                  i === 0 ? "text-slate-300" : "opacity-70"
+                }`}
+              >
                 {s.label}
               </span>
+
               <div
-                className={`w-6 h-6 rounded-md flex items-center justify-center ${s.iconBg} ${s.iconColor}`}
+                className={`
+            h-8 w-8 rounded-xl flex items-center justify-center
+            ${s.iconBg}
+            ${i === 0 ? "text-white" : s.text}
+          `}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
+                {s.icon}
               </div>
             </div>
-            <p className="text-2xl font-bold text-slate-800 leading-none">
-              {s.value}
-            </p>
+
+            {/* Value */}
+            <div className="mt-4 flex items-end justify-between">
+              <h3
+                className={`text-2xl font-extrabold leading-none ${
+                  i === 0 ? "text-white" : "text-slate-900"
+                }`}
+              >
+                {s.value}
+              </h3>
+
+              <span
+                className={`text-[10px] font-medium ${
+                  i === 0 ? "text-slate-400" : "opacity-60"
+                }`}
+              >
+                Sprints
+              </span>
+            </div>
           </div>
         ))}
       </div>

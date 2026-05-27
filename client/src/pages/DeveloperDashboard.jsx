@@ -4,7 +4,7 @@ import TaskViewModal from "../components/TaskViewModal";
 import CreateTaskModal from "../components/CreateTaskModal";
 import NotificationBell from "../components/NotificationBell";
 import { useNavigate } from "react-router-dom";
-import { API } from "../services/api";
+import { API, DATA_MUTATED_EVENT } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import SprintPage from "./SprintPage";
 import ProjectsPage from "./ProjectPage";
@@ -18,6 +18,7 @@ import {
 } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
 import QaAssignModal from "../components/QaAssignModal";
+import KeepAliveTab from "../components/KeepAliveTab";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ completed, total }) {
@@ -429,6 +430,16 @@ export default function DeveloperDashboard() {
     };
     fetchData();
   }, [user?._id]);
+
+  useEffect(() => {
+    const handleDataMutation = () => {
+      refreshMyTasks();
+    };
+
+    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+  }, []);
 
   const handleLogout = () => {
     toast.custom(
@@ -1040,11 +1051,15 @@ export default function DeveloperDashboard() {
           )}
 
           {/* ── PROJECTS ───────────────────────────────────────────────── */}
-          {activeTab === "projects" && <ProjectsPage onRefresh={() => {}} />}
+          <KeepAliveTab active={activeTab === "projects"}>
+            <ProjectsPage onRefresh={() => {}} />
+          </KeepAliveTab>
           {/* Sprint */}
-          {activeTab === "sprints" && <SprintPage />}
+          <KeepAliveTab active={activeTab === "sprints"}>
+            <SprintPage />
+          </KeepAliveTab>
           {/* ── TASKS ───────────────────────────────────────────── */}
-          {activeTab === "tasks" && (
+          <KeepAliveTab active={activeTab === "tasks"}>
             <>
               <div className="max-w-6xl">
                 {loading ? (
@@ -1123,7 +1138,7 @@ export default function DeveloperDashboard() {
                           }}
                           disabled={loading}
                           title="Refresh Tasks"
-                          className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                          className="flex h-8 items-center gap-1 rounded-sm border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
                         >
                           <div className={`${loading ? "animate-spin" : ""}`}>
                             <Icons.Refresh />
@@ -1135,7 +1150,7 @@ export default function DeveloperDashboard() {
                         {userProjects.length > 0 && (
                           <button
                             onClick={() => setShowCreateModal(true)}
-                            className="flex h-8 items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-[11px] font-medium text-white transition hover:bg-slate-800"
+                            className="flex h-8 items-center gap-1 rounded-sm bg-slate-900 px-2.5 text-[11px] font-medium text-white transition hover:bg-slate-800"
                           >
                             <Icons.Plus />
                             Create Task
@@ -1523,12 +1538,12 @@ export default function DeveloperDashboard() {
                 }}
               />
             </>
-          )}
+          </KeepAliveTab>
 
           {/* Reports Tab */}
-          {activeTab === "reports" && (
+          <KeepAliveTab active={activeTab === "reports"}>
             <ReportsPage metrics={metrics} projects={projects} tasks={tasks} />
-          )}
+          </KeepAliveTab>
 
           {/* Settings */}
           {activeTab === "settings" && (

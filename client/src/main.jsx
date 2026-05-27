@@ -5,7 +5,12 @@ import "./index.css";
 import App from "./App.jsx";
 import { store } from "./store/store.js";
 
-if (import.meta.env.DEV && "serviceWorker" in navigator) {
+const shouldCleanServiceWorker =
+  "serviceWorker" in navigator &&
+  (import.meta.env.DEV ||
+    !localStorage.getItem("flowtrack-service-worker-cleaned"));
+
+if (shouldCleanServiceWorker) {
   window.addEventListener("load", async () => {
     try {
       const registrations = await navigator.serviceWorker.getRegistrations();
@@ -20,7 +25,11 @@ if (import.meta.env.DEV && "serviceWorker" in navigator) {
         );
       }
 
-      const reloadKey = "flowtrack-dev-sw-cleaned";
+      if (!import.meta.env.DEV) {
+        localStorage.setItem("flowtrack-service-worker-cleaned", "true");
+      }
+
+      const reloadKey = "flowtrack-sw-cleaned";
       if (
         navigator.serviceWorker.controller &&
         !sessionStorage.getItem(reloadKey)

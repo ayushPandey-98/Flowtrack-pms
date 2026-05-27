@@ -227,31 +227,51 @@ export const createTask = async (req, res) => {
     }
 
     // Role validation:
-    // - ADMIN can assign tasks to other users within the selected project team.
+    // - PMs are treated like employees for their own tasks.
     // - ADMIN/PM cannot assign tasks to other ADMIN/PM users.
     // - DEVELOPER/QA/BUSINESS_USER are allowed.
+    // Role validation (assignee roles):
+    // - Only ADMIN can assign to other ADMIN/PM users.
+    // - PM can assign only to themselves (even if assignee role is ADMIN/PM).
+    // - Non ADMIN/PM roles follow existing policy (they cannot assign ADMIN/PM).
     const invalid = users.filter((u) => {
-      if (u.role === "ADMIN" || u.role === "PM") {
-        return true;
-      }
-      return false;
+      const isAdminPmAssignee = u.role === "ADMIN" || u.role === "PM";
+      if (!isAdminPmAssignee) return false;
+
+      // ADMIN can assign to anyone (including other ADMIN/PM)
+      if (req.user.role === "ADMIN") return false;
+
+      // PM can assign only to themselves
+      if (req.user.role === "PM") return !u._id.equals(req.user.id);
+
+      // Everyone else: deny assigning to ADMIN/PM
+      return true;
     });
 
     if (invalid.length > 0) {
       return res.status(400).json({
         message:
-          "Invalid assignees: ADMIN/PM users cannot be assigned tasks. Assign DEVELOPER / QA / BUSINESS_USER within the project team.",
+          "Invalid assignees: only ADMIN can assign tasks to other ADMIN/PM users. PM can only assign tasks to themselves.",
       });
     }
+
 
     const project = await Project.findById(projectId);
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    // For DEVELOPER and QA, check if they are assigned to the project
-    if (req.user.role === "DEVELOPER" || req.user.role === "QA") {
-      if (!project.teamMembers.includes(req.user.id)) {
+    const isProjectCreator =
+      project.createdBy?.toString() === req.user.id.toString();
+    const isProjectLead =
+      project.projectLead?.toString() === req.user.id.toString();
+    const isProjectTeamMember = project.teamMembers.some(
+      (member) => member.toString() === req.user.id.toString(),
+    );
+
+    // PM/DEVELOPER/QA can only create tasks in projects they are assigned to.
+    if (["PM", "DEVELOPER", "QA"].includes(req.user.role)) {
+      if (!isProjectCreator && !isProjectLead && !isProjectTeamMember) {
         return res.status(403).json({
           message:
             "Access denied: You can only create tasks in projects you are assigned to",
@@ -704,21 +724,26 @@ export const updateTask = async (req, res) => {
 
       // Allow ADMIN/PM to assign tasks to themselves, but not to other ADMIN/PM users
       const invalid = assigneeUsers.filter((u) => {
-        if (u.role === "ADMIN" || u.role === "PM") {
-          // Allow only if they're assigning the task to themselves
-          // Use .equals() for proper MongoDB ObjectId comparison
-          const isSelfAssignment = u._id.equals(req.user.id);
-          return !isSelfAssignment; // Invalid if NOT self-assignment
-        }
-        return false; // DEVELOPER/QA are always valid
+        const isAdminPmAssignee = u.role === "ADMIN" || u.role === "PM";
+        if (!isAdminPmAssignee) return false;
+
+        // ADMIN can assign to anyone (including other ADMIN/PM)
+        if (req.user.role === "ADMIN") return false;
+
+        // PM can assign only to themselves
+        if (req.user.role === "PM") return !u._id.equals(req.user.id);
+
+        // Everyone else: deny assigning to ADMIN/PM
+        return true;
       });
 
       if (invalid.length > 0) {
         return res.status(400).json({
           message:
-            "Invalid assignees: ADMIN/PM can only assign tasks to themselves. Other assignees must be DEVELOPER / QA / BUSINESS_USER",
+            "Invalid assignees: only ADMIN can assign tasks to other ADMIN/PM users. PM can only assign tasks to themselves.",
         });
       }
+
     }
 
     const project = await Project.findById(projectId || task.projectId);

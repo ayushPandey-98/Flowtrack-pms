@@ -54,60 +54,140 @@ function AuthSuccess() {
   }, [countdown, user, loading]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-slate-100 px-4">
-      <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="h-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-slate-800" />
+    <div className="min-h-screen relative overflow-hidden flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 px-4">
+      {/* Animated Background Blur */}
+      <div className="absolute top-[-120px] left-[-80px] w-72 h-72 bg-blue-400/20 blur-3xl rounded-full animate-pulse" />
+      <div className="absolute bottom-[-120px] right-[-80px] w-80 h-80 bg-indigo-500/20 blur-3xl rounded-full animate-pulse delay-700" />
+
+      {/* Main Card */}
+      <div className="relative w-full max-w-md rounded-[32px] bg-white/80 backdrop-blur-xl border border-white/40 shadow-[0_20px_80px_rgba(15,23,42,0.12)] overflow-hidden">
+        {/* Top Glow Line */}
+        <div className="h-1.5 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-600 animate-pulse" />
 
         <div className="p-8 text-center">
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center mx-auto shadow-xl mb-6">
-            <svg
-              className="w-10 h-10 text-white"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              strokeWidth="2.5"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
+          {/* Success Icon */}
+          <div className="relative w-24 h-24 mx-auto mb-7">
+            <div className="absolute inset-0 rounded-[28px] bg-blue-500/20 blur-xl animate-pulse" />
+
+            <div className="relative w-full h-full rounded-[28px] bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 flex items-center justify-center shadow-2xl shadow-indigo-500/30 animate-[float_3s_ease-in-out_infinite]">
+              <svg
+                className="w-11 h-11 text-white"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2.8"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M5 13l4 4L19 7"
+                />
+              </svg>
+            </div>
           </div>
 
-          <h2 className="text-2xl font-bold text-slate-900">
-            Microsoft Login Successful!
+          {/* Title */}
+          <h2 className="text-3xl font-black tracking-tight text-slate-900">
+            Login Successful
           </h2>
 
-          <p className="text-slate-600 mt-3">Welcome {user?.name || "User"}</p>
-
-          <p className="text-sm text-slate-500 mt-1">
-            Preparing your {user?.role} dashboard securely
+          <p className="mt-3 text-slate-600 text-[15px]">
+            Welcome back,
+            <span className="font-semibold text-slate-900 ml-1">
+              {user?.name || "User"}
+            </span>
           </p>
 
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <div className="w-8 h-8 border-[3px] border-blue-200 border-t-blue-600 rounded-full animate-spin" />
-            <span className="text-sm text-slate-600 font-medium">
-              Redirecting in {countdown}s...
+          {/* Smooth Dashboard Line */}
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/70 px-4 py-2 text-sm text-indigo-700 shadow-sm">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75 animate-ping"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-600"></span>
+            </span>
+
+            <span className="font-medium">
+              Preparing your{" "}
+              <span className="font-bold capitalize text-indigo-900">
+                {user?.role}
+              </span>{" "}
+              Dashboard
             </span>
           </div>
 
-          <div className="mt-6 h-2 rounded-full bg-slate-100 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-blue-600 to-indigo-700 transition-all duration-1000"
-              style={{ width: `${((3 - countdown) / 3) * 100}%` }}
-            />
+          {/* Loader */}
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <div className="relative">
+              <div className="w-9 h-9 rounded-full border-[3px] border-blue-100"></div>
+
+              <div className="absolute inset-0 w-9 h-9 rounded-full border-[3px] border-transparent border-t-blue-600 border-r-indigo-600 animate-spin"></div>
+            </div>
+
+            <span className="text-sm font-medium text-slate-600 tracking-wide">
+              Redirecting in{" "}
+              <span className="font-bold text-slate-900">{countdown}s</span>
+            </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 mt-6 text-[11px]">
-            <div className="rounded-xl bg-blue-50 text-blue-700 py-2 font-semibold">
-              🔵 Microsoft
+          {/* Progress Bar */}
+          <div className="mt-7">
+            <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 transition-all duration-1000 ease-out"
+                style={{
+                  width: `${((3 - countdown) / 3) * 100}%`,
+                }}
+              />
             </div>
-            <div className="rounded-xl bg-emerald-50 text-emerald-700 py-2 font-semibold">
-              ✅ Verified
-            </div>
-            <div className="rounded-xl bg-indigo-50 text-indigo-700 py-2 font-semibold">
-              🎯 Dashboard
+          </div>
+
+          {/* Status Pills */}
+          <div className="mt-8 flex items-center justify-center">
+            <div className="flex items-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white/90 shadow-lg shadow-slate-200/40 backdrop-blur">
+              {/* Microsoft */}
+              <div className="flex items-center gap-2 px-4 py-3 text-[11px] font-semibold text-blue-700 bg-blue-50">
+                <span className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
+                Microsoft
+              </div>
+
+              <div className="h-8 w-px bg-slate-200" />
+
+              {/* Verified */}
+              <div className="flex items-center gap-2 px-4 py-3 text-[11px] font-semibold text-emerald-700 bg-emerald-50">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                Verified
+              </div>
+
+              <div className="h-8 w-px bg-slate-200" />
+
+              {/* Dashboard */}
+              <div className="flex items-center gap-2 px-4 py-3 text-[11px] font-semibold text-indigo-700 bg-indigo-50">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
+                </svg>
+                Dashboard Ready
+              </div>
             </div>
           </div>
         </div>
