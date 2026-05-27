@@ -662,17 +662,15 @@ export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Allow PM/Admin to set QA_TESTING directly (keeps legacy UI working).
-    // QA_TESTING should still have QA assignee(s); if missing, QA dashboard will not show it.
-    // Dedicated endpoint /tasks/:id/qa-assign is still preferred because it sets assignees.
-    if (req.body?.status === "QA_TESTING" && req.user.role === "DEVELOPER") {
-      // Never allow developers to directly set QA_TESTING.
-      // Only the dedicated endpoint /tasks/:id/qa-assign can move the task into QA_TESTING.
-      return res.status(400).json({
-        message:
-          "QA assignment required. Use POST /tasks/:id/qa-assign with qaTesterId instead of directly setting status to QA_TESTING.",
-      });
-    }
+    
+//    if (req.body?.status === "QA_TESTING" && req.user.role === "DEVELOPER") {
+//   // Developers cannot directly move tasks into QA Testing.
+//   // QA assignment must happen through the dedicated QA assignment workflow.
+//   return res.status(400).json({
+//     message:
+//       "Direct status update to 'QA_TESTING' is not allowed for developers. Please assign a QA tester first using the 'Assign QA Tester' action and QA_testing Task is not Updateable and Due date also not change ",
+//   });
+// }
 
     const task = await Task.findById(id).populate("assignees");
 
@@ -779,6 +777,21 @@ export const updateTask = async (req, res) => {
     const oldStatus = task.status;
     const oldDueDate = task.dueDate?.toISOString();
     const oldAssignees = [...task.assignees.map((a) => a.toString())];
+
+    // 🔒 If task is already in QA_TESTING, block due-date edits for developers.
+    // Status updates are still allowed.
+    const isDueDateBeingUpdated = dueDate !== undefined;
+    if (
+      task.status === "QA_TESTING" &&
+      req.user.role === "DEVELOPER" &&
+      isDueDateBeingUpdated &&
+      (!status || status === task.status)
+    ) {
+      return res.status(400).json({
+  message:
+    "Task is currently in QA Testing. Due date & Edits cannot be modified while the task is under QA review. You can still update the task status and save changes. For urgent updates, please contact the PM or Admin.",
+});
+    }
 
     if (title !== undefined) task.title = title;
     if (description !== undefined) task.description = description;

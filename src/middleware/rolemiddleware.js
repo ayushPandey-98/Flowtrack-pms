@@ -43,8 +43,7 @@ export const allowRoles = (...roles) => {
       role.toString().trim().toUpperCase(),
     );
 
-    console.log("USER ROLE:", userRole);
-    console.log("ALLOWED ROLES:", normalizedRoles);
+
 
     if (!normalizedRoles.includes(userRole)) {
       return res.status(403).json({

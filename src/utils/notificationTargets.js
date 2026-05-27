@@ -68,7 +68,7 @@ export const getNotificationTargets = async (projectId, taskId = null, eventType
     });
 
     const finalTargets = Array.from(targetUserIds).filter(id => id);
-    console.log(`🔔 Targets for project [${eventType}]: ${finalTargets.length} users`);
+   
     return finalTargets;
 
   } catch (error) {

@@ -55,7 +55,7 @@ export const createNotification = async (options = {}) => {
         userRolesMap.set(user._id.toString(), [user.role]);
       });
 
-      console.log(`🎯 Specific targets → ${userIds.length} users`);
+
     }
 
     // =====================================================
@@ -160,10 +160,8 @@ export const createNotification = async (options = {}) => {
           .emit("newNotification", notification);
       });
 
-      console.log(`🚀 Real-time pushed ${notifications.length}`);
     }
 
-    console.log(`🔔 Created ${notifications.length} notifications`);
   } catch (error) {
     console.error("❌ Notification creation failed:", error.message);
   }

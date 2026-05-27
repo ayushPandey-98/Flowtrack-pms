@@ -111,7 +111,7 @@ function DonutChart({ value, total }) {
           {pct}%
         </text>
       </svg>
-      <p className="text-[11px] text-slate-500 mt-1">completion</p>
+      <p className="text-[11px] text-slate-500 mt-1">completion </p>
     </div>
   );
 }
@@ -486,8 +486,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 </svg>
               </div>
               <div>
-                <h3 className="text-[14px] font-bold text-slate-900">New Sprint</h3>
-                <p className="text-[11px] text-slate-400">Create a sprint for this project</p>
+                <h3 className="text-[14px] font-bold text-slate-900">
+                  New Sprint
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Create a sprint for this project
+                </p>
               </div>
             </div>
             <button
@@ -537,58 +541,100 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             )}
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Sprint Name</label>
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                Sprint Name
+              </label>
               <input
                 type="text"
                 value={sprintCreateForm.name}
                 autoFocus
-                onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, name: e.target.value })}
+                onChange={(e) =>
+                  setSprintCreateForm({
+                    ...sprintCreateForm,
+                    name: e.target.value,
+                  })
+                }
                 placeholder="e.g. Sprint 1 – Authentication"
                 className={inputCls}
               />
-              {sprintCreateErrors.name && <p className="text-[11px] text-red-500 mt-1">{sprintCreateErrors.name}</p>}
+              {sprintCreateErrors.name && (
+                <p className="text-[11px] text-red-500 mt-1">
+                  {sprintCreateErrors.name}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Project</label>
-              <input className={inputCls} value={project?.name || ""} disabled />
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                Project
+              </label>
+              <input
+                className={inputCls}
+                value={project?.name || ""}
+                disabled
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Start Date</label>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                  Start Date
+                </label>
                 <input
                   type="date"
                   min={projectMinDateStr}
                   value={sprintCreateForm.startDate}
-                  onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, startDate: e.target.value })}
+                  onChange={(e) =>
+                    setSprintCreateForm({
+                      ...sprintCreateForm,
+                      startDate: e.target.value,
+                    })
+                  }
                   className={inputCls}
                 />
                 {sprintCreateErrors.startDate && (
-                  <p className="text-[11px] text-red-500 mt-1">{sprintCreateErrors.startDate}</p>
+                  <p className="text-[11px] text-red-500 mt-1">
+                    {sprintCreateErrors.startDate}
+                  </p>
                 )}
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">End Date</label>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                  End Date
+                </label>
                 <input
                   type="date"
                   min={sprintCreateForm.startDate}
                   value={sprintCreateForm.endDate}
-                  onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, endDate: e.target.value })}
+                  onChange={(e) =>
+                    setSprintCreateForm({
+                      ...sprintCreateForm,
+                      endDate: e.target.value,
+                    })
+                  }
                   className={inputCls}
                 />
                 {sprintCreateErrors.endDate && (
-                  <p className="text-[11px] text-red-500 mt-1">{sprintCreateErrors.endDate}</p>
+                  <p className="text-[11px] text-red-500 mt-1">
+                    {sprintCreateErrors.endDate}
+                  </p>
                 )}
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Sprint Goal (optional)</label>
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                Sprint Goal (optional)
+              </label>
               <textarea
                 rows="3"
                 value={sprintCreateForm.goal}
-                onChange={(e) => setSprintCreateForm({ ...sprintCreateForm, goal: e.target.value })}
+                onChange={(e) =>
+                  setSprintCreateForm({
+                    ...sprintCreateForm,
+                    goal: e.target.value,
+                  })
+                }
                 placeholder="What does this sprint aim to achieve?"
                 className={`${inputCls} resize-none min-h-[80px]`}
               />
@@ -643,23 +689,18 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     );
   };
 
-
-
   // ── Load all users (for settings) ───────────────────────────────────────────
   useEffect(() => {
     if (!project?._id || !isLead) return;
     const loadUsers = async () => {
       try {
         setUsersLoading(true);
-   const res = await API.get("/users");
+        const res = await API.get("/users");
 
-const usersData =
-  res?.data?.users ||
-  res?.data?.data ||
-  res?.data ||
-  [];
+        const usersData =
+          res?.data?.users || res?.data?.data || res?.data || [];
 
-setProjectUsers(Array.isArray(usersData) ? usersData : []);
+        setProjectUsers(Array.isArray(usersData) ? usersData : []);
         // 👇 Load project employees for task assignment dropdown
         if (project._id) {
           try {
@@ -1206,7 +1247,6 @@ setProjectUsers(Array.isArray(usersData) ? usersData : []);
       {/* ── Content ─────────────────────────────────────────────────────── */}
       <SprintCreateModal />
       <div className="px-2 py-2 max-w-6xl">
-
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
         {activeTab === "tasks" && (
           <div className="space-y-2">
@@ -1913,7 +1953,6 @@ setProjectUsers(Array.isArray(usersData) ? usersData : []);
                       Add Sprint
                     </button>
                   )}
-
                 </div>
 
                 {sprints.map((sprint) => {
@@ -2547,133 +2586,275 @@ setProjectUsers(Array.isArray(usersData) ? usersData : []);
           </div>
         )}
         {/* ---------------------Analytics----------------------------- */}
-        {activeTab === "analytics" && (
-          <div className="space-y-4 max-w-4xl">
-            <div className="grid grid-cols-3 gap-4">
-              {/* Donut */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center gap-4">
-                <DonutChart
-                  value={analytics.completed}
-                  total={analytics.total}
+       {activeTab === "analytics" && (
+  <div className="max-w-6xl space-y-4">
+    
+    {/* Top Analytics Cards */}
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      
+      {/* Overview */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Progress Overview
+            </p>
+
+            <h3 className="mt-1 text-lg font-bold text-slate-900">
+              Sprint Health
+            </h3>
+          </div>
+
+          <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white">
+            {analytics.total} Tasks
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center gap-5">
+          
+          {/* Donut */}
+          <div className="shrink-0">
+            <DonutChart
+              value={analytics.completed}
+              total={analytics.total}
+            />
+          </div>
+
+          {/* Stats */}
+          <div className="flex-1 space-y-2">
+            {[
+              {
+                label: "Completed",
+                val: analytics.completed,
+                color: "bg-slate-900",
+                text: "text-slate-800",
+              },
+
+              {
+                label: "In Progress",
+                val: analytics.inProgress,
+                color: "bg-blue-500",
+                text: "text-blue-700",
+              },
+
+              {
+                label: "Todo",
+                val: analytics.todo,
+                color: "bg-slate-300",
+                text: "text-slate-600",
+              },
+            ].map((d, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2"
+              >
+                <div
+                  className={`h-2.5 w-2.5 rounded-full ${d.color}`}
                 />
-                <div className="space-y-2 flex-1">
-                  {[
-                    {
-                      label: "Done",
-                      val: analytics.completed,
-                      color: "#0f172a",
-                    },
-                    {
-                      label: "Active",
-                      val: analytics.inProgress,
-                      color: "#3b82f6",
-                    },
-                    { label: "Todo", val: analytics.todo, color: "#cbd5e1" },
-                  ].map((d, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-1.5 text-[11px]"
-                    >
-                      <div
-                        className="w-2 h-2 rounded-sm shrink-0"
-                        style={{ backgroundColor: d.color }}
-                      />
-                      <span className="text-slate-500">{d.label}</span>
-                      <span className="ml-auto font-bold text-slate-700">
-                        {d.val}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* By Status */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                <p className="text-xs font-bold text-slate-700 mb-3">
-                  By Status
-                </p>
-                <div className="space-y-3">
-                  <HBar
-                    label="Todo"
-                    count={analytics.todo}
-                    total={analytics.total}
-                    color="#cbd5e1"
-                  />
-                  <HBar
-                    label="In Progress"
-                    count={analytics.inProgress}
-                    total={analytics.total}
-                    color="#3b82f6"
-                  />
-                  <HBar
-                    label="Completed"
-                    count={analytics.completed}
-                    total={analytics.total}
-                    color="#0f172a"
-                  />
-                </div>
-              </div>
+                <span className="text-[11px] font-medium text-slate-500">
+                  {d.label}
+                </span>
 
-              {/* By Priority */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                <p className="text-xs font-bold text-slate-700 mb-3">
-                  By Priority
-                </p>
-                <div className="space-y-3">
-                  <HBar
-                    label="High"
-                    count={analytics.high}
-                    total={analytics.total}
-                    color="#dc2626"
-                  />
-                  <HBar
-                    label="Medium"
-                    count={analytics.medium}
-                    total={analytics.total}
-                    color="#f59e0b"
-                  />
-                  <HBar
-                    label="Low"
-                    count={analytics.low}
-                    total={analytics.total}
-                    color="#94a3b8"
-                  />
-                </div>
+                <span
+                  className={`ml-auto text-sm font-bold ${d.text}`}
+                >
+                  {d.val}
+                </span>
               </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Status Breakdown */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Task Status
+            </p>
+
+            <h3 className="mt-1 text-lg font-bold text-slate-900">
+              Distribution
+            </h3>
+          </div>
+
+          <div className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
+            Live
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          <HBar
+            label="Todo"
+            count={analytics.todo}
+            total={analytics.total}
+            color="#cbd5e1"
+          />
+
+          <HBar
+            label="In Progress"
+            count={analytics.inProgress}
+            total={analytics.total}
+            color="#3b82f6"
+          />
+
+          <HBar
+            label="Completed"
+            count={analytics.completed}
+            total={analytics.total}
+            color="#0f172a"
+          />
+        </div>
+      </div>
+
+      {/* Priority Breakdown */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Priority Matrix
+            </p>
+
+            <h3 className="mt-1 text-lg font-bold text-slate-900">
+              Workload
+            </h3>
+          </div>
+
+          <div className="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">
+            Updated
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          <HBar
+            label="High"
+            count={analytics.high}
+            total={analytics.total}
+            color="#dc2626"
+          />
+
+          <HBar
+            label="Medium"
+            count={analytics.medium}
+            total={analytics.total}
+            color="#f59e0b"
+          />
+
+          <HBar
+            label="Low"
+            count={analytics.low}
+            total={analytics.total}
+            color="#94a3b8"
+          />
+        </div>
+      </div>
+    </div>
+
+    {/* Bottom Compact Stats */}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      
+      {[
+        {
+          label: "Completion Rate",
+          value: `${Math.round(
+            (analytics.completed / analytics.total) * 100 || 0,
+          )}%`,
+          icon: <Icons.CheckCircle />,
+          bg: "bg-emerald-50",
+          text: "text-emerald-700",
+        },
+
+        {
+          label: "Active Tasks",
+          value: analytics.inProgress,
+          icon: <Icons.TrendUp />,
+          bg: "bg-blue-50",
+          text: "text-blue-700",
+        },
+
+        {
+          label: "Pending",
+          value: analytics.todo,
+          icon: <Icons.Clock />,
+          bg: "bg-slate-100",
+          text: "text-slate-700",
+        },
+
+        {
+          label: "High Priority",
+          value: analytics.high,
+          icon: <Icons.Alert />,
+          bg: "bg-red-50",
+          text: "text-red-700",
+        },
+      ].map((item, i) => (
+        <div
+          key={i}
+          className={`rounded-2xl border border-slate-200 ${item.bg} px-4 py-3`}
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wide opacity-70">
+                {item.label}
+              </p>
+
+              <h3 className="mt-1 text-2xl font-extrabold text-slate-900">
+                {item.value}
+              </h3>
             </div>
 
-            {/* Overdue */}
-            {tasks.filter(
-              (t) => new Date(t.dueDate) < today && t.status !== "DONE",
-            ).length > 0 && (
-              <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-xs text-red-700">
-                <Icons.Alert />
-                <span className="font-bold">
-                  {
-                    tasks.filter(
-                      (t) => new Date(t.dueDate) < today && t.status !== "DONE",
-                    ).length
-                  }
-                </span>
-                <span>
-                  task
-                  {tasks.filter(
-                    (t) => new Date(t.dueDate) < today && t.status !== "DONE",
-                  ).length > 1
-                    ? "s are"
-                    : " is"}{" "}
-                  past due date.
-                </span>
-                <button
-                  onClick={() => setActiveTab("timeline")}
-                  className="ml-auto font-semibold hover:underline shrink-0"
-                >
-                  View Timeline →
-                </button>
-              </div>
-            )}
+            <div className={`${item.text}`}>
+              {item.icon}
+            </div>
           </div>
-        )}
+        </div>
+      ))}
+    </div>
+
+    {/* Overdue Alert */}
+    {tasks.filter(
+      (t) =>
+        new Date(t.dueDate) < today &&
+        t.status !== "DONE",
+    ).length > 0 && (
+      <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+        
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-600">
+          <Icons.Alert />
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-red-700">
+            Overdue Tasks Detected
+          </p>
+
+          <p className="text-xs text-red-600">
+            {
+              tasks.filter(
+                (t) =>
+                  new Date(t.dueDate) < today &&
+                  t.status !== "DONE",
+              ).length
+            }{" "}
+            task(s) are pending beyond due date.
+          </p>
+        </div>
+
+        <button
+          onClick={() => setActiveTab("timeline")}
+          className="ml-auto shrink-0 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+        >
+          View Timeline
+        </button>
+      </div>
+    )}
+  </div>
+)}
         {/* ── SETTINGS ───────────────────────────────────────────────────── */}
 
         {activeTab === "edit" && (

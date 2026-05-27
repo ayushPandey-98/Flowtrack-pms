@@ -57,15 +57,20 @@ export default function CreateTaskModal({
         priority: editingTask.priority || "Medium",
         status: editingTask.status || "TODO",
         dueDate: editingTask.dueDate ? editingTask.dueDate.split("T")[0] : "",
+        assignees: editingTask.assignees || [],
       });
     } else if (isOpen) {
-      // Create mode: keep inputs empty, but apply defaultProjectId if provided
-      setFormData((prev) => ({
-        ...prev,
+      setFormData({
+        title: "",
+        description: "",
         projectId: defaultProjectId || userProjects?.[0]?._id || "",
-      }));
+        priority: "Medium",
+        status: "TODO",
+        dueDate: "",
+        assignees: allowAdminAssign ? defaultAssigneeIds || [] : [],
+      });
     }
-  }, [editingTask, isOpen, defaultProjectId, userProjects]);
+  }, [editingTask, isOpen, defaultProjectId, userProjects, allowAdminAssign, defaultAssigneeIds]);
 
   const selectedProject = Array.isArray(userProjects)
     ? userProjects.find((p) => p._id === formData.projectId)

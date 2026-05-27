@@ -725,7 +725,7 @@ export default function AdminDashboard() {
                         color: "#0f172a",
                       },
                       {
-                        label: "Admin / HR",
+                        label: "Admins",
                         count: m.admins,
                         color: "#f59e0b",
                       },
@@ -757,7 +757,7 @@ export default function AdminDashboard() {
                     {[
                       { label: "Employees", val: m.totalUsers },
                       { label: "Managers", val: m.managers },
-                      { label: "Admin/HR", val: m.admins },
+                      { label: "Admin", val: m.admins },
                     ].map((d, i) => (
                       <div key={i}>
                         <p className="text-[15px] font-bold text-slate-800">

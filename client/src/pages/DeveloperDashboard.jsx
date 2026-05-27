@@ -182,6 +182,10 @@ export default function DeveloperDashboard() {
 
   const [filterPriority, setFilterPriority] = useState("ALL");
 
+  // Pagination for tasks
+  const [taskPageSize] = useState(20);
+  const [taskPage, setTaskPage] = useState(1);
+
   // QA assign modal
   const [showQaAssignModal, setShowQaAssignModal] = useState(false);
   const [qaAssignTask, setQaAssignTask] = useState(null);
@@ -440,6 +444,11 @@ export default function DeveloperDashboard() {
     return () =>
       window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
   }, []);
+
+  // Reset pagination when filters or search changes
+  useEffect(() => {
+    setTaskPage(1);
+  }, [taskSearch, filterTaskStatus, filterPriority]);
 
   const handleLogout = () => {
     toast.custom(
@@ -1149,7 +1158,10 @@ export default function DeveloperDashboard() {
                         {/* Create */}
                         {userProjects.length > 0 && (
                           <button
-                            onClick={() => setShowCreateModal(true)}
+                            onClick={() => {
+                              setSelectedTask(null);
+                              setShowCreateModal(true);
+                            }}
                             className="flex h-8 items-center gap-1 rounded-sm bg-slate-900 px-2.5 text-[11px] font-medium text-white transition hover:bg-slate-800"
                           >
                             <Icons.Plus />
@@ -1323,8 +1335,8 @@ export default function DeveloperDashboard() {
                             </thead>
 
                             <tbody className="divide-y divide-slate-50">
-                              {tasks
-                                .filter((task) => {
+                              {(() => {
+                                const filteredTasks = tasks.filter((task) => {
                                   // Search
                                   if (taskSearch.trim()) {
                                     const q = taskSearch.toLowerCase();
@@ -1365,8 +1377,15 @@ export default function DeveloperDashboard() {
                                   }
 
                                   return true;
-                                })
-                                .map((task) => {
+                                });
+
+                                const startIdx = (taskPage - 1) * taskPageSize;
+                                const paginatedTasks = filteredTasks.slice(
+                                  0,
+                                  startIdx + taskPageSize,
+                                );
+
+                                return paginatedTasks.map((task) => {
                                   const isOverdue = (() => {
                                     if (!task.dueDate) return false;
                                     const dueDay = toDay(task.dueDate);
@@ -1459,10 +1478,92 @@ export default function DeveloperDashboard() {
                                       </td>
                                     </tr>
                                   );
-                                })}
+                                });
+                              })()}
                             </tbody>
                           </table>
                         </div>
+
+                        {/* Pagination Info & Load More Button */}
+                        {(() => {
+                          const filteredTasks = tasks.filter((task) => {
+                            // Search
+                            if (taskSearch.trim()) {
+                              const q = taskSearch.toLowerCase();
+
+                              const title =
+                                task.title?.toLowerCase() || "";
+
+                              const project =
+                                getProjectName(
+                                  task.projectId,
+                                )?.toLowerCase() || "";
+
+                              const description =
+                                task.description?.toLowerCase() || "";
+
+                              const matches =
+                                title.includes(q) ||
+                                project.includes(q) ||
+                                description.includes(q);
+
+                              if (!matches) return false;
+                            }
+
+                            // Status
+                            if (
+                              filterTaskStatus !== "ALL" &&
+                              task.status !== filterTaskStatus
+                            ) {
+                              return false;
+                            }
+
+                            // Priority
+                            if (
+                              filterPriority !== "ALL" &&
+                              task.priority !== filterPriority
+                            ) {
+                              return false;
+                            }
+
+                            return true;
+                          });
+
+                          const totalFiltered = filteredTasks.length;
+                          const displayedCount = Math.min(
+                            taskPage * taskPageSize,
+                            totalFiltered,
+                          );
+                          const remaining = totalFiltered - displayedCount;
+
+                          return (
+                            <div className="mt-4 flex items-center justify-between px-4 py-3">
+                              <p className="text-xs text-slate-500">
+                                Showing{" "}
+                                <span className="font-semibold">
+                                  {displayedCount}
+                                </span>{" "}
+                                of{" "}
+                                <span className="font-semibold">
+                                  {totalFiltered}
+                                </span>{" "}
+                                tasks
+                              </p>
+
+                              {remaining > 0 && (
+                                <button
+                                  onClick={() => setTaskPage(taskPage + 1)}
+                                  className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                                >
+                                  Load More{" "}
+                                  <span className="text-[10px] text-slate-500">
+                                    ({remaining} remaining)
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </>
                     )}
                   </>
