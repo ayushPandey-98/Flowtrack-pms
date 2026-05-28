@@ -1741,13 +1741,13 @@ export default function TasksPage({ onTaskUpdated }) {
                 autoFocus
                 placeholder="Search task, project, assignee..."
                 className="
-            h-9 w-full rounded-xl border border-slate-200 bg-white
-            pl-9 pr-3 text-[13px] text-slate-700
-            placeholder:text-slate-400
-            focus:outline-none focus:ring-2 focus:ring-slate-200
-            focus:border-slate-300
-            transition-all
-          "
+      h-9 w-full rounded-xl border border-slate-200 bg-white
+      pl-9 pr-9 text-[13px] text-slate-700
+      placeholder:text-slate-400
+      focus:outline-none focus:ring-2 focus:ring-slate-200
+      focus:border-slate-300
+      transition-all
+    "
                 value={taskSearchInput}
                 onFocus={() => setShowTaskSearchSuggestions(true)}
                 onBlur={() =>
@@ -1778,15 +1778,43 @@ export default function TasksPage({ onTaskUpdated }) {
                 <path d="m21 21-4.3-4.3" />
               </svg>
 
+              {/* Clear X Button */}
+              {taskSearchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTaskSearchInput("");
+                    setShowTaskSearchSuggestions(false);
+
+                    if (searchInputRef?.current) {
+                      searchInputRef.current.focus();
+                    }
+                  }}
+                  className="
+        absolute right-2 top-1/2
+        flex h-5 w-5 -translate-y-1/2
+        items-center justify-center
+        rounded-full
+        text-slate-400
+        transition-all
+        hover:bg-slate-100
+        hover:text-slate-700
+      "
+                >
+                  <Icons.X />
+                </button>
+              )}
+
+              {/* Suggestions */}
               {showTaskSearchSuggestions &&
                 taskSearchSuggestions.length > 0 && (
                   <div
                     className="
-        absolute left-0 right-0 top-10 z-30
-        overflow-hidden rounded-lg
-        border border-slate-200 bg-white
-        shadow-md
-      "
+          absolute left-0 right-0 top-10 z-30
+          overflow-hidden rounded-lg
+          border border-slate-200 bg-white
+          shadow-md
+        "
                   >
                     {taskSearchSuggestions.map((suggestedUser) => {
                       const label =
@@ -1959,23 +1987,112 @@ export default function TasksPage({ onTaskUpdated }) {
 
       {/* Tasks table */}
       {loading ? (
-        <div className="flex items-center justify-center py-14">
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-            {/* Spinner */}
-            <div className="relative h-4 w-4">
-              <div className="absolute inset-0 rounded-full border-2 border-slate-200" />
-              <div className="absolute inset-0 animate-spin rounded-full border-2 border-slate-900 border-t-transparent" />
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="animate-pulse">
+            <div className="bg-slate-50 border-b border-slate-200">
+              <table className="w-full table-fixed">
+                <thead>
+                  <tr>
+                    <th className="w-[18%] px-3 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Task
+                    </th>
+                    <th className="w-[14%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Project
+                    </th>
+                    <th className="w-[14%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Assignee
+                    </th>
+                    <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Priority
+                    </th>
+                    <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Created
+                    </th>
+                    <th className="w-[10%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Due
+                    </th>
+                    <th className="w-[14%] px-2 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Status
+                    </th>
+                    <th className="w-[10%] px-2 py-2.5 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+              </table>
             </div>
 
-            {/* Text */}
-            <div className="flex flex-col leading-none">
-              <span className="text-[12px] font-semibold text-slate-700">
-                Loading tasks
-              </span>
+            <table className="w-full table-fixed">
+              <tbody className="divide-y divide-slate-100">
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <tr key={idx} className="cursor-default">
+                    {/* TASK */}
+                    <td className="px-3 py-3">
+                      <div className="flex items-start gap-2">
+                        <div className="w-2 h-2 rounded-full mt-1 shrink-0 bg-slate-200" />
+                        <div className="flex flex-col gap-2">
+                          <div className="h-3.5 w-36 bg-slate-200 rounded-md" />
+                          <div className="h-2.5 w-24 bg-slate-200 rounded-md" />
+                        </div>
+                      </div>
+                    </td>
 
-              <span className="mt-1 text-[10px] text-slate-400">
-                Please wait...
-              </span>
+                    {/* PROJECT */}
+                    <td className="px-2 py-3">
+                      <div className="h-3 w-24 bg-slate-200 rounded-md" />
+                      <div className="h-2.5 mt-2 w-16 bg-slate-200 rounded-md" />
+                    </td>
+
+                    {/* ASSIGNEE */}
+                    <td className="px-2 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-5 h-5 rounded-full bg-slate-200" />
+                        <div className="flex flex-col gap-2">
+                          <div className="h-3 w-24 bg-slate-200 rounded-md" />
+                          <div className="h-2.5 w-16 bg-slate-200 rounded-md" />
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* PRIORITY */}
+                    <td className="px-2 py-3">
+                      <div className="h-6 w-20 rounded-full bg-slate-200" />
+                    </td>
+
+                    {/* CREATED */}
+                    <td className="px-2 py-3">
+                      <div className="h-3 w-20 bg-slate-200 rounded-md" />
+                    </td>
+
+                    {/* DUE */}
+                    <td className="px-2 py-3">
+                      <div className="h-3 w-20 bg-slate-200 rounded-md" />
+                      <div className="h-2.5 mt-2 w-14 bg-slate-200 rounded-md" />
+                    </td>
+
+                    {/* STATUS */}
+                    <td className="px-2 py-3">
+                      <div className="h-9 w-28 rounded-xl bg-slate-200" />
+                    </td>
+
+                    {/* ACTIONS */}
+                    <td className="px-2 py-3 text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <div className="w-7 h-7 rounded-md bg-slate-200" />
+                        <div className="w-7 h-7 rounded-md bg-slate-200" />
+                        <div className="w-7 h-7 rounded-md bg-slate-200" />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="px-6 py-4 border-t border-slate-200 bg-white">
+            <div className="flex items-center justify-center gap-3 text-xs text-slate-500">
+              <div className="h-3 w-3 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin" />
+              Loading tasks...
             </div>
           </div>
         </div>

@@ -284,11 +284,22 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   const [sprintsCount, setSprintsCount] = useState(0);
   const [membersCount, setMembersCount] = useState(0);
 
+  // ── Timeline pagination (Load More) ────────────────────────────────
+  const TIMELINE_PAGE_SIZE = 20;
+  const [timelinePage, setTimelinePage] = useState(1);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+  const [timelineHasMore, setTimelineHasMore] = useState(false); // used by Load More button (added below)
+
+
+  // We paginate over tasks for timeline items.
+  // Sprints + static items are always rendered.
+
   const [memberSearch, setMemberSearch] = useState("");
   {
     /* state */
   }
   const [teamSearch, setTeamSearch] = useState("");
+
 
   // ── Sprint Create Modal (inside Project Details) ─────────────────────────
   const [sprintCreateModalOpen, setSprintCreateModalOpen] = useState(false);
@@ -771,6 +782,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         const pagination = taskRes?.pagination || {};
         const summary = summaryRes?.data?.data || null;
 
+        // Keep existing Tasks tab behavior (replace page)
         setTasks(Array.isArray(taskData) ? taskData : []);
         setTaskPagination({
           page: pagination.page || page,
@@ -797,10 +809,77 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     [project?._id],
   );
 
+  // ── Timeline load more: fetch next tasks page and append ─────────────
+  const loadTimelineMore = useCallback(async () => {
+
+    if (!project?._id) return;
+    if (timelineLoading) return;
+
+    const nextPage = timelinePage + 1;
+    const canLoadNext = nextPage <= (taskPagination.pages || 1);
+    if (!canLoadNext) {
+      setTimelineHasMore(false);
+      return;
+    }
+
+    setTimelineLoading(true);
+    try {
+      const taskRes = await projectAPI.getProjectTasks(project._id, {
+        page: nextPage,
+        limit: PROJECT_TASKS_PAGE_SIZE,
+      });
+
+      const taskData = taskRes?.data || [];
+      const pagination = taskRes?.pagination || {};
+
+      const newTasks = Array.isArray(taskData) ? taskData : [];
+
+      // Append unique by _id to avoid duplicates.
+      setTasks((prev) => {
+        const map = new Map();
+        (prev || []).forEach((t) => map.set(t?._id, t));
+        newTasks.forEach((t) => map.set(t?._id, t));
+        return Array.from(map.values());
+      });
+
+      // Update pagination meta
+      setTaskPagination((p) => ({
+        ...p,
+        page: pagination.page || nextPage,
+        limit: pagination.limit || PROJECT_TASKS_PAGE_SIZE,
+        pages: pagination.pages || p.pages,
+        total: pagination.total || p.total,
+      }));
+
+      setTimelinePage(nextPage);
+      setTimelineHasMore(nextPage < (pagination.pages || taskPagination.pages || 1));
+    } catch (e) {
+      console.error("Timeline load more failed:", e);
+      toast.error("Failed to load more timeline items");
+    } finally {
+      setTimelineLoading(false);
+    }
+  }, [
+    project?._id,
+    timelineLoading,
+    timelinePage,
+    taskPagination.pages,
+    taskPagination.page,
+  ]);
+
+
   // load project wise task
   useEffect(() => {
     loadProjectTasks(1);
   }, [loadProjectTasks]);
+
+  // Initialize timeline pagination whenever task pagination changes
+  useEffect(() => {
+    if (!taskPagination?.pages) return;
+    setTimelinePage(1);
+    setTimelineHasMore(taskPagination.pages > 1);
+  }, [taskPagination?.pages]);
+
 
   const fetchTaskDetails = async (taskId) => {
     try {
@@ -1250,6 +1329,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
         {activeTab === "tasks" && (
           <div className="space-y-2">
+
             {/* Summary cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {(() => {
@@ -1906,132 +1986,211 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
           </div>
         )}
         {/* ── SPRINTS ───────────────────────────────────────────── */}
-        {activeTab === "sprints" && (
-          <div className="max-w-4xl space-y-6">
-            {sprintsLoading ? (
-              <div className="flex items-center justify-center py-16">
-                <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
-              </div>
-            ) : sprints.length === 0 ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
-                <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <Icons.Calendar />
-                </div>
+{activeTab === "sprints" && (
+  <div className="w-full space-y-4">
 
-                <p className="text-sm font-bold text-slate-700">
-                  No sprints created
-                </p>
+    {sprintsLoading ? (
+      <div className="flex flex-col items-center justify-center py-16 gap-2">
+        <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+        <p className="text-[12px] text-slate-400">Loading sprints...</p>
+      </div>
 
-                <p className="text-xs text-slate-400 mt-1">
-                  This project has no sprint planning yet
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between ">
-                  <h3 className="text-sm font-bold text-slate-800 ">
-                    Project Sprints
-                    <span className="text-xs text-slate-400 pl-5">
-                      {sprints.length} total
-                    </span>
-                  </h3>
-                  {isLead && (
-                    <button
-                      onClick={() => {
-                        setSprintCreateModalOpen(true);
-                        setSprintCreateErrors({});
-                        setSprintCreateSubmitting(false);
-                        setSprintCreateSuccessMsg("");
-                        setSprintCreateForm((f) => ({
-                          ...f,
-                          projectId: project._id,
-                        }));
-                      }}
-                      className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-                    >
-                      <Icons.Plus />
-                      Add Sprint
-                    </button>
+    ) : sprints.length === 0 ? (
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-16 text-center">
+        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
+          <Icons.Calendar />
+        </div>
+        <p className="text-[13px] font-semibold text-slate-700">No sprints yet</p>
+        <p className="text-[12px] text-slate-400 mt-1">This project has no sprint planning yet</p>
+        {isLead && (
+          <button
+            onClick={() => {
+              setSprintCreateModalOpen(true);
+              setSprintCreateErrors({});
+              setSprintCreateSubmitting(false);
+              setSprintCreateSuccessMsg("");
+              setSprintCreateForm((f) => ({ ...f, projectId: project._id }));
+            }}
+            className="mt-4 h-8 px-4 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition inline-flex items-center gap-1.5"
+          >
+            <Icons.Plus /> Create First Sprint
+          </button>
+        )}
+      </div>
+
+    ) : (
+      <>
+        {/* ── Summary stat cards ── */}
+        {(() => {
+          const total     = sprints.length;
+          const active    = sprints.filter((s) => s.status === "Active").length;
+          const planning  = sprints.filter((s) => s.status === "Planning").length;
+          const completed = sprints.filter((s) => s.status === "Completed").length;
+          const overdue   = sprints.filter((s) => {
+            const end = s.endDate ? new Date(s.endDate) : null;
+            return end && end < today && s.status !== "Completed";
+          }).length;
+
+          return (
+            <div className="grid grid-cols-4 gap-3">
+              {[
+                { label: "Total",     value: total,     iconBg: "bg-slate-900", iconColor: "text-white",         icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> },
+                { label: "Active",    value: active,    iconBg: "bg-blue-50",   iconColor: "text-blue-500",      icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> },
+                { label: "Planning",  value: planning,  iconBg: "bg-amber-50",  iconColor: "text-amber-500",     icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> },
+                { label: "Completed", value: completed, iconBg: "bg-emerald-50",iconColor: "text-emerald-500",   icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg> },
+              ].map((s, i) => (
+                <div key={i} className={`rounded-xl border p-3.5 shadow-sm ${i === 0 ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className={`text-[10.5px] font-semibold uppercase tracking-wider ${i === 0 ? "text-slate-400" : "text-slate-400"}`}>{s.label}</span>
+                    <div className={`w-6 h-6 rounded-md flex items-center justify-center ${i === 0 ? "bg-white/10 text-white/60" : `${s.iconBg} ${s.iconColor}`}`}>
+                      {s.icon}
+                    </div>
+                  </div>
+                  <p className={`text-[24px] font-bold leading-none ${i === 0 ? "text-white" : "text-slate-800"}`}>{s.value}</p>
+                  {overdue > 0 && i === 0 && (
+                    <p className="text-[11px] text-red-400 mt-1">{overdue} overdue</p>
                   )}
                 </div>
+              ))}
+            </div>
+          );
+        })()}
 
-                {sprints.map((sprint) => {
-                  const start = sprint.startDate
-                    ? new Date(sprint.startDate)
-                    : null;
-
-                  const end = sprint.endDate ? new Date(sprint.endDate) : null;
-
-                  const isOverdue =
-                    end && end < today && sprint.status !== "Completed";
-
-                  return (
-                    <div
-                      key={sprint._id}
-                      className={`bg-white rounded-xl border shadow-sm p-5 hover:shadow-md transition ${
-                        isOverdue ? "border-red-200" : "border-slate-200"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-800">
-                            {sprint.name}
-                          </h4>
-
-                          {sprint.goal && (
-                            <p className="text-xs text-slate-500 mt-1">
-                              {sprint.goal}
-                            </p>
-                          )}
-                        </div>
-
-                        <Badge
-                          label={sprint.status}
-                          variant={getStatusVariant(sprint.status)}
-                        />
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                        <div className="bg-slate-50 rounded-lg p-3">
-                          <p className="text-slate-400 mb-1">Start Date</p>
-                          <p className="font-semibold text-slate-700">
-                            {start
-                              ? start.toLocaleDateString("en-GB", {
-                                  day: "2-digit",
-                                  month: "short",
-                                  year: "numeric",
-                                })
-                              : "Not Set"}
-                          </p>
-                        </div>
-
-                        <div className="bg-slate-50 rounded-lg p-3">
-                          <p className="text-slate-400 mb-1">End Date</p>
-                          <p
-                            className={`font-semibold ${
-                              isOverdue ? "text-red-600" : "text-slate-700"
-                            }`}
-                          >
-                            {end
-                              ? end.toLocaleDateString("en-GB", {
-                                  day: "2-digit",
-                                  month: "short",
-                                  year: "numeric",
-                                })
-                              : "Not Set"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+        {/* ── Header row ── */}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[14px] font-bold text-slate-900">
+              Project Sprints
+              <span className="text-[12px] text-slate-400 font-normal ml-2">{sprints.length} total</span>
+            </h3>
           </div>
-        )}
+          {isLead && (
+            <button
+              onClick={() => {
+                setSprintCreateModalOpen(true);
+                setSprintCreateErrors({});
+                setSprintCreateSubmitting(false);
+                setSprintCreateSuccessMsg("");
+                setSprintCreateForm((f) => ({ ...f, projectId: project._id }));
+              }}
+              className="h-8 px-3.5 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition flex items-center gap-1.5"
+            >
+              <Icons.Plus /> Add Sprint
+            </button>
+          )}
+        </div>
+
+        {/* ── Sprint cards ── */}
+        <div className="space-y-3">
+          {sprints.map((sprint) => {
+            const start = sprint.startDate ? new Date(sprint.startDate) : null;
+            const end   = sprint.endDate   ? new Date(sprint.endDate)   : null;
+            const isOverdue = end && end < today && sprint.status !== "Completed";
+            const isDone    = sprint.status === "Completed";
+
+            const totalDays = start && end ? Math.ceil((end - start) / (1000 * 60 * 60 * 24)) : 0;
+            const elapsed   = start ? Math.ceil((today - start) / (1000 * 60 * 60 * 24)) : 0;
+            const daysLeft  = end   ? Math.ceil((end - today)   / (1000 * 60 * 60 * 24)) : 0;
+            const progress  = totalDays > 0 ? Math.min(100, Math.max(0, Math.round((elapsed / totalDays) * 100))) : 0;
+
+            const statusCfg = {
+              Active:    { dot: "#3b82f6", badge: "bg-blue-50 text-blue-700 border border-blue-200" },
+              Planning:  { dot: "#f59e0b", badge: "bg-amber-50 text-amber-700 border border-amber-200" },
+              Completed: { dot: "#10b981", badge: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
+            };
+            const sc = statusCfg[sprint.status] || { dot: "#94a3b8", badge: "bg-slate-100 text-slate-600 border border-slate-200" };
+
+            const fmtDate = (d) => d ? d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "Not set";
+
+            return (
+              <div
+                key={sprint._id}
+                className={`bg-white rounded-xl border shadow-sm p-4 hover:shadow-md transition-all group ${
+                  isOverdue ? "border-red-200" : "border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                {/* Top row */}
+                <div className="flex items-start justify-between gap-4 mb-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: sc.dot }} />
+                      <h4 className="text-[13.5px] font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
+                        {sprint.name}
+                      </h4>
+                    </div>
+                    {sprint.goal && (
+                      <p className="text-[12px] text-slate-400 ml-4 line-clamp-1">{sprint.goal}</p>
+                    )}
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${sc.badge}`}>
+                    {sprint.status}
+                  </span>
+                </div>
+
+                {/* Progress bar */}
+                <div className="mb-3">
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Timeline Progress</span>
+                    <span className="text-[10px] font-bold text-slate-500">{isDone ? 100 : progress}%</span>
+                  </div>
+                  <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{
+                        width: `${isDone ? 100 : progress}%`,
+                        backgroundColor: isDone ? "#10b981" : isOverdue ? "#ef4444" : "#3b82f6",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Date tiles + days pill */}
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  <div className="bg-slate-50 border border-slate-100 rounded-lg px-3 py-2.5">
+                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">Start</p>
+                    <p className="text-[12px] font-bold text-slate-700">{fmtDate(start)}</p>
+                  </div>
+                  <div className={`rounded-lg px-3 py-2.5 border ${isOverdue ? "bg-red-50 border-red-100" : "bg-slate-50 border-slate-100"}`}>
+                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">End</p>
+                    <p className={`text-[12px] font-bold ${isOverdue ? "text-red-600" : "text-slate-700"}`}>{fmtDate(end)}</p>
+                  </div>
+                </div>
+
+                {/* Footer meta */}
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    {totalDays > 0 ? `${totalDays} day${totalDays !== 1 ? "s" : ""} total` : "Dates not set"}
+                  </div>
+
+                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                    isDone      ? "bg-emerald-50 text-emerald-600" :
+                    isOverdue   ? "bg-red-50 text-red-600" :
+                    daysLeft <= 7 && daysLeft > 0 ? "bg-amber-50 text-amber-600" :
+                    daysLeft > 0 ? "bg-slate-100 text-slate-600" :
+                                  "bg-slate-100 text-slate-400"
+                  }`}>
+                    {isDone
+                      ? "✓ Completed"
+                      : isOverdue
+                      ? `${Math.abs(daysLeft)}d overdue`
+                      : daysLeft > 0
+                      ? `${daysLeft}d left`
+                      : "Ends today"}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    )}
+  </div>
+)}
         {/* ── TIMELINE ─────────────────────────────────────────── */}
         {activeTab === "timeline" && (
           <div className="space-y-4">
+
             {/* TOP STATS */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {/* Start */}
@@ -2282,9 +2441,10 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     </div>
                   ))}
 
-                  {/* TASKS */}
-                  {(tasks || []).map((task) => (
+                  {/* TASKS (Timeline paginated) */}
+                  {(tasks || []).slice(0, timelinePage * TIMELINE_PAGE_SIZE).map((task) => (
                     <div key={task._id} className="relative flex gap-3">
+
                       {/* Timeline Icon */}
                       <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-900 text-white">
                         <Icons.Tasks />
@@ -2370,9 +2530,11 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   {/* DEADLINE */}
                   {project.endDate && (
                     <div className="relative flex gap-4">
+
                       <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500 text-white">
                         <Icons.Alert />
                       </div>
+
 
                       <div className="flex-1 rounded-2xl border border-red-100 bg-red-50 px-4 py-3">
                         <div className="flex items-center justify-between gap-2">
@@ -2396,10 +2558,31 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     </div>
                   )}
                 </div>
+
+                {/* Load More (Timeline) */}
+                {timelineHasMore && (
+                  <div className="pt-4 flex justify-center">
+                    <button
+                      type="button"
+                      disabled={timelineLoading}
+                      onClick={loadTimelineMore}
+                      className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-900 px-4 text-[11px] font-semibold text-white hover:bg-slate-800 active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {timelineLoading ? (
+                        <div className="h-3.5 w-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                      ) : (
+                        <>
+                          Load More
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         )}
+
         {/* ── MEMBERS ─────────────────────────────────────────── */}
         {activeTab === "members" && (
           <div className="space-y-6">

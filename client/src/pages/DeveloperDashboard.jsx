@@ -162,6 +162,7 @@ export default function DeveloperDashboard() {
   const [userProjects, setUserProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [tasksLoading, setTasksLoading] = useState(false);
 
   // View modal states
   const [showViewModal, setShowViewModal] = useState(false);
@@ -202,18 +203,19 @@ export default function DeveloperDashboard() {
       DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
     };
 
+    const isUpdating = updatingTask === task?._id;
+
     // For self-created tasks, allow all statuses
     const isSelfCreated =
       task?.createdBy?._id === user?._id || task?.createdBy === user?._id;
 
-      
     const isDone = value === "DONE";
     const options = isSelfCreated
       ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
       : isDone
         ? ["DONE"]
         : ["TODO", "IN_PROGRESS", "QA_TESTING"];
-    const isDisabled = !isSelfCreated && isDone;
+    const isDisabled = (!isSelfCreated && isDone) || isUpdating;
 
     return (
       <div className="relative w-full min-w-[120px]">
@@ -267,6 +269,12 @@ export default function DeveloperDashboard() {
           ))}
         </select>
 
+        {isUpdating && (
+          <div className="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2">
+            <div className="h-3.5 w-3.5 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
+          </div>
+        )}
+
         {/* Chevron */}
         <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
           <svg
@@ -288,7 +296,7 @@ export default function DeveloperDashboard() {
 
   const refreshMyTasks = async () => {
     try {
-      setLoading(true);
+      setTasksLoading(true);
       const tasksRes = await API.get("/tasks");
       const allTasks = tasksRes.data?.data || tasksRes.data || [];
 
@@ -308,7 +316,7 @@ export default function DeveloperDashboard() {
     } catch (err) {
       console.error("Failed to refresh tasks:", err);
     } finally {
-      setLoading(false);
+      setTasksLoading(false);
     }
   };
 
@@ -320,14 +328,38 @@ export default function DeveloperDashboard() {
       return;
     }
 
+    const oldStatus = task.status;
+
     try {
-      setUpdatingTask(taskId);
-      await API.put(`/tasks/${taskId}`, { status: newStatus });
+      // Update UI immediately for smooth experience
       setTasks((prev) =>
         prev.map((t) => (t._id === taskId ? { ...t, status: newStatus } : t)),
       );
+      setUpdatingTask(taskId);
+
+      // Send update to server (suppress global mutation event - we already updated UI optimistically)
+      await API.put(
+        `/tasks/${taskId}`,
+        { status: newStatus },
+        { suppressNotify: true },
+      );
+
+      // Refresh task list after specific status transitions
+      const shouldRefresh =
+        (oldStatus === "IN_PROGRESS" && newStatus === "DONE") ||
+        (oldStatus === "DONE" && newStatus === "TODO");
+
+      if (shouldRefresh) {
+        setTimeout(() => {
+          refreshMyTasks();
+        }, 500);
+      }
     } catch (err) {
       console.error("Status update failed:", err);
+      // Revert on error
+      setTasks((prev) =>
+        prev.map((t) => (t._id === taskId ? { ...t, status: oldStatus } : t)),
+      );
       alert("Failed to update status");
     } finally {
       setUpdatingTask(null);
@@ -1109,7 +1141,7 @@ export default function DeveloperDashboard() {
                         <button
                           onClick={async () => {
                             try {
-                              setLoading(true);
+                              setTasksLoading(true);
 
                               const tasksRes = await API.get("/tasks");
 
@@ -1136,20 +1168,19 @@ export default function DeveloperDashboard() {
                               // Only refresh the task list for My Tasks tab.
                               // Dashboard summary cards + projects summary will remain as-is.
                               setTasks(employeeTasks);
-
-                              // Keep filters working with new data (no full page refresh).
-                              // Do NOT trigger window reload / navigation.
                             } catch (err) {
                               console.error("Failed to refresh tasks:", err);
                             } finally {
-                              setLoading(false);
+                              setTasksLoading(false);
                             }
                           }}
-                          disabled={loading}
+                          disabled={loading || tasksLoading}
                           title="Refresh Tasks"
                           className="flex h-8 items-center gap-1 rounded-sm border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
                         >
-                          <div className={`${loading ? "animate-spin" : ""}`}>
+                          <div
+                            className={`${loading || tasksLoading ? "animate-spin" : ""}`}
+                          >
                             <Icons.Refresh />
                           </div>
                           Refresh
@@ -1385,6 +1416,36 @@ export default function DeveloperDashboard() {
                                   startIdx + taskPageSize,
                                 );
 
+                                if (tasksLoading) {
+                                  return Array.from({ length: 6 }).map(
+                                    (_, index) => (
+                                      <tr key={index} className="animate-pulse">
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-36 rounded-full bg-slate-200" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-28 rounded-full bg-slate-200" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-20 rounded-full bg-slate-200" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-24 rounded-full bg-slate-200" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-20 rounded-full bg-slate-200" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-24 rounded-full bg-slate-200" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <div className="h-3.5 w-16 rounded-full bg-slate-200" />
+                                        </td>
+                                      </tr>
+                                    ),
+                                  );
+                                }
+
                                 return paginatedTasks.map((task) => {
                                   const isOverdue = (() => {
                                     if (!task.dueDate) return false;
@@ -1491,13 +1552,11 @@ export default function DeveloperDashboard() {
                             if (taskSearch.trim()) {
                               const q = taskSearch.toLowerCase();
 
-                              const title =
-                                task.title?.toLowerCase() || "";
+                              const title = task.title?.toLowerCase() || "";
 
                               const project =
-                                getProjectName(
-                                  task.projectId,
-                                )?.toLowerCase() || "";
+                                getProjectName(task.projectId)?.toLowerCase() ||
+                                "";
 
                               const description =
                                 task.description?.toLowerCase() || "";

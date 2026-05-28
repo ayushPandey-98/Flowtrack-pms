@@ -1,9 +1,62 @@
 import { useState, useEffect } from "react";
+
 import { useAuth } from "../context/AuthContext";
 import { API } from "../services/api";
 import Icons from "../components/Icons";
 import { BugDetailModal } from "../components/BugComponents";
 import * as XLSX from "xlsx";
+async function getXLSX() {
+  const mod = await import("xlsx");
+  return mod.default || mod;
+}
+
+function SkeletonReports() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-4 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-xl p-4 border border-slate-200 bg-white"
+          >
+            <div className="h-3 w-24 bg-slate-200 rounded animate-pulse" />
+            <div className="mt-4 h-7 w-16 bg-slate-200 rounded animate-pulse" />
+            <div className="mt-2 h-3 w-20 bg-slate-200 rounded animate-pulse" />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+          >
+            <div className="h-12 bg-slate-50 border-b border-slate-100 flex items-center px-5">
+              <div className="h-7 w-7 bg-slate-200 rounded animate-pulse" />
+              <div className="ml-3 space-y-2">
+                <div className="h-3 w-36 bg-slate-200 rounded animate-pulse" />
+                <div className="h-3 w-28 bg-slate-200 rounded animate-pulse" />
+              </div>
+            </div>
+            <div className="p-5">
+              <div className="h-56 w-full bg-slate-100 rounded animate-pulse" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="h-12 bg-slate-50 border-b border-slate-100" />
+        <div className="p-5 space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-10 bg-slate-100 rounded animate-pulse" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ── Donut chart ───────────────────────────────────────────────────────────────
 function Donut({ value, total, label, size = 80, stroke = "#00a21d" }) {
@@ -2029,6 +2082,8 @@ export default function ReportsPage({
 }) {
   const { user } = useAuth();
   const role = user?.role;
+    const canSeeEmployeeReports =
+    user?.role === "ADMIN" || user?.role === "PM";
 
   const [adminUsers, setAdminUsers] = useState(allUsers || []);
   const [adminProjects, setAdminProjects] = useState(
@@ -2181,7 +2236,7 @@ export default function ReportsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
-  const canSeeEmployeeReports = role === "ADMIN";
+  void canSeeEmployeeReports;
 
   if (
     role === "ADMIN" ||
@@ -2189,28 +2244,10 @@ export default function ReportsPage({
     role === "MANAGER" ||
     role === "HR"
   ) {
-    if (adminLoading && (!adminUsers || adminUsers.length === 0)) {
+    if (adminLoading) {
       return (
-        <div className="flex items-center justify-center py-16 w-full">
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
-            {/* Spinner */}
-            <div className="relative flex items-center justify-center">
-              <div className="h-8 w-8 rounded-full border-2 border-slate-200" />
-
-              <div className="absolute inset-0 h-8 w-8 rounded-full border-2 border-slate-900 border-t-transparent animate-spin" />
-            </div>
-
-            {/* Text */}
-            <div>
-              <p className="text-sm font-semibold text-slate-700 leading-none">
-                Loading Reports
-              </p>
-
-              <p className="mt-1 text-[11px] text-slate-400 leading-none">
-                Fetching latest data...
-              </p>
-            </div>
-          </div>
+        <div className="py-6 px-2">
+          <SkeletonReports />
         </div>
       );
     }

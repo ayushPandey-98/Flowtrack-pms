@@ -93,12 +93,21 @@ API.get = (url, config = {}) => {
 
 ["post", "put", "patch", "delete"].forEach((method) => {
   const originalMethod = API[method].bind(API);
-  API[method] = (...args) =>
-    originalMethod(...args).then((response) => {
-      clearApiGetCache();
-      notifyDataMutated({ method, url: args[0] });
+  API[method] = (...args) => {
+    // last arg may be axios config; allow callers to pass
+    // a flag to suppress global notifications for local-only updates
+    const maybeConfig = args[args.length - 1];
+    const hasConfig = maybeConfig && typeof maybeConfig === "object" && !Array.isArray(maybeConfig);
+    const skipNotify = hasConfig && (maybeConfig.suppressNotify || maybeConfig.suppressEvent || maybeConfig.noNotify);
+
+    return originalMethod(...args).then((response) => {
+      if (!skipNotify) {
+        clearApiGetCache();
+        notifyDataMutated({ method, url: args[0] });
+      }
       return response;
     });
+  };
 });
 
 API.interceptors.request.use(
