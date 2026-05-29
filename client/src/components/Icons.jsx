@@ -143,10 +143,11 @@ const Icons = {
       <line x1="12" y1="17" x2="12.01" y2="17" />
     </svg>
   ),
-  ChevronDown: () => (
+    Chevron: () => (
     <svg
-      width="12"
-      height="12"
+      xmlns="http://www.w3.org/2000/svg"
+      width="11"
+      height="11"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -159,6 +160,7 @@ const Icons = {
   ),
   Save: () => (
     <svg
+      xmlns="http://www.w3.org/2000/svg"
       width="13"
       height="13"
       viewBox="0 0 24 24"
@@ -173,6 +175,21 @@ const Icons = {
       <polyline points="7 3 7 8 15 8" />
     </svg>
   ),
+  ChevronDown: () => (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  ),
+
 
   Arrow: () => (
     <svg
