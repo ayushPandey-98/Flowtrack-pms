@@ -7,8 +7,10 @@ import { createServer } from "http";
 import path from "path";
 
 import { connectDB } from "./src/config/db.js";
+import { cleanupOldNotifications } from "./src/utils/notificationCleanup.js";
 
 import authRoutes from "./src/routes/auth.route.js";
+
 import projectRoutes from "./src/routes/project.route.js";
 import userRoutes from "./src/routes/user.routes.js";
 import taskRoutes from "./src/routes/task.route.js";
@@ -280,12 +282,26 @@ app.use((err, req, res, next) => {
    ✅ START SERVER
 ========================================================= */
 
+// Notification cleanup scheduler (fallback)
+const cleanupIntervalMs = Number(process.env.NOTIFICATION_CLEANUP_INTERVAL_MS || 60 * 60 * 1000); // hourly
+
+const startNotificationCleanupScheduler = () => {
+  // Run immediately on boot
+  cleanupOldNotifications().catch(() => {});
+
+  setInterval(() => {
+    cleanupOldNotifications().catch(() => {});
+  }, cleanupIntervalMs);
+};
+
 httpServer.listen(PORT, () => {
   console.log("====================================");
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`🌍 Mode: ${process.env.NODE_ENV}`);
   console.log(`🔗 Client URL: ${CLIENT_URL}`);
   console.log("====================================");
+
+  startNotificationCleanupScheduler();
 });
 
 /* =========================================================

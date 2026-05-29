@@ -23,11 +23,7 @@ const userSchema = new mongoose.Schema(
       default: "BUSINESS_USER",
     },
 
-    managerId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-    },
+ 
     approvalStatus: {
       type: String,
       enum: ["Pending", "Approved", "Rejected"],

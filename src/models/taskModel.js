@@ -51,9 +51,9 @@ const taskSchema = new mongoose.Schema(
       default: "Medium",
     },
 
-    startDate: {
-      type: Date,
-    },
+    // startDate: {
+    //   type: Date,
+    // },
 
     dueDate: {
       type: Date,
