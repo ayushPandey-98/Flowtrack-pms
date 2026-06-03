@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useAuth } from "../context/AuthContext";
+
 import {
   API,
   DATA_MUTATED_EVENT,
@@ -153,6 +153,32 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const isSearchingRef = useMemo(() => ({ current: false }), []);
+
+  useEffect(() => {
+    if (!search.trim()) {
+      isSearchingRef.current = false;
+      setDebouncedSearch("");
+      return;
+    }
+
+    isSearchingRef.current = true;
+
+    const t = setTimeout(() => {
+      setDebouncedSearch(search);
+      isSearchingRef.current = false;
+    }, 250);
+
+    return () => {
+      clearTimeout(t);
+      // keep ref true while user is still typing
+      isSearchingRef.current = true;
+    };
+  }, [search, isSearchingRef]);
+
+
+
 
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -163,6 +189,8 @@ export default function EmployeesPage() {
 
   // ── Parallel fetch (fast) ───────────────────────────────────────────────────
   const fetchAll = useCallback(async (silent = false) => {
+    if (silent && isSearchingRef.current) return;
+
     if (!silent) setLoading(true);
     else setRefreshing(true);
 
@@ -172,6 +200,7 @@ export default function EmployeesPage() {
       getRejectedUsers(),
       getEditedUsers(),
     ]);
+
 
     if (pendRes.status === "fulfilled")
       setPendingUsers(normalizeUsers(pendRes.value.data));
@@ -227,15 +256,16 @@ export default function EmployeesPage() {
   const currentUsers = tabMap[activeTab] || [];
 
   const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     if (!q) return currentUsers;
+
     return currentUsers.filter(
       (u) =>
         (u.name || "").toLowerCase().includes(q) ||
         (u.email || "").toLowerCase().includes(q) ||
         (u.role || "").toLowerCase().includes(q),
     );
-  }, [currentUsers, search]);
+  }, [currentUsers, debouncedSearch]);
 
   // ── Actions ─────────────────────────────────────────────────────────────────
   const setActing = (id, state) =>
@@ -486,7 +516,7 @@ export default function EmployeesPage() {
   return (
     <div className="w-full space-y-1">
       {/* ── Header ── */}
-      <div className="flex items-center justify-between gap-3 mt-[-2%] flex-wrap">
+      <div className="flex items-center justify-between gap-3 mt-[1%] flex-wrap">
         <div>
           <h2 className="text-[17px] font-bold text-slate-900">
             User Management

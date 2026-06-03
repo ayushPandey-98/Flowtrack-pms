@@ -1093,7 +1093,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
   // New tab structure per plan
   const baseTabs = [
-    { id: "overview", label: "Overview", Ic: Icons.Shield },
+    { id: "overview", label: "Overview ", Ic: Icons.Shield },
     { id: "sprints", label: "Sprints", Ic: Icons.Calendar },
     { id: "tasks", label: "Tasks", Ic: Icons.Tasks },
     { id: "timeline", label: "Timeline", Ic: Icons.Timeline },
@@ -1129,7 +1129,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         getAssigneesPreview={() => null}
       />
       {/* ── Sticky header ───────────────────────────────────────────────── */}
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+      <div className="bg-white border-b border-slate-200 sticky top-0  shadow-sm">
         <div className="px-6 py-3.5 flex items-center justify-between">
           {/* Back + title */}
           <div className="flex items-center gap-3">
@@ -1138,7 +1138,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition border border-slate-200 rounded-lg px-2.5 py-1.5 hover:bg-slate-50"
             >
               <Icons.Back />
-              Back
+              Back 
             </button>
             <div className="w-px h-5 bg-slate-200" />
             <div>
@@ -1298,7 +1298,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       </div>
 
       {/* ── Tab bar ─────────────────────────────────────────────────────── */}
-      <div className="bg-white border-b border-slate-200 sticky top-[61px] z-10 px-6">
+      <div className="bg-white border-b border-slate-200 sticky top-[61px]  px-6">
         <div className="flex gap-0">
           {tabs.map(({ id, label, Ic, onClick }) => (
             <button
@@ -2191,9 +2191,9 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         {activeTab === "timeline" && (
           <div className="space-y-4">
 
-            {/* TOP STATS */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {/* Start */}
+            {/* TOP STATS Summery Cards */}
+            {/* <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+           
               <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2222,7 +2222,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 </div>
               </div>
 
-              {/* Sprints */}
               <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2241,7 +2240,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 </div>
               </div>
 
-              {/* Tasks */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2260,7 +2258,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 </div>
               </div>
 
-              {/* Deadline */}
               <div className="rounded-2xl border border-red-100 bg-red-50 p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2287,7 +2284,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   </div>
                 </div>
               </div>
-            </div>
+            </div> */}
 
             {/* TIMELINE */}
             <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -2333,11 +2330,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                             </h3>
                           </div>
 
-                          <span className="text-xs font-medium text-slate-500">
-                            {new Date(project.createdAt).toLocaleDateString(
-                              "en-GB",
-                            )}
-                          </span>
+                         <span className="text-xs text-slate-500">
+  Created on{" "}
+  <span className="font-semibold text-slate-700">
+    {new Date(project.createdAt).toLocaleDateString("en-GB")}
+  </span>
+</span>
                         </div>
                       </div>
                     </div>
@@ -2548,11 +2546,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                             </h3>
                           </div>
 
-                          <span className="text-xs font-medium text-red-700">
-                            {new Date(project.endDate).toLocaleDateString(
-                              "en-GB",
-                            )}
-                          </span>
+                         <span className="text-xs text-slate-500">
+  Delivery by{" "}
+  <span className="font-semibold text-red-700">
+    {new Date(project.endDate).toLocaleDateString("en-GB")}
+  </span>
+</span>
                         </div>
                       </div>
                     </div>

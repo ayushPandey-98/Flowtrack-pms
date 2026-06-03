@@ -316,27 +316,13 @@ export default function SprintPage() {
           },
 
           {
-            label: "Planning",
+            label: "Plannings ",
             value: planningSprints,
             bg: "bg-amber-50",
             text: "text-amber-700",
             iconBg: "bg-amber-100",
-            icon: (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-              </svg>
-            ),
+            icon: <Icons.InProgess/>
+         
           },
 
           {
@@ -475,7 +461,7 @@ export default function SprintPage() {
           className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
         >
           <option value="All">All Status</option>
-          <option value="Planning">Planning</option>
+          <option value="Planning">Planning </option>
           <option value="Active">Active</option>
           <option value="Completed">Completed</option>
         </select>

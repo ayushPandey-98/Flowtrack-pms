@@ -2,6 +2,7 @@ import express from "express";
 import {
   register,
   login,
+  getUserStatus,
   getPendingUsers,
   approveUser,
   rejectUser,
@@ -21,6 +22,7 @@ const router = express.Router();
 
 router.post("/register", register);
 router.post("/login", login);
+router.get("/status/:email", getUserStatus);
 
 // Admin approval endpoints
 router.get("/pending-users", protect, allowRoles("ADMIN"), getPendingUsers);

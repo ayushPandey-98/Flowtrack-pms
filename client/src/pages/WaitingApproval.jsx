@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { checkUserStatus } from "../services/userApi.js";
-import { useAuth } from "../context/AuthContext";
 import Icons from "../components/Icons.jsx";
 
 
@@ -82,7 +81,6 @@ function Step({ num, label, done }) {
 // ─────────────────────────────────────────────
 export default function WaitingApproval() {
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
   const [dots, setDots] = useState(".");
   const [status, setStatus] = useState("Pending");
   const [email, setEmail] = useState("");
@@ -117,11 +115,11 @@ export default function WaitingApproval() {
 
   // Auto-check if already authenticated (approved)
   useEffect(() => {
-    if (isAuthenticated) {
+    if (new URLSearchParams(window.location.search).get("approvedRedirect") === "1") {
       toast.success("✅ Account approved! Redirecting to dashboard...");
       navigate("/", { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [navigate]);
 
   // Poll status every 30s
   const pollStatus = useCallback(async () => {
@@ -135,10 +133,9 @@ export default function WaitingApproval() {
       const userStatus = res.data.status;
       console.log("🔄 Status check for", email, ":", userStatus);
 
-      if (userStatus === "Approved" && res.data.user && res.data.token) {
-        toast.success("🎉 Account approved! Logging in...");
-        login(res.data.user, res.data.token);
-        // Navigate handled by AuthContext
+      if (userStatus === "Approved") {
+        toast.success("Account approved! Please sign in to continue.");
+        navigate("/", { replace: true });
       } else if (userStatus === "Rejected") {
         toast.error("❌ Account rejected by admin.");
         navigate("/rejected", { replace: true });
@@ -149,7 +146,7 @@ export default function WaitingApproval() {
       setCheckingStatus(false);
       setPolling(false);
     }
-  }, [email, status, polling, login, navigate]);
+  }, [email, status, polling, navigate]);
 
   useEffect(() => {
     if (status === "Pending") {
@@ -239,7 +236,7 @@ export default function WaitingApproval() {
     onClick={() => navigate("/")}
     className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition flex items-center justify-center gap-2"
   >
-    <Icons.ArrowLeft />
+    <Icons.Back />
     Back to Login
   </button>
           </div>

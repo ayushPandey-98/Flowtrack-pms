@@ -1569,7 +1569,7 @@ export default function QADashboard() {
                     value: tasks.filter(
                       (t) => normalizeStatus(t.status) === "IN_PROGRESS",
                     ).length,
-                    icon: <Icons.Refresh />,
+                    icon: <Icons.InProgess />,
                     bg: "bg-blue-50",
                     text: "text-blue-700",
 
@@ -1581,7 +1581,7 @@ export default function QADashboard() {
                     value: tasks.filter(
                       (t) => normalizeStatus(t.status) === "QA_TESTING",
                     ).length,
-                    icon: <Icons.Edit />,
+                    icon: <Icons.QATesting />,
                     bg: "bg-purple-50",
                     text: "text-purple-700",
 

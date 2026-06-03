@@ -81,13 +81,6 @@ const buildAccessibleTaskFilter = async (req) => {
   };
 };
 
-// const parsePaginationParams = (req) => {
-//   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-//   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
-//   const skip = (page - 1) * limit;
-//   return { page, limit, skip };
-// };
-
 const parsePaginationParams = (req) => {
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
 
@@ -226,14 +219,6 @@ export const createTask = async (req, res) => {
       });
     }
 
-    // Role validation:
-    // - PMs are treated like employees for their own tasks.
-    // - ADMIN/PM cannot assign tasks to other ADMIN/PM users.
-    // - DEVELOPER/QA/BUSINESS_USER are allowed.
-    // Role validation (assignee roles):
-    // - Only ADMIN can assign to other ADMIN/PM users.
-    // - PM can assign only to themselves (even if assignee role is ADMIN/PM).
-    // - Non ADMIN/PM roles follow existing policy (they cannot assign ADMIN/PM).
     const invalid = users.filter((u) => {
       const isAdminPmAssignee = u.role === "ADMIN" || u.role === "PM";
       if (!isAdminPmAssignee) return false;
@@ -254,7 +239,6 @@ export const createTask = async (req, res) => {
           "Invalid assignees: only ADMIN can assign tasks to other ADMIN/PM users. PM can only assign tasks to themselves.",
       });
     }
-
 
     const project = await Project.findById(projectId);
     if (!project) {
@@ -643,7 +627,8 @@ export const getTaskById = async (req, res) => {
       !isCreator
     ) {
       return res.status(403).json({
-        message: "Access denied",
+        message:
+          "Access denied : This is not your task, and you are not an admin or PM",
       });
     }
 
@@ -661,16 +646,6 @@ export const getTaskById = async (req, res) => {
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-
-    
-//    if (req.body?.status === "QA_TESTING" && req.user.role === "DEVELOPER") {
-//   // Developers cannot directly move tasks into QA Testing.
-//   // QA assignment must happen through the dedicated QA assignment workflow.
-//   return res.status(400).json({
-//     message:
-//       "Direct status update to 'QA_TESTING' is not allowed for developers. Please assign a QA tester first using the 'Assign QA Tester' action and QA_testing Task is not Updateable and Due date also not change ",
-//   });
-// }
 
     const task = await Task.findById(id).populate("assignees");
 
@@ -741,7 +716,6 @@ export const updateTask = async (req, res) => {
             "Invalid assignees: only ADMIN can assign tasks to other ADMIN/PM users. PM can only assign tasks to themselves.",
         });
       }
-
     }
 
     const project = await Project.findById(projectId || task.projectId);
@@ -788,9 +762,9 @@ export const updateTask = async (req, res) => {
       (!status || status === task.status)
     ) {
       return res.status(400).json({
-  message:
-    "Task is currently in QA Testing. Due date & Edits cannot be modified while the task is under QA review. You can still update the task status and save changes. For urgent updates, please contact the PM or Admin.",
-});
+        message:
+          "Task is currently in QA Testing. Due date & Edits cannot be modified while the task is under QA review. You can still update the task status and save changes. For urgent updates, please contact the PM or Admin.",
+      });
     }
 
     if (title !== undefined) task.title = title;

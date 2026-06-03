@@ -92,6 +92,7 @@ export const login = async (req, res) => {
       return res.status(403).json({
         message: "Account not approved yet.",
         status: user.approvalStatus,
+        email: user.email,
         redirect: user.approvalStatus === "Rejected" ? "/rejected" : "/waiting",
       });
     }
@@ -111,6 +112,32 @@ export const login = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+// PUBLIC - Used by the waiting approval page to check whether access is ready
+export const getUserStatus = async (req, res) => {
+  try {
+    const email = decodeURIComponent(req.params.email || "").trim();
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await User.findOne({ email }).lean();
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+        status: "NotFound",
+      });
+    }
+
+    return res.json({
+      status: user.approvalStatus,
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
   }
 };
 
@@ -708,8 +735,8 @@ export const azureCallback = async (req, res) => {
         sessionDuration: Date.now() - startTime,
       });
       // Redirect to frontend waiting page
-      const frontendUrl = process.env.CLIENT_URL || "http://localhost:8000";
-      const redirectUrl = `${frontendUrl}/waiting-approval?status=${user.approvalStatus}&email=${encodeURIComponent(profileEmail)}`;
+      const frontendUrl = process.env.CLIENT_URL || "http://localhost:5173";
+      const redirectUrl = `${frontendUrl}/waiting-approval?status=${user.approvalStatus}&email=${encodeURIComponent(profileEmail)}&provider=microsoft`;
       return res.redirect(redirectUrl);
     }
 

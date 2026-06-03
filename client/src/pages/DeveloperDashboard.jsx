@@ -1234,16 +1234,16 @@ export default function DeveloperDashboard() {
                               icon: <Icons.Alert />,
                             },
                             {
-                              label: "Progress",
+                              label: "In Progress",
                               value: metrics.inProgress,
                               color: "bg-blue-50 text-blue-700",
-                              icon: <Icons.Refresh />,
+                              icon: <Icons.InProgess />,
                             },
                             {
-                              label: "QA",
+                              label: "QA Testing",
                               value: metrics.qaTesting,
                               color: "bg-purple-50 text-purple-700",
-                              icon: <Icons.Edit />,
+                              icon: <Icons.QATesting />,
                             },
                             {
                               label: "Done",

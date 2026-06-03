@@ -2082,8 +2082,7 @@ export default function ReportsPage({
 }) {
   const { user } = useAuth();
   const role = user?.role;
-    const canSeeEmployeeReports =
-    user?.role === "ADMIN" || user?.role === "PM";
+  const canSeeEmployeeReports = user?.role === "ADMIN" || user?.role === "PM";
 
   const [adminUsers, setAdminUsers] = useState(allUsers || []);
   const [adminProjects, setAdminProjects] = useState(

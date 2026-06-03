@@ -1,7 +1,6 @@
 import Sprint from "../models/sprintModel.js";
 import Project from "../models/projectModel.js";
 
-
 // CREATE SPRINT (Only Admin and Project Manager)
 export const createSprint = async (req, res) => {
   try {
@@ -48,7 +47,7 @@ export const createSprint = async (req, res) => {
     if (project.startDate && start < project.startDate) {
       return res.status(400).json({
         success: false,
-        message: `Sprint start date cannot be before project start date (${project.startDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })})`
+        message: `Sprint start date cannot be before project start date (${project.startDate.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })})`,
       });
     }
 
@@ -70,9 +69,15 @@ export const createSprint = async (req, res) => {
 
     // 🔔 NOTIFY team about new sprint (PM/ADMIN + project team)
     try {
-      const { default: createNotification } = await import('../utils/createNotification.js');
-      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
-      const targetUserIds = await getNotificationTargets(sprint.projectId._id, null, 'sprintCreated');
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+      const targetUserIds = await getNotificationTargets(
+        sprint.projectId._id,
+        null,
+        "sprintCreated",
+      );
       await createNotification({
         title: `New Sprint Created: ${sprint.name}`,
         message: `${req.user.name} created sprint "${sprint.name}" in project "${sprint.projectId.name}"`,
@@ -82,10 +87,10 @@ export const createSprint = async (req, res) => {
         projectId: sprint.projectId._id,
         sprintId: sprint._id,
         performedBy: req.user.id,
-        metadata: { startDate: sprint.startDate, endDate: sprint.endDate }
+        metadata: { startDate: sprint.startDate, endDate: sprint.endDate },
       });
     } catch (notifError) {
-      console.warn('Sprint notification failed:', notifError.message);
+      console.warn("Sprint notification failed:", notifError.message);
     }
 
     res.status(201).json({
@@ -102,98 +107,6 @@ export const createSprint = async (req, res) => {
   }
 };
 
-// GET ALL SPRINTS
-// export const getSprints = async (req, res) => {
-//   try {
-//     const { projectId, status } = req.query;
-
-//     // 🔍 Build filters with user access control
-//     const filters = {};
-
-//     if (status) {
-//       if (!["Planning", "Active", "Completed"].includes(status)) {
-//         return res.status(400).json({
-//           success: false,
-//           message:
-//             "Invalid status. Must be one of: Planning, Active, Completed",
-//         });
-//       }
-//       filters.status = status;
-//     }
-
-//     // Determine accessible project IDs
-//     let accessibleProjectIds = null;
-//     if (req.user.role !== "ADMIN") {
-//       const projectMatch =
-//         req.user.role === "PM"
-//           ? { $or: [{ createdBy: req.user.id }, { projectLead: req.user.id }] }
-//           : { teamMembers: req.user.id };
-//       const userProjects = await Project.find(projectMatch).select("_id");
-//       accessibleProjectIds = userProjects.map((p) => p._id);
-//       if (accessibleProjectIds.length === 0) {
-//         return res.status(200).json({
-//           success: true,
-//           message: "No accessible sprints found",
-//           sprints: [],
-//           pagination: {
-//             currentPage: page,
-//             totalPages: 0,
-//             totalItems: 0,
-//             itemsPerPage: limit,
-//           },
-//         });
-//       }
-//     }
-
-//     // Handle projectId query param
-//     if (projectId) {
-//       if (
-//         req.user.role !== "ADMIN" &&
-//         !accessibleProjectIds.includes(projectId)
-//       ) {
-//         return res.status(403).json({
-//           success: false,
-//           message: "Access denied to this project",
-//         });
-//       }
-//       filters.projectId = projectId;
-//     } else if (accessibleProjectIds !== null) {
-//       filters.projectId = { $in: accessibleProjectIds };
-//     }
-
-//     // Get sprints with pagination
-//     const page = Math.max(1, parseInt(req.query.page) || 1);
-//     const limit = Math.max(1, Math.min(100, parseInt(req.query.limit) || 10));
-//     const skip = (page - 1) * limit;
-
-//     const sprints = await Sprint.find(filters)
-//       .populate("projectId", "name description status")
-//       .populate("createdBy", "name email role")
-//       .sort({ createdAt: -1 })
-//       .skip(skip)
-//       .limit(limit);
-
-//     const total = await Sprint.countDocuments(filters);
-
-//     res.status(200).json({
-//       success: true,
-//       message: "Sprints retrieved successfully",
-//       sprints,
-//       pagination: {
-//         currentPage: page,
-//         totalPages: Math.ceil(total / limit),
-//         totalItems: total,
-//         itemsPerPage: limit,
-//       },
-//     });
-//   } catch (error) {
-//     console.error("SPRINT GET ERROR:", error.message);
-//     res.status(500).json({
-//       success: false,
-//       error: error.message,
-//     });
-//   }
-// };
 export const getSprints = async (req, res) => {
   try {
     const { projectId } = req.query;
@@ -204,10 +117,10 @@ export const getSprints = async (req, res) => {
       filter.projectId = projectId;
     }
 
-let sprints = await Sprint.find(filter)
-  .populate("projectId", "name")
-  .populate("createdBy", "name email role")
-  .sort({ createdAt: -1 });
+    let sprints = await Sprint.find(filter)
+      .populate("projectId", "name")
+      .populate("createdBy", "name email role")
+      .sort({ createdAt: -1 });
 
     // RBAC: Filter sprints based on user role and project access
     if (req.user.role === "PM") {
@@ -223,7 +136,9 @@ let sprints = await Sprint.find(filter)
       const allowedIds = pmProjects.map((p) => p._id.toString());
 
       sprints = sprints.filter((s) =>
-        allowedIds.includes(s.projectId?._id?.toString() || s.projectId?.toString())
+        allowedIds.includes(
+          s.projectId?._id?.toString() || s.projectId?.toString(),
+        ),
       );
 
       // If specific projectId requested, verify PM has access
@@ -246,7 +161,9 @@ let sprints = await Sprint.find(filter)
       const allowedIds = projects.map((p) => p._id.toString());
 
       sprints = sprints.filter((s) =>
-        allowedIds.includes(s.projectId?._id?.toString() || s.projectId?.toString())
+        allowedIds.includes(
+          s.projectId?._id?.toString() || s.projectId?.toString(),
+        ),
       );
     }
 
@@ -347,10 +264,14 @@ export const updateSprint = async (req, res) => {
       }
 
       // Project timeline validation for updates
-      if (startDate && sprint.projectId.startDate && start < sprint.projectId.startDate) {
+      if (
+        startDate &&
+        sprint.projectId.startDate &&
+        start < sprint.projectId.startDate
+      ) {
         return res.status(400).json({
           success: false,
-          message: `Sprint start date cannot be before project start date (${sprint.projectId.startDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })})`
+          message: `Sprint start date cannot be before project start date (${sprint.projectId.startDate.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })})`,
         });
       }
     }
@@ -380,32 +301,46 @@ export const updateSprint = async (req, res) => {
 
     // 🔔 NOTIFY on sprint updates (PM/ADMIN + project team)
     try {
-      const project = await Project.findById(sprint.projectId).select('name teamMembers projectLead createdBy');
-      
-      const { default: createNotification } = await import('../utils/createNotification.js');
-      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
-      const targetUserIds = await getNotificationTargets(project._id, null, 'sprintUpdated');
-      
+      const project = await Project.findById(sprint.projectId).select(
+        "name teamMembers projectLead createdBy",
+      );
+
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+      const targetUserIds = await getNotificationTargets(
+        project._id,
+        null,
+        "sprintUpdated",
+      );
+
       // Detect changes for specific messages
       const changes = [];
-      if (req.body.status && req.body.status !== oldStatus) changes.push(`status to "${req.body.status}"`);
-      if (req.body.name && req.body.name !== oldName) changes.push(`name to "${req.body.name}"`);
-      if (req.body.startDate || req.body.endDate) changes.push('dates');
-      if ('goal' in req.body && req.body.goal !== oldGoal) changes.push('goal');
-      
+      if (req.body.status && req.body.status !== oldStatus)
+        changes.push(`status to "${req.body.status}"`);
+      if (req.body.name && req.body.name !== oldName)
+        changes.push(`name to "${req.body.name}"`);
+      if (req.body.startDate || req.body.endDate) changes.push("dates");
+      if ("goal" in req.body && req.body.goal !== oldGoal) changes.push("goal");
+
       await createNotification({
         title: `Sprint Updated: ${sprint.name}`,
-        message: `${req.user.name} updated sprint "${sprint.name}" ${changes.length ? `(${changes.join(', ')})` : ''} in "${project.name}"`,
-        type: 'sprintUpdated',
-        activityType: 'update',
+        message: `${req.user.name} updated sprint "${sprint.name}" ${changes.length ? `(${changes.join(", ")})` : ""} in "${project.name}"`,
+        type: "sprintUpdated",
+        activityType: "update",
         targetUserIds,
         projectId: project._id,
         sprintId: sprint._id,
         performedBy: req.user.id,
-        metadata: { changes, oldStatus: sprint.status, newStatus: req.body.status }
+        metadata: {
+          changes,
+          oldStatus: sprint.status,
+          newStatus: req.body.status,
+        },
       });
     } catch (notifError) {
-      console.warn('Sprint update notification failed:', notifError.message);
+      console.warn("Sprint update notification failed:", notifError.message);
     }
 
     // Populate references
@@ -453,23 +388,31 @@ export const deleteSprint = async (req, res) => {
 
     // 🔔 NOTIFY PM/ADMIN + project team before delete
     try {
-      const project = await Project.findById(sprint.projectId).select('name teamMembers projectLead createdBy');
-      
-      const { default: createNotification } = await import('../utils/createNotification.js');
-      const { getNotificationTargets } = await import('../utils/notificationTargets.js');
-      const targetUserIds = await getNotificationTargets(project._id, null, 'sprintDeleted');
+      const project = await Project.findById(sprint.projectId).select(
+        "name teamMembers projectLead createdBy",
+      );
+
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+      const targetUserIds = await getNotificationTargets(
+        project._id,
+        null,
+        "sprintDeleted",
+      );
       await createNotification({
         title: `Sprint Deleted: ${sprint.name}`,
         message: `${req.user.name} deleted sprint "${sprint.name}" from project "${project.name}"`,
-        type: 'sprintDeleted',
-        activityType: 'delete',
+        type: "sprintDeleted",
+        activityType: "delete",
         targetUserIds,
         projectId: project._id,
         performedBy: req.user.id,
-        metadata: { deletedBy: req.user.name, sprintId: sprint._id }
+        metadata: { deletedBy: req.user.name, sprintId: sprint._id },
       });
     } catch (notifError) {
-      console.warn('Sprint delete notification failed:', notifError.message);
+      console.warn("Sprint delete notification failed:", notifError.message);
     }
 
     await Sprint.findByIdAndDelete(id);
@@ -493,17 +436,22 @@ export const getSprintComments = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const sprint = await Sprint.findById(id).populate('comments.user', 'name role');
+    const sprint = await Sprint.findById(id).populate(
+      "comments.user",
+      "name role",
+    );
     if (!sprint) {
-      return res.status(404).json({ success: false, message: 'Sprint not found' });
+      return res
+        .status(404)
+        .json({ success: false, message: "Sprint not found" });
     }
 
     res.status(200).json({
       success: true,
-      comments: sprint.comments
+      comments: sprint.comments,
     });
   } catch (error) {
-    console.error('GET SPRINT COMMENTS ERROR:', error.message);
+    console.error("GET SPRINT COMMENTS ERROR:", error.message);
     res.status(500).json({ success: false, error: error.message });
   }
 };
@@ -515,29 +463,32 @@ export const addSprintComment = async (req, res) => {
     const { text } = req.body;
 
     if (!text || !text.trim()) {
-      return res.status(400).json({ success: false, message: 'Comment text required' });
+      return res
+        .status(400)
+        .json({ success: false, message: "Comment text required" });
     }
 
     const sprint = await Sprint.findById(id);
     if (!sprint) {
-      return res.status(404).json({ success: false, message: 'Sprint not found' });
+      return res
+        .status(404)
+        .json({ success: false, message: "Sprint not found" });
     }
 
     sprint.comments.push({
       text: text.trim(),
-      user: req.user.id
+      user: req.user.id,
     });
 
     await sprint.save();
-    await sprint.populate('comments.user', 'name role');
+    await sprint.populate("comments.user", "name role");
 
     res.status(201).json({
       success: true,
-      comments: sprint.comments
+      comments: sprint.comments,
     });
   } catch (error) {
-    console.error('ADD SPRINT COMMENT ERROR:', error.message);
+    console.error("ADD SPRINT COMMENT ERROR:", error.message);
     res.status(500).json({ success: false, error: error.message });
   }
 };
-

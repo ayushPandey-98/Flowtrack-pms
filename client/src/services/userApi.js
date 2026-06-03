@@ -1,6 +1,7 @@
 import { API } from './api.js';
 
-export const checkUserStatus = (email) => API.get(`/auth/status/${email}`);
+export const checkUserStatus = (email) =>
+  API.get(`/auth/status/${encodeURIComponent(email)}`);
 
 export const getPendingUsers = () => API.get('/auth/pending-users');
 

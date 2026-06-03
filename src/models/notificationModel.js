@@ -51,15 +51,17 @@ const notificationSchema = new mongoose.Schema(
         "approvalUpdated",
         "userRoleChanged",
         "userApproved",
-        "adminAlert"
+        "adminAlert",
       ],
       required: true,
     },
-    roleTargets: [{
-      type: String,
-      enum: ["ADMIN", "PM", "DEVELOPER", "QA", "BUSINESS_USER"],
-      required: true
-    }],
+    roleTargets: [
+      {
+        type: String,
+        enum: ["ADMIN", "PM", "DEVELOPER", "QA", "BUSINESS_USER"],
+        required: true,
+      },
+    ],
     // Related entities
     taskId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -80,7 +82,16 @@ const notificationSchema = new mongoose.Schema(
     // Activity tracking
     activityType: {
       type: String,
-      enum: ["create", "update", "delete", "status_change", "assign", "remove", "comment", "deadline"],
+      enum: [
+        "create",
+        "update",
+        "delete",
+        "status_change",
+        "assign",
+        "remove",
+        "comment",
+        "deadline",
+      ],
       required: true,
     },
     performedBy: {
@@ -98,7 +109,7 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
     },
   },
-  { 
+  {
     timestamps: true,
     indexes: [
       { userId: 1, isRead: 1, createdAt: -1 },
@@ -106,11 +117,10 @@ const notificationSchema = new mongoose.Schema(
       { taskId: 1, userId: 1 },
       { projectId: 1, createdAt: -1 },
       { isRead: 1, createdAt: -1 },
-      // Auto-delete notifications older than 7 days (TTL)
-      { createdAt: 1, expires: "7d" }
-    ]
-  }
+      // Auto-delete notifications older than 7 days was removed.
+      // We archive old notifications into NotificationHistory instead.
+    ],
+  },
 );
 
 export default mongoose.model("Notification", notificationSchema);
-

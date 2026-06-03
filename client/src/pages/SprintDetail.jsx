@@ -434,23 +434,34 @@ export default function SprintDetail({
               ) : (
                 <select
                   value={sprint.status}
-                  disabled={submitting}
+                  disabled={submitting || !canEdit}
                   onChange={async (e) => {
+                    if (!canEdit) return;
+
                     try {
                       setSubmitting(true);
+
                       const res = await API.put(`/sprints/${sprint._id}`, {
                         status: e.target.value,
                       });
+
                       setSprint(res.data.sprint);
+
                       setSuccessMsg("Status updated!");
+
                       setTimeout(() => setSuccessMsg(""), 2000);
-                    } catch {
-                      alert("Failed to update status");
+                    } catch (err) {
+                      alert(
+                        err?.response?.data?.message ||
+                          "Failed to update sprint status",
+                      );
                     } finally {
                       setSubmitting(false);
                     }
                   }}
-                  className={`h-8 px-2.5 rounded-lg border text-[12.5px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition cursor-pointer ${
+                  className={`h-8 px-2.5 rounded-lg border text-[12.5px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition ${
+                    canEdit ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+                  } ${
                     sprint.status === "Active"
                       ? "bg-blue-50 border-blue-200 text-blue-700"
                       : sprint.status === "Completed"
@@ -459,7 +470,9 @@ export default function SprintDetail({
                   }`}
                 >
                   <option value="Planning">Planning</option>
+
                   <option value="Active">Active</option>
+
                   <option value="Completed">Completed</option>
                 </select>
               )}
@@ -879,18 +892,18 @@ export default function SprintDetail({
                             {comment.user.role.replace("_", " ")}
                           </span>
                         )}
-                       <span className="text-[10.5px] text-slate-400 ml-auto">
-  {comment.createdAt || comment.date
-    ? new Date(
-        comment.createdAt || comment.date,
-      ).toLocaleString("en-US", {
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "Just now"}
-</span>
+                        <span className="text-[10.5px] text-slate-400 ml-auto">
+                          {comment.createdAt || comment.date
+                            ? new Date(
+                                comment.createdAt || comment.date,
+                              ).toLocaleString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "Just now"}
+                        </span>
                       </div>
                       <div className="bg-slate-50 border border-slate-100 rounded-xl rounded-tl-sm px-3 py-2.5">
                         <p className="text-[13px] text-slate-700 leading-relaxed">

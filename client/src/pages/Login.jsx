@@ -187,7 +187,12 @@ export default function Login() {
         toast.info("Your account is pending admin approval.", {
           duration: 4000,
         });
-        navigate("/waiting");
+        const waitingPath = errorData.email
+          ? `/waiting-approval?status=Pending&email=${encodeURIComponent(
+              errorData.email,
+            )}`
+          : "/waiting-approval?status=Pending";
+        navigate(waitingPath);
       } else if (errorData.status === "Rejected") {
         toast.error("Account rejected. Contact administrator.", {
           duration: 5000,
@@ -226,7 +231,9 @@ export default function Login() {
         navigateByRole(role);
       } else {
         toast.info("Account created. Waiting for admin approval.");
-        navigate("/waiting-approval");
+        navigate(
+          `/waiting-approval?status=Pending&email=${encodeURIComponent(email)}`,
+        );
       }
     } catch (err) {
       setError(

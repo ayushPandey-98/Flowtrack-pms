@@ -1234,7 +1234,7 @@ export default function TasksPage({ onTaskUpdated }) {
             dark: false,
             color: "text-blue-600",
             bg: "bg-blue-50",
-            icon: <Icons.Refresh />,
+            icon: <Icons.InProgess />,
           },
 
           {
@@ -1243,7 +1243,7 @@ export default function TasksPage({ onTaskUpdated }) {
             dark: false,
             color: "text-purple-600",
             bg: "bg-purple-50",
-            icon: <Icons.Edit />,
+            icon: <Icons.QATesting />,
           },
 
           {
