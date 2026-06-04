@@ -269,12 +269,6 @@ export default function DeveloperDashboard() {
           ))}
         </select>
 
-        {isUpdating && (
-          <div className="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2">
-            <div className="h-3.5 w-3.5 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
-          </div>
-        )}
-
         {/* Chevron */}
         <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
           <svg
@@ -344,16 +338,7 @@ export default function DeveloperDashboard() {
         { suppressNotify: true },
       );
 
-      // Refresh task list after specific status transitions
-      const shouldRefresh =
-        (oldStatus === "IN_PROGRESS" && newStatus === "DONE") ||
-        (oldStatus === "DONE" && newStatus === "TODO");
-
-      if (shouldRefresh) {
-        setTimeout(() => {
-          refreshMyTasks();
-        }, 500);
-      }
+      // No full refresh needed; the task list is already updated optimistically.
     } catch (err) {
       console.error("Status update failed:", err);
       // Revert on error
@@ -1671,6 +1656,7 @@ export default function DeveloperDashboard() {
                   setShowCreateModal(false);
                   setSelectedTask(null);
                 }}
+                suppressNotify={true}
                 userProjects={userProjects}
                 editingTask={selectedTask}
               />

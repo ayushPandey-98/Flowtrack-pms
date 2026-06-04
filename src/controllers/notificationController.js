@@ -1,85 +1,16 @@
 import Notification from "../models/notificationModel.js";
-import User from "../models/userModel.js";
-import Project from "../models/projectModel.js";
-import Task from "../models/taskModel.js";
 
 /**
- * Get project IDs that a user has access to based on their role
- * - ADMIN: All projects
- * - PM: Projects they created or lead
- * - DEVELOPER/QA: Projects they're assigned to
+ * Notifications are stored per target user. Keep every read/delete/count query
+ * scoped to the current user's own notification documents so another user's
+ * project/role notification cannot reappear or be modified.
  */
-const getUserAccessibleProjectIds = async (userId, userRole) => {
-  if (userRole === "ADMIN") {
-    // Admin sees all projects
-    const allProjects = await Project.find().select("_id");
-    return allProjects.map((p) => p._id);
-  }
-
-  if (userRole === "PM") {
-    // PM sees projects they created or lead
-    const pmProjects = await Project.find({
-      $or: [{ createdBy: userId }, { projectLead: userId }],
-    }).select("_id");
-    return pmProjects.map((p) => p._id);
-  }
-
-  // DEVELOPER/QA: See projects they're assigned to
-  const userProjects = await Project.find({
-    teamMembers: userId,
-  }).select("_id");
-  return userProjects.map((p) => p._id);
-};
-
-/**
- * Build filter based on user role for notifications
- */
-const buildRoleBasedFilter = async (userId, userRole) => {
-  const accessibleProjectIds = await getUserAccessibleProjectIds(
-    userId,
-    userRole,
-  );
-
-  if (userRole === "ADMIN") {
-    // ADMIN: See only their own notifications (createNotification already creates per-user docs)
-    return { userId };
-  }
-
-  if (userRole === "PM") {
-    // PM: See notifications for projects they created/lead + direct user notifications
-    const pmProjectIds = await Project.find({
-      $or: [{ createdBy: userId }, { projectLead: userId }],
-    }).select("_id");
-    const pmProjectObjectIds = pmProjectIds.map((p) => p._id);
-
-    return {
-      $or: [
-        { userId },
-        {
-          projectId: { $in: pmProjectObjectIds },
-          roleTargets: { $in: [userRole] },
-        },
-      ],
-    };
-  }
-
-  // DEVELOPER/QA: See only project-related notifications
-  return {
-    $or: [
-      { userId },
-      {
-        projectId: { $in: accessibleProjectIds },
-        roleTargets: { $in: [userRole] },
-      },
-    ],
-  };
-};
+const buildUserNotificationFilter = (userId) => ({ userId });
 
 // ================= GET USER NOTIFICATIONS =================
 export const getNotifications = async (req, res) => {
   try {
     const userId = req.user.id;
-    const userRole = req.user.role;
     const {
       page = 1,
       limit = 20,
@@ -88,8 +19,7 @@ export const getNotifications = async (req, res) => {
     } = req.query;
     const skip = (page - 1) * limit;
 
-    // Build role-based filter
-    const baseFilter = await buildRoleBasedFilter(userId, userRole);
+    const baseFilter = buildUserNotificationFilter(userId);
 
     // Add unread filter if requested
     if (unreadOnly === "true") {
@@ -97,8 +27,6 @@ export const getNotifications = async (req, res) => {
     } else if (readOnly === "true") {
       baseFilter.isRead = true;
     }
-
-    // console.log(`🔍 [${userRole}] Notification filter:`, JSON.stringify(baseFilter, null, 2));
 
     const notifications = await Notification.find(baseFilter)
       .populate("userId", "name email role")
@@ -113,11 +41,8 @@ export const getNotifications = async (req, res) => {
 
     const totalCount = await Notification.countDocuments(baseFilter);
 
-    // Calculate unreadCount with role-based filter
     const unreadFilter = { ...baseFilter, isRead: false };
     const unreadCount = await Notification.countDocuments(unreadFilter);
-
-    // console.log(`📊 [${userRole}] Found ${notifications.length} notifications, ${unreadCount} unread`);
 
     res.json({
       success: true,
@@ -141,10 +66,12 @@ export const markAsRead = async (req, res) => {
     const userId = req.user.id;
     const { notificationId, all = "false" } = req.body;
 
+    const baseFilter = buildUserNotificationFilter(userId);
+
     if (all === "true") {
-      // Mark ALL user notifications as read
+      // Mark all notifications visible to this user as read.
       await Notification.updateMany(
-        { userId, isRead: false },
+        { ...baseFilter, isRead: false },
         { isRead: true },
       );
       return res.json({
@@ -159,7 +86,7 @@ export const markAsRead = async (req, res) => {
 
     // Mark single notification as read
     const notification = await Notification.findOneAndUpdate(
-      { _id: notificationId, userId },
+      { _id: notificationId, ...baseFilter },
       { isRead: true },
       { new: true },
     );
@@ -183,10 +110,11 @@ export const markAsRead = async (req, res) => {
 export const clearAll = async (req, res) => {
   try {
     const userId = req.user.id;
+    const baseFilter = buildUserNotificationFilter(userId);
 
     const result = await Notification.deleteMany({
-      userId,
-      isRead: false, // Only delete unread to keep history
+      ...baseFilter,
+      isRead: false,
     });
 
     res.json({
@@ -203,15 +131,13 @@ export const clearAll = async (req, res) => {
 export const getUnreadCount = async (req, res) => {
   try {
     const userId = req.user.id;
-    const userRole = req.user.role;
 
-    // Build role-based filter for unread count
-    const unreadFilter = await buildRoleBasedFilter(userId, userRole);
-    unreadFilter.isRead = false;
+    const unreadFilter = {
+      ...buildUserNotificationFilter(userId),
+      isRead: false,
+    };
 
     const unreadCount = await Notification.countDocuments(unreadFilter);
-
-    // console.log(`📊 [${userRole}] Unread badge: ${unreadCount}`);
 
     res.json({
       success: true,

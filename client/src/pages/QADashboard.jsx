@@ -2162,6 +2162,7 @@ export default function QADashboard() {
               setShowCreateModal(false);
               setSelectedTask(null);
             }}
+            suppressNotify={true}
             userProjects={userProjects}
             editingTask={selectedTask}
             defaultProjectId={null}

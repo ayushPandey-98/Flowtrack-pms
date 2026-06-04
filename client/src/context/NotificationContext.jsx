@@ -4,6 +4,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import { notificationAPI } from "../services/notificationApi.js";
@@ -18,6 +19,12 @@ export const NotificationProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState(null);
+  const notificationsRef = useRef([]);
+  const markingReadIdsRef = useRef(new Set());
+
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
 
   /* ---------------------------------- */
   /* Badge / icon update helpers      */
@@ -68,6 +75,7 @@ export const NotificationProvider = ({ children }) => {
         });
 
         setNotifications(response?.data?.data || []);
+        setUnreadCount(response?.data?.unreadCount || 0);
       } catch (error) {
         console.error(
           "Failed to fetch notifications:",
@@ -89,7 +97,15 @@ export const NotificationProvider = ({ children }) => {
   /* ---------------------------------- */
   /* Mark as read                       */
   /* ---------------------------------- */
-  const markAsRead = async ({ notificationId, all = false }) => {
+  const markAsRead = useCallback(async ({ notificationId, all = false }) => {
+    if (notificationId && markingReadIdsRef.current.has(notificationId)) {
+      return { success: true };
+    }
+
+    if (notificationId) {
+      markingReadIdsRef.current.add(notificationId);
+    }
+
     try {
       await notificationAPI.markAsRead({
         notificationId,
@@ -97,16 +113,24 @@ export const NotificationProvider = ({ children }) => {
       });
 
       if (all) {
-        setNotifications([]);
+        setNotifications((prev) =>
+          prev.map((item) => ({ ...item, isRead: true })),
+        );
         setUnreadCount(0);
       } else if (notificationId) {
+        const wasUnread = notificationsRef.current.some(
+          (item) => item._id === notificationId && !item.isRead,
+        );
+
         setNotifications((prev) =>
           prev.map((item) =>
             item._id === notificationId ? { ...item, isRead: true } : item,
           ),
         );
 
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+        if (wasUnread) {
+          setUnreadCount((prev) => Math.max(0, prev - 1));
+        }
       }
 
       return { success: true };
@@ -117,17 +141,21 @@ export const NotificationProvider = ({ children }) => {
         success: false,
         error: error.message,
       };
+    } finally {
+      if (notificationId) {
+        markingReadIdsRef.current.delete(notificationId);
+      }
     }
-  };
+  }, []);
 
   /* ---------------------------------- */
   /* Clear all                          */
   /* ---------------------------------- */
-  const clearAll = async () => {
+  const clearAll = useCallback(async () => {
     try {
       await notificationAPI.clearNotifications();
 
-      setNotifications([]);
+      setNotifications((prev) => prev.filter((item) => item.isRead));
       setUnreadCount(0);
 
       return { success: true };
@@ -139,7 +167,7 @@ export const NotificationProvider = ({ children }) => {
         error: error.message,
       };
     }
-  };
+  }, []);
 
   /* ---------------------------------- */
   /* Initialize after login             */

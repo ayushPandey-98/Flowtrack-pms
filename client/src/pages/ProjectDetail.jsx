@@ -1249,6 +1249,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
           toast.success("Task created successfully!");
         }}
+        suppressNotify={true}
       />
 
       {/* ── Metric strip ────────────────────────────────────────────────── */}

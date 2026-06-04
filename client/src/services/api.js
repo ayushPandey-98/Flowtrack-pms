@@ -101,8 +101,8 @@ API.get = (url, config = {}) => {
     const skipNotify = hasConfig && (maybeConfig.suppressNotify || maybeConfig.suppressEvent || maybeConfig.noNotify);
 
     return originalMethod(...args).then((response) => {
+      clearApiGetCache();
       if (!skipNotify) {
-        clearApiGetCache();
         notifyDataMutated({ method, url: args[0] });
       }
       return response;

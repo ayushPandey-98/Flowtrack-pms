@@ -70,14 +70,43 @@ const FILTERS = [
 
 // ── Single notification row ───────────────────────────────────────────────────
 function NotificationItem({ notification, onMarkRead }) {
+  const itemRef = useRef(null);
+  const autoMarkedRef = useRef(false);
   const cfg = getTypeConfig(notification.type);
   const actor = getActorName(notification);
   const message = getNotificationMessage(notification);
   const summary = getNotificationSummary(notification);
   const isUnread = !notification.isRead;
 
+  useEffect(() => {
+    if (!isUnread || autoMarkedRef.current || !itemRef.current) return;
+    if (!("IntersectionObserver" in window)) return;
+
+    let markTimer;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.65) return;
+
+        autoMarkedRef.current = true;
+        markTimer = window.setTimeout(() => {
+          onMarkRead(notification._id);
+        }, 500);
+        observer.disconnect();
+      },
+      { threshold: [0.65] },
+    );
+
+    observer.observe(itemRef.current);
+
+    return () => {
+      window.clearTimeout(markTimer);
+      observer.disconnect();
+    };
+  }, [isUnread, notification._id, onMarkRead]);
+
   return (
     <div
+      ref={itemRef}
       className={`relative group px-4 py-3.5 border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50 ${isUnread ? "bg-blue-50/40" : ""}`}
     >
       {/* Unread dot */}
@@ -198,11 +227,35 @@ const NotificationBell = () => {
     if (res.success) toast.success("All marked as read");
   };
 
-  const handleClearAll = async () => {
-    if (!confirm("Clear all unread notifications?")) return;
-    const res = await clearAll();
-    if (res.success) toast.success("Unread notifications cleared");
-  };
+const handleClearAll = () => {
+  toast.warning(
+    "Are you sure you want to clear all unread notifications?",
+    {
+      duration: 6000,
+
+      action: {
+        label: "Clear All",
+        onClick: async () => {
+          try {
+            const res = await clearAll();
+
+            if (res?.success) {
+              toast.success("Unread notifications cleared");
+            } else {
+              toast.error("Failed to clear notifications");
+            }
+          } catch (error) {
+            toast.error("Failed to clear notifications");
+          }
+        },
+      },
+
+      cancel: {
+        label: "Cancel",
+      },
+    },
+  );
+};
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -211,9 +264,9 @@ const NotificationBell = () => {
     toast.success("Refreshed", { duration: 1500 });
   }, [fetchUnreadCount, fetchNotifications]);
 
-  const handleMarkOneRead = async (id) => {
+  const handleMarkOneRead = useCallback(async (id) => {
     await markAsRead({ notificationId: id });
-  };
+  }, [markAsRead]);
 
   // Apply filter
   const filtered = notifications

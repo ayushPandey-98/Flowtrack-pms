@@ -28,6 +28,7 @@ export default function CreateTaskModal({
   assigneesOptions = [],
   defaultAssigneeIds = null,
   defaultProjectId = null,
+  suppressNotify = false,
 }) {
   const { user } = useAuth();
   const currentUserId = user?._id || user?.id;
@@ -122,7 +123,11 @@ export default function CreateTaskModal({
 
       if (isEditMode) {
         // Update existing task
-        response = await API.put(`/tasks/${editingTask._id}`, formData);
+        response = await API.put(
+          `/tasks/${editingTask._id}`,
+          formData,
+          suppressNotify ? { suppressNotify: true } : {},
+        );
         toast.success("Task updated successfully!");
       } else {
         // Create new task
@@ -130,10 +135,14 @@ export default function CreateTaskModal({
           ? (formData.assignees || []).filter(Boolean)
           : [currentUserId].filter(Boolean);
 
-        response = await API.post("/tasks", {
-          ...formData,
-          assignees: assigneesToSend,
-        });
+        response = await API.post(
+          "/tasks",
+          {
+            ...formData,
+            assignees: assigneesToSend,
+          },
+          suppressNotify ? { suppressNotify: true } : {},
+        );
         toast.success("Task created successfully!");
       }
 
