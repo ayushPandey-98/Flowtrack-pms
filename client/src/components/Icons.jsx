@@ -31,6 +31,22 @@ const Icons = {
       <polyline points="12 19 5 12 12 5" />
     </svg>
   ),
+  Help: () => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.09 9a3 3 0 1 1 5.82 1c0 2-3 3-3 3" />
+    <line x1="12" y1="17" x2="12.01" y2="17" />
+  </svg>
+),
   Timeline: () => (
     <svg
       width="14"

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Archive model for notifications older than 7 days.
+// Archive model for notifications older than 5 days.
 // Intentionally does NOT use TTL so history is retained.
 const notificationHistorySchema = new mongoose.Schema(
   {

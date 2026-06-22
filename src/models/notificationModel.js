@@ -117,7 +117,7 @@ const notificationSchema = new mongoose.Schema(
       { taskId: 1, userId: 1 },
       { projectId: 1, createdAt: -1 },
       { isRead: 1, createdAt: -1 },
-      // Auto-delete notifications older than 7 days was removed.
+      // Auto-delete notifications older than 5 days was removed.
       // We archive old notifications into NotificationHistory instead.
     ],
   },

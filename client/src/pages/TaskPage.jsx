@@ -1106,12 +1106,16 @@ export default function TasksPage({ onTaskUpdated }) {
   }, [user?.role, filterStatus, filterPriority, searchQuery, showOverdueOnly]);
 
   return (
+    // <div
+    //   style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
+    //   className="max-w-6xl"
+    // >
     <div
-      style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-      className="max-w-6xl"
-    >
+  style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
+  className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6"
+>
       {/* Page header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
         <div>
           <h2 className="text-base font-bold text-slate-800">
             Task Management
@@ -1131,7 +1135,7 @@ export default function TasksPage({ onTaskUpdated }) {
           </p>
         </div>
         {canCreate && (
-          <div className="flex flex-wrap items-center gap-2">
+         <div className="flex flex-wrap w-full lg:w-auto items-center gap-2">
             {/* Refresh */}
             <button
               onClick={() => fetchData()}
@@ -1210,7 +1214,7 @@ export default function TasksPage({ onTaskUpdated }) {
 
       {/* Summary strip */}
 
-      <div className="mb-4 grid grid-cols-5 gap-2">
+    <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {[
           {
             label: "Total ",
@@ -1339,7 +1343,7 @@ export default function TasksPage({ onTaskUpdated }) {
           {/* ── Form ────────────────────────────────────────────────────── */}
           <form onSubmit={handleCreate} className="p-5 space-y-4">
             {/* Row 1 — Title + Project */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
                   Task Title <span className="text-red-400">*</span>
@@ -1397,7 +1401,7 @@ export default function TasksPage({ onTaskUpdated }) {
             </div>
 
             {/* Row 3 — Priority + Status + Due Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {/* Priority */}
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
@@ -1581,7 +1585,7 @@ export default function TasksPage({ onTaskUpdated }) {
                       </p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5">
                       {assigneeList.map((employee) => {
                         const checked = formData.assignees.includes(
                           employee._id,
@@ -1733,9 +1737,9 @@ export default function TasksPage({ onTaskUpdated }) {
       {/* Filters */}
       {!loading && tasks.length > 0 && (
         <div className="mb-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2">
             {/* Search */}
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative w-full lg:flex-1 min-w-0">
               <input
                 ref={searchInputRef}
                 autoFocus

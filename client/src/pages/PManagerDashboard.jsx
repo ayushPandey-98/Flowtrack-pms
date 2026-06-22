@@ -20,6 +20,7 @@ import {
   BugDetailModal,
 } from "../components/BugComponents";
 import Icons from "../components/Icons";
+import RoleGuideFaqTabs from "./RoleGuideFaqTabs";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ value, total, label }) {
@@ -384,6 +385,7 @@ export default function ManagerDashboard() {
 
     { id: "bugs", label: "Bug Reports", Ic: BugIcon },
     { id: "reports", label: "Reports", Ic: Icons.Reports },
+    { id: "guideFaq", label: "Guide & FAQ", Ic: Icons.Help },
     { id: "settings", label: "Settings", Ic: Icons.Settings },
   ];
 
@@ -463,9 +465,7 @@ export default function ManagerDashboard() {
                   {/* WorkSpace */}
                   Project Manager
                 </p>
-                <p className="text-slate-400 text-[10px] mt-1">
-                  Project Manager
-                </p>
+             
               </div>
             )}
           </div>
@@ -485,8 +485,8 @@ export default function ManagerDashboard() {
               sidebarOpen ? "gap-3" : "justify-center"
             }`}
           >
-            <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center shrink-0">
-              <span className="text-white text-xs font-bold">
+            <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center shrink-0">
+              <span className="text-white text-xs font-bold ">
                 {user?.name?.charAt(0)?.toUpperCase()}
               </span>
             </div>
@@ -567,6 +567,7 @@ export default function ManagerDashboard() {
               {activeTab === "tasks" && "Tasks"}
               {activeTab === "bugs" && "Bug Reports"}
               {activeTab === "reports" && "Reports"}
+              {activeTab === "guideFaq" && "Guide & FAQ"}
               {activeTab === "settings" && "Settings"}
             </h1>
             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -585,7 +586,7 @@ export default function ManagerDashboard() {
               <Icons.User />
               <span className="font-medium text-slate-700">{user?.name}</span>
               <span className="text-slate-300">·</span>
-              <span className="text-violet-600 font-semibold">
+              <span className="text-blue-600 font-semibold">
                 Project Manager
               </span>
             </div>
@@ -889,6 +890,13 @@ export default function ManagerDashboard() {
               bugs={bugs}
             />
           </KeepAliveTab>
+
+          {/* ── GUIDE & FAQ TAB ─────────────────────────────────────────────── */}
+          {activeTab === "guideFaq" && (
+            <div className="w-full">
+              <RoleGuideFaqTabs initialTab="guide" />
+            </div>
+          )}
 
           {/* ── BUG REPORTS TAB ─────────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "bugs"}>

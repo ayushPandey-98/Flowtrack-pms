@@ -590,7 +590,7 @@ export const azureAuth = async (req, res) => {
       redirectUri: process.env.AZURE_AD_REDIRECT_URI,
     });
 
-    console.log("✅ Redirect URL Generated");
+    // console.log("✅ Redirect URL Generated");
     console.log(authUrl);
 
     return res.redirect(authUrl);

@@ -19,6 +19,7 @@ import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
 import BugReportPage from "./BugReportPage";
 import KeepAliveTab from "../components/KeepAliveTab";
+import RoleGuideFaqTabs from "./RoleGuideFaqTabs";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 const SEVERITY = {
@@ -740,6 +741,7 @@ export default function QADashboard() {
     { id: "sprints", label: "Sprints", Ic: Icons.SprintBoardIcon },
     { id: "bugs", label: "Bug Reports", Ic: Icons.Bug },
     { id: "reports", label: "Reports", Ic: Icons.Reports },
+    { id: "guideFaq", label: "Guide & FAQ", Ic: Icons.Help },
     { id: "settings", label: "Settings", Ic: Icons.Settings },
   ];
 
@@ -871,7 +873,7 @@ export default function QADashboard() {
               {activeTab === "tasks" && "My Tasks"}
               {activeTab === "sprints" && "Sprints"}
               {activeTab === "reports" && "Report"}
-
+              {activeTab === "guideFaq" && "Guide & FAQ"}
               {activeTab === "settings" && "Access & Permissions"}
             </h1>
             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -1485,7 +1487,8 @@ export default function QADashboard() {
 
           {/* ── MY TASKS TAB ───────────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "tasks"}>
-            <div className="max-w-7xl space-y-1">
+            
+            <div className="w-full space-y-4">
               {/* ================================================= */}
               {/* TOP HEADER */}
               {/* ================================================= */}
@@ -1540,7 +1543,7 @@ export default function QADashboard() {
                 </div>
               </div>
               {/* Summary Cards */}
-              <div className="mt-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
                 {[
                   {
                     label: "Total",
@@ -1658,9 +1661,9 @@ export default function QADashboard() {
               {/* ================================================= */}
               {/* FILTER TOOLBAR */}
               {/* ================================================= */}
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2">
+<div className="flex flex-col lg:flex-row lg:items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3">
                 {/* Search */}
-                <div className="relative min-w-[220px] flex-1">
+         <div className="relative w-full lg:flex-1 min-w-0">
                   <input
                     type="text"
                     placeholder="Search task, project, user..."
@@ -1785,8 +1788,8 @@ export default function QADashboard() {
               ) : (
                 /* TABLE */
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[980px] table-fixed">
+                  <div className="w-full overflow-x-auto">
+                <table className="w-full min-w-[1200px]">
                       {/* HEADER */}
                       <thead className="border-b border-slate-200 bg-slate-50">
                         <tr>
@@ -1904,18 +1907,7 @@ export default function QADashboard() {
                                         {task.title}
                                       </p>
 
-                                      {/* Description */}
-                                      {/* {task.description && (
-          <p
-            className="
-              mt-1 break-words whitespace-normal
-              text-[10px] leading-4
-              text-slate-400
-            "
-          >
-            {task.description}
-          </p>
-        )} */}
+
                                     </div>
                                   </div>
                                 </td>
@@ -1981,48 +1973,19 @@ export default function QADashboard() {
                                   </div>
                                 </td>
 
-                                {/* ASSIGNEES */}
-                                {/* <td className="px-2 py-3 align-top">
-                                  <div className="space-y-1">
-                                    {(task.assignees || []).length > 0 ? (
-                                      (task.assignees || [])
-                                        .slice(0, 3)
-                                        .map((a, idx) => (
-                                          <p
-                                            key={idx}
-                                            className="text-[10px] text-slate-700 font-medium truncate"
-                                          >
-                                            {typeof a === "object"
-                                              ? a.name || a.email
-                                              : a}
-                                          </p>
-                                        ))
-                                    ) : (
-                                      <p className="text-[10px] text-slate-400">
-                                        Unassigned
-                                      </p>
-                                    )}
-                                    {(task.assignees || []).length > 3 && (
-                                      <p className="text-[9px] text-slate-400">
-                                        +{(task.assignees || []).length - 3} more
-                                      </p>
-                                    )}
-                                  </div>
-                                </td> */}
+      
 
                                 {/* STATUS */}
-                                <td className="px-2 py-3">
-                                  <div className="scale-[0.92] origin-left">
-                                    <TaskStatusSelect
-                                      value={task.status}
-                                      onChange={(status) =>
-                                        handleUpdateTaskStatus(task._id, status)
-                                      }
-                                      task={task}
-                                      user={user}
-                                    />
-                                  </div>
-                                </td>
+                                <td className="px-3 py-3 min-w-[220px]">
+  <TaskStatusSelect
+    value={task.status}
+    onChange={(status) =>
+      handleUpdateTaskStatus(task._id, status)
+    }
+    task={task}
+    user={user}
+  />
+</td>
 
                                 {/* ACTIONS */}
                                 <td className="px-2 py-3">
@@ -2177,6 +2140,13 @@ export default function QADashboard() {
               bugs={bugs}
             />
           </KeepAliveTab>
+
+          {/* ── GUIDE & FAQ TAB ─────────────────────────────────────────────── */}
+          {activeTab === "guideFaq" && (
+            <div className="w-full">
+              <RoleGuideFaqTabs initialTab="guide" />
+            </div>
+          )}
 
           {/* ── ACCESS & SETTINGS ──────────────────────────────────────── */}
           {activeTab === "settings" && (

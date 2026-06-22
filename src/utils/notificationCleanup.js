@@ -2,12 +2,12 @@ import Notification from "../models/notificationModel.js";
 import NotificationHistory from "../models/notificationHistoryModel.js";
 
 /**
- * Archives notifications older than 7 days into NotificationHistory,
+ * Archives notifications older than 5 days into NotificationHistory,
  * then deletes them from Notification.
  */
 export const cleanupOldNotifications = async () => {
   try {
-    const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
 
     // Fetch old notifications first so we can archive them.
     const oldNotifications = await Notification.find({

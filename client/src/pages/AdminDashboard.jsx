@@ -18,6 +18,7 @@ import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
 import BugReportPage from "./BugReportPage";
 import KeepAliveTab from "../components/KeepAliveTab";
+import RoleGuideFaq from "./RoleGuideFaq";
 
 import {
   getActivityClass,
@@ -271,6 +272,7 @@ export default function AdminDashboard() {
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: Icons.Dashboard },
+
     { id: "projects", label: "Projects", icon: Icons.Projects },
     { id: "tasks", label: "Tasks", icon: Icons.Tasks },
 
@@ -280,6 +282,7 @@ export default function AdminDashboard() {
 
     { id: "reports", label: "Reports", icon: Icons.Reports },
     { id: "employees", label: "Users", icon: Icons.Employees },
+    { id: "guideFaq", label: "Guide & FAQ", icon: Icons.Help },
     { id: "settings", label: "Settings", icon: Icons.Settings },
   ];
 
@@ -376,7 +379,9 @@ export default function AdminDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                {item.icon()}
+                <span className="shrink-0 text-slate-300 group-hover:text-white">
+                  <item.icon />
+                </span>
 
                 {sidebarOpen && (
                   <span className="text-xs font-medium">{label}</span>
@@ -422,6 +427,7 @@ export default function AdminDashboard() {
               {activeTab === "notifications" && "Notifications"}
               {activeTab === "employees" && "Employees"}
               {activeTab === "reports" && "Reports"}
+              {activeTab === "guideFaq" && "Guide & FAQ"}
               {activeTab === "settings" && "Settings"}
             </h1>
 
@@ -1416,53 +1422,56 @@ export default function AdminDashboard() {
                     </p>
                     <div className="flex items-center gap-2">
                       {unreadCount > 0 && (
-                 <button
-  onClick={() => {
-    toast.warning(
-      `Clear ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}?`,
-      {
-        duration: 6000,
+                        <button
+                          onClick={() => {
+                            toast.warning(
+                              `Clear ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}?`,
+                              {
+                                duration: 6000,
 
-        action: {
-          label: "Clear",
-          onClick: async () => {
-            try {
-              await clearAll();
+                                action: {
+                                  label: "Clear",
+                                  onClick: async () => {
+                                    try {
+                                      await clearAll();
 
-              toast.success("Notifications cleared successfully");
-            } catch (err) {
-              toast.error("Failed to clear notifications");
-            }
-          },
-        },
+                                      toast.success(
+                                        "Notifications cleared successfully",
+                                      );
+                                    } catch (err) {
+                                      toast.error(
+                                        "Failed to clear notifications",
+                                      );
+                                    }
+                                  },
+                                },
 
-        cancel: {
-          label: "Cancel",
-          onClick: () => {},
-        },
-      },
-    );
-  }}
-  className="flex items-center gap-1 text-[11px] font-semibold text-red-500 hover:text-red-700 transition"
->
-  <svg
-    width="11"
-    height="11"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <polyline points="3 6 5 6 21 6" />
-    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-    <path d="M10 11v6" />
-    <path d="M14 11v6" />
-  </svg>
-
-  Clear {unreadCount} unread
-</button>
+                                cancel: {
+                                  label: "Cancel",
+                                  onClick: () => {},
+                                },
+                              },
+                            );
+                          }}
+                          className="flex items-center gap-1 text-[11px] font-semibold text-red-500 hover:text-red-700 transition"
+                        >
+                          <svg
+                            width="11"
+                            height="11"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                          </svg>
+                          Clear {unreadCount} unread
+                        </button>
                       )}
                     </div>
                   </div>
@@ -1505,6 +1514,13 @@ export default function AdminDashboard() {
           <KeepAliveTab active={activeTab === "bugs"}>
             <BugReportPage />
           </KeepAliveTab>
+
+          {/* Guide & FAQ */}
+          {activeTab === "guideFaq" && (
+            <div className="w-full">
+              <RoleGuideFaq />
+            </div>
+          )}
 
           {/* ── SETTINGS ───────────────────────────────────────────────── */}
           {activeTab === "settings" && (
