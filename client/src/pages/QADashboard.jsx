@@ -1543,7 +1543,7 @@ export default function QADashboard() {
                 </div>
               </div>
               {/* Summary Cards */}
-          <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 xl:grid-cols-5 gap-3">
                 {[
                   {
                     label: "Total",

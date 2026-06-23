@@ -1214,7 +1214,7 @@ export default function DeveloperDashboard() {
                     ) : (
                       <>
                         {/* Summary */}
-<div className="mb-5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+<div className="mb-5 grid grid-cols-5 md:grid-cols-5 xl:grid-cols-5 gap-3">
                           {[
                             {
                               label: "Total",

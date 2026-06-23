@@ -25,7 +25,10 @@ export const AuthProvider = ({ children }) => {
 
     if (currentUserStr && currentToken === authToken) {
       try {
-        if (JSON.stringify(JSON.parse(currentUserStr)) === JSON.stringify(userData)) {
+        if (
+          JSON.stringify(JSON.parse(currentUserStr)) ===
+          JSON.stringify(userData)
+        ) {
           console.log("Login: Already authenticated, skipping");
           return;
         }
@@ -105,7 +108,43 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, [login]);
 
+  // Refresh user role/details without requiring logout/login
+  const refreshUser = useCallback(async () => {
+    try {
+      const tokenToUse = localStorage.getItem("token");
+      if (!tokenToUse) return;
+
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/users/me`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${tokenToUse}`,
+        },
+      });
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+      const freshUser = data?.user;
+      if (!freshUser) return;
+
+      setUser(freshUser);
+      localStorage.setItem("user", JSON.stringify(freshUser));
+
+      return freshUser;
+    } catch {
+      return;
+    }
+  }, []);
+
+  // After restoring token/user, refresh user from DB so role changes are reflected
   useEffect(() => {
+    if (!token || !user) return;
+    refreshUser();
+  }, [token, user, refreshUser]);
+
+  useEffect(() => {
+
+
     if (!token) {
       if (socketRef.current) {
         socketRef.current.disconnect();
@@ -139,6 +178,8 @@ export const AuthProvider = ({ children }) => {
     setError(null);
   };
 
+
+
   const setAuthError = (errorMsg) => {
     setError(errorMsg);
   };
@@ -164,12 +205,23 @@ export const AuthProvider = ({ children }) => {
       error,
       login,
       logout,
+      refreshUser,
       setAuthError,
       isAuthenticated,
       hasRole,
       socket,
     }),
-    [user, token, loading, error, login, isAuthenticated, hasRole, socket],
+    [
+      user,
+      token,
+      loading,
+      error,
+      login,
+      refreshUser,
+      isAuthenticated,
+      hasRole,
+      socket,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
