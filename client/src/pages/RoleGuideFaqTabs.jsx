@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { getRoleKeyFromUser } from "../data/roleSettingsConfig";
 import { ROLE_GUIDE_FAQ } from "../data/roleGuideFaq";
+import { getUserIssuesForAdmin } from "../services/api";
+import { toast } from "sonner";
 
 // ── Role accent tokens ────────────────────────────────────────────────────────
 const ROLE_ACCENTS = {
@@ -248,6 +250,50 @@ export default function RoleGuideFaqTabs({ initialTab = "guide" }) {
   const [tab, setTab] = useState(initialTab);
   const [query, setQuery] = useState("");
 
+  const [issuesLoading, setIssuesLoading] = useState(false);
+  const [issues, setIssues] = useState([]);
+  const [showAdminIssues, setShowAdminIssues] = useState(false);
+
+  useEffect(() => {
+    const isAdmin = user?.role?.toString()?.toUpperCase?.() === "ADMIN";
+    if (!isAdmin) return;
+    if (tab !== "submitted") return;
+
+    // Fetch once per mount/tab open to avoid looping.
+    // (We only fetch if issues are still empty and we're not already loading.)
+    if (issues.length !== 0) return;
+    if (issuesLoading) return;
+
+    let cancelled = false;
+    setIssuesLoading(true);
+
+    getUserIssuesForAdmin()
+      .then((res) => {
+        if (cancelled) return;
+        setIssues(res?.data?.data || res?.data || []);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        // Surface API error clearly for easier debugging
+        const msg =
+          e?.response?.data?.message ||
+          e?.response?.data?.data?.message ||
+          e?.message ||
+          "Failed to load submitted issues for admin";
+        toast.error(msg);
+        // eslint-disable-next-line no-console
+        console.error("getUserIssuesForAdmin failed:", e);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setIssuesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, user?.role]);
+
   const filteredFaq = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
@@ -267,69 +313,75 @@ export default function RoleGuideFaqTabs({ initialTab = "guide" }) {
   return (
     <div className="w-full max-w-8xl mx-auto px-3 sm:px-4 lg:px-0">
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        {/* ── Header ── */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/70">
-          <div className="flex items-center gap-3">
-            {/* Role-colored icon */}
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${accent.num}`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="w-[18px] h-[18px] text-white"
-              >
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="9"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                />
-                <path
-                  d="M9.5 9.3a2.5 2.5 0 1 1 3.7 2.2c-.7.4-1.2.9-1.2 1.8"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                />
-                <circle cx="12" cy="16.7" r="0.9" fill="currentColor" />
-              </svg>
-            </div>
-
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 leading-tight">
-                Guide &amp; FAQ
-              </h2>
-              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${accent.chip}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} />
-                  {roleLabel}
-                </span>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">
-                  Everything for your role
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <TabBar
-            tabs={[
-              { id: "guide", label: "Guide", count: guide.length },
-              { id: "faq", label: "FAQ", count: faq.length },
-            ]}
-            active={tab}
-            onChange={(t) => {
-              setTab(t);
-              setQuery("");
-            }}
-            accent={accent}
-          />
-        </div>
-
         {/* ── Body ── */}
         <div className="p-4 sm:p-6">
+          {/* Admin Submitted Issues tab */}
+          {tab === "submitted" &&
+            user?.role?.toString()?.toUpperCase?.() === "ADMIN" && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-[13px] font-bold text-slate-700">
+                    Submitted Issues
+                  </p>
+                  <div className="text-[11px] text-slate-400">
+                    All submitted issues
+                  </div>
+                </div>
+
+                {issuesLoading && issues.length === 0 ? (
+                  <EmptyState
+                    title="Loading..."
+                    subtitle="Fetching submitted issues."
+                  />
+                ) : issues?.length === 0 ? (
+                  <EmptyState
+                    title="No submitted issues"
+                    subtitle="No users have submitted issues yet."
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    {issues.map((it) => (
+                      <div
+                        key={it._id}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-slate-300 transition"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-bold text-slate-800 truncate">
+                              {it.message || "(No message)"}
+                            </p>
+                            <p className="text-[11.5px] text-slate-500 mt-1">
+                              Submitted by:{" "}
+                              {it.submittedBy?.name ||
+                                it.submittedBy?.email ||
+                                "Unknown"}
+                            </p>
+                            <p className="text-[11px] text-slate-400 mt-1">
+                              {it.createdAt
+                                ? new Date(it.createdAt).toLocaleString(
+                                    "en-US",
+                                    {
+                                      month: "short",
+                                      day: "numeric",
+                                      year: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    },
+                                  )
+                                : ""}
+                            </p>
+                          </div>
+                          <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold border border-slate-200 bg-slate-50 text-slate-600">
+                            {it.status || "OPEN"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
           {/* Guide tab */}
           {tab === "guide" && (
             <section>

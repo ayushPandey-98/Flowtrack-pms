@@ -110,6 +110,9 @@ export const AuthProvider = ({ children }) => {
 
   // Refresh user role/details without requiring logout/login
   const refreshUser = useCallback(async () => {
+    // Allows other parts of the app (Admin role edit) to force-refresh the logged-in user
+    // without requiring signout/signin.
+
     try {
       const tokenToUse = localStorage.getItem("token");
       if (!tokenToUse) return;
@@ -138,13 +141,38 @@ export const AuthProvider = ({ children }) => {
 
   // After restoring token/user, refresh user from DB so role changes are reflected
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token) return;
     refreshUser();
-  }, [token, user, refreshUser]);
+  }, [token]);
+
+  // Listen for admin-triggered role updates so dashboard updates instantly
+  useEffect(() => {
+    const onRoleChanged = async (e) => {
+      try {
+        // If event includes target id, only refresh when it matches
+        const targetUserId = e?.detail?.userId;
+        const currentUserId = user?._id || user?.id;
+
+        if (
+          targetUserId &&
+          currentUserId &&
+          String(targetUserId) !== String(currentUserId)
+        ) {
+          return;
+        }
+
+        await refreshUser();
+      } catch {
+        // ignore
+      }
+    };
+
+    window.addEventListener("flowtrack:user-role-changed", onRoleChanged);
+    return () =>
+      window.removeEventListener("flowtrack:user-role-changed", onRoleChanged);
+  }, [refreshUser, user?._id, user?.id]);
 
   useEffect(() => {
-
-
     if (!token) {
       if (socketRef.current) {
         socketRef.current.disconnect();
@@ -177,8 +205,6 @@ export const AuthProvider = ({ children }) => {
     localStorage.clear();
     setError(null);
   };
-
-
 
   const setAuthError = (errorMsg) => {
     setError(errorMsg);

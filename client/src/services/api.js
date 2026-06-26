@@ -158,6 +158,22 @@ export const getSprintComments = (id) => API.get(`/sprints/${id}/comments`);
 export const addSprintComment = (id, text) =>
   API.post(`/sprints/${id}/comments`, { text });
 
+// Story API functions
+export const getStoriesBySprint = (sprintId) =>
+  API.get(`/stories?sprintId=${sprintId}`);
+
+export const createStory = (data) => API.post(`/stories`, data);
+
+export const updateStory = (id, data) => API.put(`/stories/${id}`, data);
+
+export const deleteStory = (id) => API.delete(`/stories/${id}`);
+
+// Story comments
+export const getStoryComments = (id) => API.get(`/stories/${id}/comments`);
+
+export const addStoryComment = (id, text) => API.post(`/stories/${id}/comments`, { text });
+
+
 // User Management API functions
 export const getRejectedUsers = () => API.get("/auth/rejected-users");
 export const getEditedUsers = () => API.get("/auth/edited-users");
@@ -173,3 +189,27 @@ export const getMicrosoftLoginErrors = () =>
 
 // Notification API
 export { notificationAPI } from "./notificationApi.js";
+
+// User issues (Guide & FAQ submit)
+// Submit user issue (backend expects { message })
+// Accepts either a plain string or { title, description } for backward compatibility.
+export const submitUserIssue = (payload) => {
+  const body =
+    typeof payload === "string"
+      ? { message: payload }
+      : {
+          message:
+            payload?.description || payload?.title
+              ? `${payload?.title || ""}`.trim() && payload?.description
+                ? `${payload.title.trim()}: ${payload.description.trim()}`
+                : payload?.description?.trim() || payload?.title?.trim()
+              : "",
+        };
+
+  // If both title & description are empty, backend will return 400.
+  return API.post("/user-issues", body);
+};
+
+
+export const getUserIssuesForAdmin = () => API.get("/user-issues");
+

@@ -20,7 +20,7 @@ import {
   BugDetailModal,
 } from "../components/BugComponents";
 import Icons from "../components/Icons";
-import RoleGuideFaqTabs from "./RoleGuideFaqTabs";
+import RoleGuideFaq from "./RoleGuideFaq";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ value, total, label }) {
@@ -525,8 +525,16 @@ export default function ManagerDashboard() {
               >
                 <Ic />
 
-                {sidebarOpen && (
-                  <span className="text-xs font-medium">{label}</span>
+               {sidebarOpen && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium">{label}</span>
+
+                    {id === "guideFaq" && (
+                      <span className="px-1.5 py-0.5 relative bottom-2 rounded-full bg-red-500 text-white text-[8px] font-bold uppercase leading-none">
+                        NEW
+                      </span>
+                    )}
+                  </div>
                 )}
               </button>
             );
@@ -596,9 +604,9 @@ export default function ManagerDashboard() {
         <main className="flex-1 p-6 overflow-auto">
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
           {activeTab === "dashboard" && (
-            <div className="space-y-5 max-w-5xl">
+          <div className="space-y-5 w-full max-w-7xl mx-auto">
               {/* Metric cards with bugs */}
-              <div className="grid grid-cols-4 gap-4">
+         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
                   {
                     label: "Total Tasks",
@@ -659,12 +667,12 @@ export default function ManagerDashboard() {
               </div>
 
               {/* Charts row */}
-              <div className="grid grid-cols-3 gap-4">
+           <div className="grid grid-cols-1 lg:grid-cols-3   2xl:grid-cols-3 gap-4">
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                   <p className="text-xs font-bold text-slate-700 mb-3">
                     Completion Rate
                   </p>
-                  <div className="flex items-center gap-4">
+               <div className="flex flex-col sm:flex-row items-center gap-5">   
                     <DonutChart
                       value={m.completedTasks}
                       total={m.totalTasks}
@@ -778,7 +786,7 @@ export default function ManagerDashboard() {
 
               {/* Project health table */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <p className="text-xs font-bold text-slate-700">
                     Project Health
                   </p>
@@ -802,7 +810,7 @@ export default function ManagerDashboard() {
                     {projects.slice(0, 5).map((p) => (
                       <div
                         key={p._id}
-                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50 transition gap-4"
+className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50 transition"
                       >
                         <div className="flex items-center gap-2.5 flex-1 min-w-0">
                           <div
@@ -820,7 +828,7 @@ export default function ManagerDashboard() {
                             {p.name}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2">  
                           <Badge
                             label={p.status}
                             variant={
@@ -850,7 +858,7 @@ export default function ManagerDashboard() {
 
               {/* Overdue alert */}
               {m.overdueTasks > 0 && (
-                <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+       <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
                   <div className="text-red-500 shrink-0">
                     <Icons.Alert />
                   </div>
@@ -862,7 +870,7 @@ export default function ManagerDashboard() {
                   </p>
                   <button
                     onClick={() => setActiveTab("tasks")}
-                    className="ml-auto text-[11px] text-red-600 font-semibold hover:underline shrink-0"
+             className="sm:ml-auto text-[11px] text-red-600 font-semibold hover:underline"
                   >
                     View Tasks →
                   </button>
@@ -894,7 +902,7 @@ export default function ManagerDashboard() {
           {/* ── GUIDE & FAQ TAB ─────────────────────────────────────────────── */}
           {activeTab === "guideFaq" && (
             <div className="w-full">
-              <RoleGuideFaqTabs initialTab="guide" />
+              <RoleGuideFaq initialTab="guide" />
             </div>
           )}
 

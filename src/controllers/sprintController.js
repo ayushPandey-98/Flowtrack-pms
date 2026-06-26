@@ -1,5 +1,7 @@
 import Sprint from "../models/sprintModel.js";
 import Project from "../models/projectModel.js";
+import Story from "../models/storyModel.js";
+
 
 // CREATE SPRINT (Only Admin and Project Manager)
 export const createSprint = async (req, res) => {
@@ -179,7 +181,9 @@ export const getSprints = async (req, res) => {
 };
 
 // GET SPRINT BY ID
+
 export const getSprintById = async (req, res) => {
+
   try {
     const { id } = req.params;
 
@@ -213,10 +217,17 @@ export const getSprintById = async (req, res) => {
       }
     }
 
+    const totalStoryPointsAgg = await Story.aggregate([
+      { $match: { sprintId: sprint._id } },
+      { $group: { _id: "$sprintId", total: { $sum: "$storyPoints" } } },
+    ]);
+
+    const totalStoryPoints = totalStoryPointsAgg?.[0]?.total || 0;
+
     res.status(200).json({
       success: true,
       message: "Sprint retrieved successfully",
-      sprint,
+      sprint: { ...sprint.toObject(), totalStoryPoints },
     });
   } catch (error) {
     console.error("SPRINT GET BY ID ERROR:", error.message);
@@ -226,6 +237,7 @@ export const getSprintById = async (req, res) => {
     });
   }
 };
+
 
 // UPDATE SPRINT (Only Admin and Project Manager)
 export const updateSprint = async (req, res) => {

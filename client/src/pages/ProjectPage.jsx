@@ -246,8 +246,7 @@ export default function ProjectsPage({ onRefresh }) {
   const [mutationVersion, setMutationVersion] = useState(0);
   const canCreate = user?.role === "ADMIN" || user?.role === "PM";
   const canClone = canCreate;
-  const refreshProjects = (force = false) =>
-    dispatch(fetchProjects({ force }));
+  const refreshProjects = (force = false) => dispatch(fetchProjects({ force }));
 
   useEffect(() => {
     dispatch(fetchProjects({ force: mutationVersion > 0 }));
@@ -324,10 +323,10 @@ export default function ProjectsPage({ onRefresh }) {
   return (
     <div
       style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-      className="max-w-6xl"
+      className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6"
     >
       {/* Page header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
         <div>
           <h2 className="text-base font-bold text-slate-800">All Projects</h2>
           <p className="text-[11px] text-slate-400 mt-0.5">
@@ -405,48 +404,47 @@ export default function ProjectsPage({ onRefresh }) {
                   <option>Completed</option>
                 </select>
               </Field>
-{/* Priority + Dates Row */}
-{/* <div className="grid  grid-cols-3 gap-4"> */}
-  <div className="grid grid-cols-3 gap-4 md:col-span-2">
-  {/* Priority */}
-  <Field label="Priority">
-    <select
-      className={inputCls}
-      value={form.priority}
-      onChange={(e) =>
-        setForm({ ...form, priority: e.target.value })
-      }
-    >
-      <option>Low</option>
-      <option>Medium</option>
-      <option>High</option>
-    </select>
-  </Field>
 
-  {/* Start Date */}
-  <Field label="Start Date" error={errors.startDate}>
-    <input
-      type="date"
-      className={inputCls}
-      value={form.startDate}
-      onChange={(e) =>
-        setForm({ ...form, startDate: e.target.value })
-      }
-    />
-  </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:col-span-2">
+                {/* Priority */}
+                <Field label="Priority">
+                  <select
+                    className={inputCls}
+                    value={form.priority}
+                    onChange={(e) =>
+                      setForm({ ...form, priority: e.target.value })
+                    }
+                  >
+                    <option>Low</option>
+                    <option>Medium</option>
+                    <option>High</option>
+                  </select>
+                </Field>
 
-  {/* End Date */}
-  <Field label="End Date" error={errors.endDate}>
-    <input
-      type="date"
-      className={inputCls}
-      value={form.endDate}
-      onChange={(e) =>
-        setForm({ ...form, endDate: e.target.value })
-      }
-    />
-  </Field>
-</div>
+                {/* Start Date */}
+                <Field label="Start Date" error={errors.startDate}>
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={form.startDate}
+                    onChange={(e) =>
+                      setForm({ ...form, startDate: e.target.value })
+                    }
+                  />
+                </Field>
+
+                {/* End Date */}
+                <Field label="End Date" error={errors.endDate}>
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={form.endDate}
+                    onChange={(e) =>
+                      setForm({ ...form, endDate: e.target.value })
+                    }
+                  />
+                </Field>
+              </div>
               {/* Description */}
               <div className="md:col-span-2">
                 <Field label="Description" error={errors.description}>

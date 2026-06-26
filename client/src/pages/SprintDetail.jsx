@@ -1,7 +1,13 @@
 import { useState, useEffect } from "react";
-import { API, getSprintComments, addSprintComment } from "../services/api";
+import {
+  API,
+  getSprintComments,
+  addSprintComment,
+  getStoriesBySprint,
+} from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Icons from "../components/Icons";
+import StoriesTab from "../components/Stories/StoriesTab";
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
@@ -64,21 +70,26 @@ const inputCls =
 // ── Stat card ─────────────────────────────────────────────────────────────────
 function StatCard({ label, value, sub, iconColor, iconBg, icon }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-          {label}
-        </span>
+    <div className="bg-white rounded-xl border border-slate-200 px-3 py-2.5 shadow-sm hover:shadow-md transition">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] uppercase font-semibold tracking-wider text-slate-400">
+            {label}
+          </p>
+
+          <p className="text-[18px] font-bold text-slate-900 leading-none mt-1">
+            {value}
+          </p>
+
+          {sub && <p className="text-[10px] text-slate-400 mt-1">{sub}</p>}
+        </div>
+
         <div
-          className={`w-6 h-6 rounded-md flex items-center justify-center ${iconBg} ${iconColor}`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconBg} ${iconColor}`}
         >
           {icon}
         </div>
       </div>
-      <p className="text-[22px] font-bold text-slate-800 leading-none">
-        {value}
-      </p>
-      {sub && <p className="text-[11px] text-slate-400 mt-1">{sub}</p>}
     </div>
   );
 }
@@ -102,6 +113,9 @@ export default function SprintDetail({
   const [newComment, setNewComment] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(false);
+
+  const [storiesCount, setStoriesCount] = useState(0);
+  const [storiesLoading, setStoriesLoading] = useState(false);
 
   const [form, setForm] = useState({
     name: initialSprint?.name || "",
@@ -173,6 +187,25 @@ export default function SprintDetail({
     fetchComments();
   }, [sprint?._id]);
 
+  useEffect(() => {
+    const fetchStoriesCount = async () => {
+      if (!sprint?._id) return;
+      try {
+        setStoriesLoading(true);
+        const res = await getStoriesBySprint(sprint._id);
+        const list = res?.data?.data || res?.data || [];
+        setStoriesCount(Array.isArray(list) ? list.length : 0);
+      } catch (err) {
+        console.error("Failed to load stories count:", err);
+        setStoriesCount(0);
+      } finally {
+        setStoriesLoading(false);
+      }
+    };
+
+    fetchStoriesCount();
+  }, [sprint?._id]);
+
   const handleAddComment = async () => {
     if (!newComment.trim() || !sprint?._id) return;
     try {
@@ -225,35 +258,37 @@ export default function SprintDetail({
 
   const tabs = [
     { key: "overview", label: "Overview" },
+    { key: "stories", label: `Stories ` },
     { key: "comments", label: `Comments (${comments.length})` },
   ];
 
   return (
-    <div className="w-full max-w-4xl space-y-4">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-2 space-y-2">
       {/* ── Top nav bar ── */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-800 transition font-medium"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-[12px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="15"
-            height="15"
+            width="14"
+            height="14"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          Back to Sprints
+
+          <span>Back</span>
         </button>
 
         {canEdit && !isEditing && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => {
                 setIsEditing(true);
@@ -303,7 +338,7 @@ export default function SprintDetail({
           </div>
         )}
         {isEditing && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => {
                 setIsEditing(false);
@@ -378,8 +413,8 @@ export default function SprintDetail({
         {/* Colored top strip */}
         <div className="h-1.5 w-full" style={{ backgroundColor: statusDot }} />
 
-        <div className="px-5 py-4">
-          <div className="flex items-start justify-between gap-4">
+        <div className="px-5 py-2">
+          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="flex-1 min-w-0">
               {isEditing ? (
                 <Field error={errors.name}>
@@ -398,7 +433,7 @@ export default function SprintDetail({
                 </h1>
               )}
               {project && !isEditing && (
-                <div className="flex items-center gap-1.5 mt-1">
+                <div className="flex items-center gap-1.5 mt-0">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="11"
@@ -420,16 +455,16 @@ export default function SprintDetail({
             </div>
 
             {/* Status selector */}
-            <div className="shrink-0">
+            <div className="shrink-0 flex items-center">
               {isEditing ? (
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
+                  className="h-8 min-w-[110px] px-2.5 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
                 >
-                  <option value="Planning">Planning</option>
+                  <option value="Planning"> Planning</option>
                   <option value="Active">Active</option>
-                  <option value="Completed">Completed</option>
+                  <option value="Completed"> Completed</option>
                 </select>
               ) : (
                 <select
@@ -448,7 +483,6 @@ export default function SprintDetail({
                       setSprint(res.data.sprint);
 
                       setSuccessMsg("Status updated!");
-
                       setTimeout(() => setSuccessMsg(""), 2000);
                     } catch (err) {
                       alert(
@@ -459,7 +493,7 @@ export default function SprintDetail({
                       setSubmitting(false);
                     }
                   }}
-                  className={`h-8 px-2.5 rounded-lg border text-[12.5px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition ${
+                  className={`h-8 min-w-[110px] px-2.5 rounded-lg border text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition ${
                     canEdit ? "cursor-pointer" : "cursor-not-allowed opacity-60"
                   } ${
                     sprint.status === "Active"
@@ -469,28 +503,48 @@ export default function SprintDetail({
                         : "bg-amber-50 border-amber-200 text-amber-700"
                   }`}
                 >
-                  <option value="Planning">Planning</option>
-
+                  <option value="Planning"> Planning</option>
                   <option value="Active">Active</option>
-
                   <option value="Completed">Completed</option>
                 </select>
               )}
             </div>
           </div>
 
-          {/* Progress bar */}
+          {/* Progress */}
           {!isEditing && (
-            <div className="mt-4">
-              <div className="flex justify-between items-center mb-1.5">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                  Timeline Progress
-                </span>
-                <span className="text-[10.5px] font-bold text-slate-600">
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Progress
+                  </span>
+
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                      isDone
+                        ? "bg-emerald-50 text-emerald-600"
+                        : isOverdue
+                          ? "bg-red-50 text-red-600"
+                          : daysLeft <= 7
+                            ? "bg-amber-50 text-amber-600"
+                            : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {isDone
+                      ? "Completed"
+                      : isOverdue
+                        ? `${Math.abs(daysLeft)}d overdue`
+                        : `${daysLeft}d left`}
+                  </span>
+                </div>
+
+                <span className="text-[11px] font-bold text-slate-700">
                   {isDone ? "100" : progress}%
                 </span>
               </div>
-              <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-700"
                   style={{
@@ -503,28 +557,10 @@ export default function SprintDetail({
                   }}
                 />
               </div>
-              <div className="flex justify-between items-center mt-1.5">
-                <span className="text-[10.5px] text-slate-400">
-                  {startDate}
-                </span>
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    isDone
-                      ? "bg-emerald-50 text-emerald-600"
-                      : isOverdue
-                        ? "bg-red-50 text-red-600"
-                        : daysLeft <= 7
-                          ? "bg-amber-50 text-amber-600"
-                          : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {isDone
-                    ? "✓ Completed"
-                    : isOverdue
-                      ? `${Math.abs(daysLeft)}d overdue`
-                      : `${daysLeft}d left`}
-                </span>
-                <span className="text-[10.5px] text-slate-400">{endDate}</span>
+
+              <div className="flex justify-between mt-1">
+                <span className="text-[10px] text-slate-400">{startDate}</span>
+                <span className="text-[10px] text-slate-400">{endDate}</span>
               </div>
             </div>
           )}
@@ -533,7 +569,7 @@ export default function SprintDetail({
 
       {/* ── Stat cards ── */}
       {!isEditing && (
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-5 xl:grid-cols-5 gap-2">
           <StatCard
             label="Duration"
             value={`${totalDays}d`}
@@ -628,6 +664,31 @@ export default function SprintDetail({
             }
           />
           <StatCard
+            label="Stories"
+            value={storiesCount}
+            sub="total stories"
+            iconBg="bg-indigo-50"
+            iconColor="text-indigo-500"
+            icon={
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <line x1="8" y1="8" x2="16" y2="8" />
+                <line x1="8" y1="12" x2="16" y2="12" />
+                <line x1="8" y1="16" x2="13" y2="16" />
+              </svg>
+            }
+          />
+          <StatCard
             label="Comments"
             value={comments.length}
             sub="total notes"
@@ -654,7 +715,7 @@ export default function SprintDetail({
 
       {/* ── Tabs ── */}
       {!isEditing && (
-        <div className="flex gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+        <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg w-full sm:w-fit overflow-x-auto">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -665,178 +726,204 @@ export default function SprintDetail({
                   : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              {t.label}
+              <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span>{t.label}</span>
+
+                {t.key === "stories" && (
+                  <span className="bg-red-500 text-white text-[8px] font-bold px-1.5 py-[1px] rounded-full leading-none">
+                    NEW
+                  </span>
+                )}
+              </div>
             </button>
           ))}
         </div>
       )}
-
       {/* ── Main panel ── */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         {/* OVERVIEW TAB */}
         {(activeTab === "overview" || isEditing) && (
-          <div className="divide-y divide-slate-100">
-            {/* Goal */}
-            <div className="px-5 py-4">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Sprint Goal
-              </p>
-              {isEditing ? (
-                <Field error={errors.goal}>
-                  <textarea
-                    rows="3"
-                    value={form.goal}
-                    onChange={(e) => setForm({ ...form, goal: e.target.value })}
-                    placeholder="What should this sprint achieve?"
-                    className={`${inputCls} resize-none`}
-                  />
-                </Field>
-              ) : (
-                <p className="text-[13px] text-slate-700 leading-relaxed">
-                  {sprint.goal || (
-                    <span className="italic text-slate-300">
-                      No goal defined for this sprint.
-                    </span>
-                  )}
-                </p>
-              )}
-            </div>
+          <div className="p-4 sm:p-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Goal Card */}
+              <div className="lg:col-span-2 bg-slate-50 border border-slate-100 rounded-xl p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <h3 className="text-[13px] font-bold text-slate-800">
+                    Sprint Goal
+                  </h3>
+                </div>
 
-            {/* Dates */}
-            <div className="px-5 py-4">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
-                Timeline
-              </p>
-              {isEditing ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Start Date" error={errors.startDate}>
-                    <input
-                      type="date"
-                      value={form.startDate}
-                      min={
-                        project?.startDate
-                          ? project.startDate.split("T")[0]
-                          : ""
-                      }
+                {isEditing ? (
+                  <Field error={errors.goal}>
+                    <textarea
+                      rows="4"
+                      value={form.goal}
                       onChange={(e) =>
-                        setForm({ ...form, startDate: e.target.value })
+                        setForm({ ...form, goal: e.target.value })
                       }
-                      className={inputCls}
+                      placeholder="What should this sprint achieve?"
+                      className={`${inputCls} resize-none`}
                     />
-                    {project?.startDate && (
-                      <p className="text-[10.5px] text-slate-400 mt-1">
-                        Project start:{" "}
-                        {new Date(project.startDate).toLocaleDateString(
+                  </Field>
+                ) : (
+                  <p className="text-[13px] text-slate-700 leading-relaxed">
+                    {sprint.goal || (
+                      <span className="italic text-slate-400">
+                        No goal defined for this sprint.
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              {/* Timeline Card */}
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <h3 className="text-[13px] font-bold text-slate-800">
+                    Timeline
+                  </h3>
+                </div>
+
+                {isEditing ? (
+                  <div className="space-y-3">
+                    <Field label="Start Date" error={errors.startDate}>
+                      <input
+                        type="date"
+                        value={form.startDate}
+                        min={
+                          project?.startDate
+                            ? project.startDate.split("T")[0]
+                            : ""
+                        }
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            startDate: e.target.value,
+                          })
+                        }
+                        className={inputCls}
+                      />
+                    </Field>
+
+                    <Field label="End Date" error={errors.endDate}>
+                      <input
+                        type="date"
+                        value={form.endDate}
+                        min={form.startDate}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            endDate: e.target.value,
+                          })
+                        }
+                        className={inputCls}
+                      />
+                    </Field>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-[10px] uppercase font-semibold text-slate-400">
+                        Start
+                      </p>
+                      <p className="text-[13px] font-semibold text-slate-800">
+                        {startDate}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] uppercase font-semibold text-slate-400">
+                        End
+                      </p>
+                      <p className="text-[13px] font-semibold text-slate-800">
+                        {endDate}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] uppercase font-semibold text-slate-400">
+                        Duration
+                      </p>
+                      <p className="text-[13px] font-semibold text-slate-800">
+                        {totalDays} Days
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Details Card */}
+              {!isEditing && (
+                <div className="lg:col-span-3 bg-slate-50 border border-slate-100 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-4">
+                    <h3 className="text-[13px] font-bold text-slate-800">
+                      Sprint Information
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <p className="text-[10px] uppercase font-semibold text-slate-400 mb-1">
+                        Created By
+                      </p>
+
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center text-[10px] font-bold text-white">
+                          {sprint.createdBy?.name?.charAt(0)?.toUpperCase() ||
+                            "U"}
+                        </div>
+
+                        <span className="text-[13px] font-semibold text-slate-800">
+                          {sprint.createdBy?.name || "Unknown"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] uppercase font-semibold text-slate-400 mb-1">
+                        Created On
+                      </p>
+
+                      <p className="text-[13px] font-semibold text-slate-800">
+                        {new Date(sprint.createdAt).toLocaleDateString(
                           "en-US",
-                          { month: "short", day: "numeric", year: "numeric" },
+                          {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          },
                         )}
                       </p>
-                    )}
-                  </Field>
-                  <Field label="End Date" error={errors.endDate}>
-                    <input
-                      type="date"
-                      value={form.endDate}
-                      min={form.startDate}
-                      onChange={(e) =>
-                        setForm({ ...form, endDate: e.target.value })
-                      }
-                      className={inputCls}
-                    />
-                  </Field>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
-                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-1">
-                      Start
-                    </p>
-                    <p className="text-[13px] font-bold text-slate-800">
-                      {startDate}
-                    </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] uppercase font-semibold text-slate-400 mb-1">
+                        Project
+                      </p>
+
+                      <p className="text-[13px] font-semibold text-slate-800">
+                        {project?.name || "—"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
-                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-1">
-                      End
-                    </p>
-                    <p className="text-[13px] font-bold text-slate-800">
-                      {endDate}
-                    </p>
+                </div>
+              )}
+
+              {isEditing && errors.submit && (
+                <div className="lg:col-span-3">
+                  <div className="bg-red-50 border border-red-200 text-red-600 rounded-xl px-3 py-2 text-[12px] font-medium">
+                    {errors.submit}
                   </div>
                 </div>
               )}
             </div>
+          </div>
+        )}
 
-            {/* Edit errors */}
-            {isEditing && errors.submit && (
-              <div className="px-5 py-3">
-                <p className="text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 flex items-center gap-1.5">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                  {errors.submit}
-                </p>
-              </div>
-            )}
-
-            {/* Meta */}
-            {!isEditing && (
-              <div className="px-5 py-4">
-                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
-                  Details
-                </p>
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-slate-400">
-                      Created by
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <div className="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-[9px] font-bold text-white">
-                        {sprint.createdBy?.name?.charAt(0)?.toUpperCase() ||
-                          "U"}
-                      </div>
-                      <span className="text-[12.5px] font-semibold text-slate-700">
-                        {sprint.createdBy?.name || "—"}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-slate-400">
-                      Created on
-                    </span>
-                    <span className="text-[12.5px] font-semibold text-slate-700">
-                      {new Date(sprint.createdAt).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </span>
-                  </div>
-                  {project && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12px] text-slate-400">
-                        Project
-                      </span>
-                      <span className="text-[12.5px] font-semibold text-slate-700">
-                        {project.name}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+        {/* STORIES TAB */}
+        {activeTab === "stories" && !isEditing && (
+          <div className="px-5 py-4">
+            <StoriesTab sprint={sprint} />
           </div>
         )}
 
@@ -918,7 +1005,7 @@ export default function SprintDetail({
 
             {/* Comment input */}
             <div className="border-t border-slate-100 px-5 py-3.5 bg-slate-50">
-              <div className="flex gap-2 items-center">
+              <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                 <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
                   {user?.name?.charAt(0)?.toUpperCase() || "U"}
                 </div>
@@ -1003,7 +1090,7 @@ export default function SprintDetail({
                 ? This cannot be undone.
               </p>
             </div>
-            <div className="px-5 pb-5 flex gap-2">
+            <div className="px-5 pb-5 flex flex-col sm:flex-row gap-2">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
                 className="flex-1 h-9 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-600 hover:bg-slate-50 transition"

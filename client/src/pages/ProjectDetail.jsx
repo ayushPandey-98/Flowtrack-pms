@@ -290,7 +290,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [timelineHasMore, setTimelineHasMore] = useState(false); // used by Load More button (added below)
 
-
   // We paginate over tasks for timeline items.
   // Sprints + static items are always rendered.
 
@@ -299,7 +298,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     /* state */
   }
   const [teamSearch, setTeamSearch] = useState("");
-
 
   // ── Sprint Create Modal (inside Project Details) ─────────────────────────
   const [sprintCreateModalOpen, setSprintCreateModalOpen] = useState(false);
@@ -811,7 +809,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
   // ── Timeline load more: fetch next tasks page and append ─────────────
   const loadTimelineMore = useCallback(async () => {
-
     if (!project?._id) return;
     if (timelineLoading) return;
 
@@ -852,7 +849,9 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       }));
 
       setTimelinePage(nextPage);
-      setTimelineHasMore(nextPage < (pagination.pages || taskPagination.pages || 1));
+      setTimelineHasMore(
+        nextPage < (pagination.pages || taskPagination.pages || 1),
+      );
     } catch (e) {
       console.error("Timeline load more failed:", e);
       toast.error("Failed to load more timeline items");
@@ -867,7 +866,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     taskPagination.page,
   ]);
 
-
   // load project wise task
   useEffect(() => {
     loadProjectTasks(1);
@@ -879,7 +877,6 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
     setTimelinePage(1);
     setTimelineHasMore(taskPagination.pages > 1);
   }, [taskPagination?.pages]);
-
 
   const fetchTaskDetails = async (taskId) => {
     try {
@@ -899,6 +896,35 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
   const handleViewTask = async (task) => {
     if (!task?._id) return;
+
+    const role = (user?.role || "").toUpperCase();
+    const userId = user?._id?.toString();
+
+    // Allow ADMIN/PM always.
+    if (role === "ADMIN" || role === "PM") {
+      setSelectedTask(task);
+      await fetchTaskDetails(task._id);
+      setShowTaskViewModal(true);
+      return;
+    }
+
+    // For employees, only allow if the user is assigned or is the creator.
+    const isAssignee = (task?.assignees || []).some((a) => {
+      const aid = typeof a === "object" ? a?._id || a?.id : a;
+      return aid && aid.toString() === userId;
+    });
+
+    const isCreator =
+      task?.createdBy &&
+      (typeof task.createdBy === "object"
+        ? (task.createdBy?._id || task.createdBy?.id)?.toString() === userId
+        : task.createdBy.toString() === userId);
+
+    if (!isAssignee && !isCreator) {
+      toast.error("Access denied: This is not your task");
+      return;
+    }
+
     setSelectedTask(task);
     await fetchTaskDetails(task._id);
     setShowTaskViewModal(true);
@@ -1112,7 +1138,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   return (
     <div
       style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-      className="min-h-screen bg-slate-50"
+    className="min-h-screen w-full bg-slate-50 overflow-x-hidden"
     >
       {/* Task details modal */}
       <TaskViewModal
@@ -1130,7 +1156,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       />
       {/* ── Sticky header ───────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 sticky top-0  shadow-sm">
-        <div className="px-6 py-3.5 flex items-center justify-between">
+    <div className="px-3 sm:px-4 lg:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* Back + title */}
           <div className="flex items-center gap-3">
             <button
@@ -1138,7 +1164,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition border border-slate-200 rounded-lg px-2.5 py-1.5 hover:bg-slate-50"
             >
               <Icons.Back />
-              Back 
+              Back
             </button>
             <div className="w-px h-5 bg-slate-200" />
             <div>
@@ -1161,7 +1187,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
           </div>
           {/* Quick stats */}
-          <div className="flex items-center gap-4 text-[11px] text-slate-500">
+       <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
             {(project.startDate || project.endDate) && (
               <div className="flex items-center gap-1">
                 <Icons.Calendar />
@@ -1254,7 +1280,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Metric strip ────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 px-6 py-3">
-        <div className="flex items-center gap-4">
+<div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           {[
             { label: "Total Tasks", value: analytics.total, dark: true },
             {
@@ -1300,7 +1326,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Tab bar ─────────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 sticky top-[61px]  px-6">
-        <div className="flex gap-0">
+  <div className="flex overflow-x-auto scrollbar-hide whitespace-nowrap">
           {tabs.map(({ id, label, Ic, onClick }) => (
             <button
               key={id}
@@ -1326,13 +1352,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Content ─────────────────────────────────────────────────────── */}
       <SprintCreateModal />
-      <div className="px-2 py-2 max-w-6xl">
+<div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-3">
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
         {activeTab === "tasks" && (
           <div className="space-y-2">
-
             {/* Summary cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
               {(() => {
                 const total = summaryTotal;
                 const todo = summaryTodo;
@@ -1419,14 +1444,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Action row */}
-            <div className="flex items-center justify-between gap-3">
+           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <p className="text-xs text-slate-500 truncate">
                 Showing {tasks.length} of {projectTaskTotal} task
                 {projectTaskTotal !== 1 ? "s" : ""} in this project
               </p>
 
               {isLead && (
-                <div className="flex items-center gap-2">
+               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
                   <div className="relative">
                     <div className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
                       <Icons.Search />
@@ -1756,7 +1781,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               <div className="h-2 bg-gradient-to-r from-slate-900 via-blue-600 to-emerald-500" />
 
               <div className="p-6">
-                <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+            <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 flex-wrap">
                       <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
@@ -1792,7 +1817,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 min-w-[280px]">
+     <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 xl:min-w-[280px]">
                     <div className="bg-slate-50 rounded-xl p-4">
                       <p className="text-[11px] uppercase font-semibold text-slate-400">
                         Start Date
@@ -1852,7 +1877,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Insights Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <p className="text-xs text-slate-400 font-semibold uppercase">
                   Total Tasks
@@ -1906,7 +1931,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Progress Insights */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Task Progress */}
               <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
                 <h3 className="text-base font-bold text-slate-900 mb-5">
@@ -1987,211 +2012,421 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
           </div>
         )}
         {/* ── SPRINTS ───────────────────────────────────────────── */}
-{activeTab === "sprints" && (
-  <div className="w-full space-y-4">
+        {activeTab === "sprints" && (
+          <div className="w-full space-y-4">
+            {sprintsLoading ? (
+              <div className="flex flex-col items-center justify-center py-16 gap-2">
+                <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+                <p className="text-[12px] text-slate-400">Loading sprints...</p>
+              </div>
+            ) : sprints.length === 0 ? (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-16 text-center">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
+                  <Icons.Calendar />
+                </div>
+                <p className="text-[13px] font-semibold text-slate-700">
+                  No sprints yet
+                </p>
+                <p className="text-[12px] text-slate-400 mt-1">
+                  This project has no sprint planning yet
+                </p>
+                {isLead && (
+                  <button
+                    onClick={() => {
+                      setSprintCreateModalOpen(true);
+                      setSprintCreateErrors({});
+                      setSprintCreateSubmitting(false);
+                      setSprintCreateSuccessMsg("");
+                      setSprintCreateForm((f) => ({
+                        ...f,
+                        projectId: project._id,
+                      }));
+                    }}
+                    className="mt-4 h-8 px-4 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition inline-flex items-center gap-1.5"
+                  >
+                    <Icons.Plus /> Create First Sprint
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* ── Summary stat cards ── */}
+                {(() => {
+                  const total = sprints.length;
+                  const active = sprints.filter(
+                    (s) => s.status === "Active",
+                  ).length;
+                  const planning = sprints.filter(
+                    (s) => s.status === "Planning",
+                  ).length;
+                  const completed = sprints.filter(
+                    (s) => s.status === "Completed",
+                  ).length;
+                  const overdue = sprints.filter((s) => {
+                    const end = s.endDate ? new Date(s.endDate) : null;
+                    return end && end < today && s.status !== "Completed";
+                  }).length;
 
-    {sprintsLoading ? (
-      <div className="flex flex-col items-center justify-center py-16 gap-2">
-        <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
-        <p className="text-[12px] text-slate-400">Loading sprints...</p>
-      </div>
-
-    ) : sprints.length === 0 ? (
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-16 text-center">
-        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
-          <Icons.Calendar />
-        </div>
-        <p className="text-[13px] font-semibold text-slate-700">No sprints yet</p>
-        <p className="text-[12px] text-slate-400 mt-1">This project has no sprint planning yet</p>
-        {isLead && (
-          <button
-            onClick={() => {
-              setSprintCreateModalOpen(true);
-              setSprintCreateErrors({});
-              setSprintCreateSubmitting(false);
-              setSprintCreateSuccessMsg("");
-              setSprintCreateForm((f) => ({ ...f, projectId: project._id }));
-            }}
-            className="mt-4 h-8 px-4 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition inline-flex items-center gap-1.5"
-          >
-            <Icons.Plus /> Create First Sprint
-          </button>
-        )}
-      </div>
-
-    ) : (
-      <>
-        {/* ── Summary stat cards ── */}
-        {(() => {
-          const total     = sprints.length;
-          const active    = sprints.filter((s) => s.status === "Active").length;
-          const planning  = sprints.filter((s) => s.status === "Planning").length;
-          const completed = sprints.filter((s) => s.status === "Completed").length;
-          const overdue   = sprints.filter((s) => {
-            const end = s.endDate ? new Date(s.endDate) : null;
-            return end && end < today && s.status !== "Completed";
-          }).length;
-
-          return (
-            <div className="grid grid-cols-4 gap-3">
-              {[
-                { label: "Total",     value: total,     iconBg: "bg-slate-900", iconColor: "text-white",         icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> },
-                { label: "Active",    value: active,    iconBg: "bg-blue-50",   iconColor: "text-blue-500",      icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> },
-                { label: "Planning",  value: planning,  iconBg: "bg-amber-50",  iconColor: "text-amber-500",     icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> },
-                { label: "Completed", value: completed, iconBg: "bg-emerald-50",iconColor: "text-emerald-500",   icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg> },
-              ].map((s, i) => (
-                <div key={i} className={`rounded-xl border p-3.5 shadow-sm ${i === 0 ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className={`text-[10.5px] font-semibold uppercase tracking-wider ${i === 0 ? "text-slate-400" : "text-slate-400"}`}>{s.label}</span>
-                    <div className={`w-6 h-6 rounded-md flex items-center justify-center ${i === 0 ? "bg-white/10 text-white/60" : `${s.iconBg} ${s.iconColor}`}`}>
-                      {s.icon}
+                  return (
+           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+                      {[
+                        {
+                          label: "Total",
+                          value: total,
+                          iconBg: "bg-slate-900",
+                          iconColor: "text-white",
+                          icon: (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <rect x="3" y="4" width="18" height="18" rx="2" />
+                              <line x1="16" y1="2" x2="16" y2="6" />
+                              <line x1="8" y1="2" x2="8" y2="6" />
+                              <line x1="3" y1="10" x2="21" y2="10" />
+                            </svg>
+                          ),
+                        },
+                        {
+                          label: "Active",
+                          value: active,
+                          iconBg: "bg-blue-50",
+                          iconColor: "text-blue-500",
+                          icon: (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <circle cx="12" cy="12" r="10" />
+                              <polyline points="12 6 12 12 16 14" />
+                            </svg>
+                          ),
+                        },
+                        {
+                          label: "Planning",
+                          value: planning,
+                          iconBg: "bg-amber-50",
+                          iconColor: "text-amber-500",
+                          icon: (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                          ),
+                        },
+                        {
+                          label: "Completed",
+                          value: completed,
+                          iconBg: "bg-emerald-50",
+                          iconColor: "text-emerald-500",
+                          icon: (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          ),
+                        },
+                      ].map((s, i) => (
+                        <div
+                          key={i}
+                          className={`rounded-xl border p-3.5 shadow-sm ${i === 0 ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span
+                              className={`text-[10.5px] font-semibold uppercase tracking-wider ${i === 0 ? "text-slate-400" : "text-slate-400"}`}
+                            >
+                              {s.label}
+                            </span>
+                            <div
+                              className={`w-6 h-6 rounded-md flex items-center justify-center ${i === 0 ? "bg-white/10 text-white/60" : `${s.iconBg} ${s.iconColor}`}`}
+                            >
+                              {s.icon}
+                            </div>
+                          </div>
+                          <p
+                            className={`text-[24px] font-bold leading-none ${i === 0 ? "text-white" : "text-slate-800"}`}
+                          >
+                            {s.value}
+                          </p>
+                          {overdue > 0 && i === 0 && (
+                            <p className="text-[11px] text-red-400 mt-1">
+                              {overdue} overdue
+                            </p>
+                          )}
+                        </div>
+                      ))}
                     </div>
+                  );
+                })()}
+
+                {/* ── Header row ── */}
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-[14px] font-bold text-slate-900">
+                      Project Sprints
+                      <span className="text-[12px] text-slate-400 font-normal ml-2">
+                        {sprints.length} total
+                      </span>
+                    </h3>
                   </div>
-                  <p className={`text-[24px] font-bold leading-none ${i === 0 ? "text-white" : "text-slate-800"}`}>{s.value}</p>
-                  {overdue > 0 && i === 0 && (
-                    <p className="text-[11px] text-red-400 mt-1">{overdue} overdue</p>
+                  {isLead && (
+                    <button
+                      onClick={() => {
+                        setSprintCreateModalOpen(true);
+                        setSprintCreateErrors({});
+                        setSprintCreateSubmitting(false);
+                        setSprintCreateSuccessMsg("");
+                        setSprintCreateForm((f) => ({
+                          ...f,
+                          projectId: project._id,
+                        }));
+                      }}
+                      className="h-8 px-3.5 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition flex items-center gap-1.5"
+                    >
+                      <Icons.Plus /> Add Sprint
+                    </button>
                   )}
                 </div>
-              ))}
-            </div>
-          );
-        })()}
 
-        {/* ── Header row ── */}
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h3 className="text-[14px] font-bold text-slate-900">
-              Project Sprints
-              <span className="text-[12px] text-slate-400 font-normal ml-2">{sprints.length} total</span>
-            </h3>
+                {/* ── Sprint cards ── */}
+                <div className="space-y-3">
+                  {sprints.map((sprint) => {
+                    const start = sprint.startDate
+                      ? new Date(sprint.startDate)
+                      : null;
+                    const end = sprint.endDate
+                      ? new Date(sprint.endDate)
+                      : null;
+                    const isOverdue =
+                      end && end < today && sprint.status !== "Completed";
+                    const isDone = sprint.status === "Completed";
+
+                    const totalDays =
+                      start && end
+                        ? Math.ceil((end - start) / (1000 * 60 * 60 * 24))
+                        : 0;
+                    const elapsed = start
+                      ? Math.ceil((today - start) / (1000 * 60 * 60 * 24))
+                      : 0;
+                    const daysLeft = end
+                      ? Math.ceil((end - today) / (1000 * 60 * 60 * 24))
+                      : 0;
+                    const progress =
+                      totalDays > 0
+                        ? Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              Math.round((elapsed / totalDays) * 100),
+                            ),
+                          )
+                        : 0;
+
+                    const statusCfg = {
+                      Active: {
+                        dot: "#3b82f6",
+                        badge:
+                          "bg-blue-50 text-blue-700 border border-blue-200",
+                      },
+                      Planning: {
+                        dot: "#f59e0b",
+                        badge:
+                          "bg-amber-50 text-amber-700 border border-amber-200",
+                      },
+                      Completed: {
+                        dot: "#10b981",
+                        badge:
+                          "bg-emerald-50 text-emerald-700 border border-emerald-200",
+                      },
+                    };
+                    const sc = statusCfg[sprint.status] || {
+                      dot: "#94a3b8",
+                      badge:
+                        "bg-slate-100 text-slate-600 border border-slate-200",
+                    };
+
+                    const fmtDate = (d) =>
+                      d
+                        ? d.toLocaleDateString("en-US", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "Not set";
+
+                    return (
+                      <div
+                        key={sprint._id}
+                        className={`bg-white rounded-xl border shadow-sm p-4 hover:shadow-md transition-all group ${
+                          isOverdue
+                            ? "border-red-200"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        {/* Top row */}
+                        <div className="flex items-start justify-between gap-4 mb-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: sc.dot }}
+                              />
+                              <h4 className="text-[13.5px] font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
+                                {sprint.name}
+                              </h4>
+                            </div>
+                            {sprint.goal && (
+                              <p className="text-[12px] text-slate-400 ml-4 line-clamp-1">
+                                {sprint.goal}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${sc.badge}`}
+                          >
+                            {sprint.status}
+                          </span>
+                        </div>
+
+                        {/* Progress bar */}
+                        <div className="mb-3">
+                          <div className="flex justify-between items-center mb-1.5">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Timeline Progress
+                            </span>
+                            <span className="text-[10px] font-bold text-slate-500">
+                              {isDone ? 100 : progress}%
+                            </span>
+                          </div>
+                          <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-700"
+                              style={{
+                                width: `${isDone ? 100 : progress}%`,
+                                backgroundColor: isDone
+                                  ? "#10b981"
+                                  : isOverdue
+                                    ? "#ef4444"
+                                    : "#3b82f6",
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Date tiles + days pill */}
+                        <div className="grid grid-cols-2 gap-2 mb-3">
+                          <div className="bg-slate-50 border border-slate-100 rounded-lg px-3 py-2.5">
+                            <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">
+                              Start
+                            </p>
+                            <p className="text-[12px] font-bold text-slate-700">
+                              {fmtDate(start)}
+                            </p>
+                          </div>
+                          <div
+                            className={`rounded-lg px-3 py-2.5 border ${isOverdue ? "bg-red-50 border-red-100" : "bg-slate-50 border-slate-100"}`}
+                          >
+                            <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">
+                              End
+                            </p>
+                            <p
+                              className={`text-[12px] font-bold ${isOverdue ? "text-red-600" : "text-slate-700"}`}
+                            >
+                              {fmtDate(end)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Footer meta */}
+                        <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="11"
+                              height="11"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <rect x="3" y="4" width="18" height="18" rx="2" />
+                              <line x1="16" y1="2" x2="16" y2="6" />
+                              <line x1="8" y1="2" x2="8" y2="6" />
+                              <line x1="3" y1="10" x2="21" y2="10" />
+                            </svg>
+                            {totalDays > 0
+                              ? `${totalDays} day${totalDays !== 1 ? "s" : ""} total`
+                              : "Dates not set"}
+                          </div>
+
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                              isDone
+                                ? "bg-emerald-50 text-emerald-600"
+                                : isOverdue
+                                  ? "bg-red-50 text-red-600"
+                                  : daysLeft <= 7 && daysLeft > 0
+                                    ? "bg-amber-50 text-amber-600"
+                                    : daysLeft > 0
+                                      ? "bg-slate-100 text-slate-600"
+                                      : "bg-slate-100 text-slate-400"
+                            }`}
+                          >
+                            {isDone
+                              ? "✓ Completed"
+                              : isOverdue
+                                ? `${Math.abs(daysLeft)}d overdue`
+                                : daysLeft > 0
+                                  ? `${daysLeft}d left`
+                                  : "Ends today"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
-          {isLead && (
-            <button
-              onClick={() => {
-                setSprintCreateModalOpen(true);
-                setSprintCreateErrors({});
-                setSprintCreateSubmitting(false);
-                setSprintCreateSuccessMsg("");
-                setSprintCreateForm((f) => ({ ...f, projectId: project._id }));
-              }}
-              className="h-8 px-3.5 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold hover:bg-black transition flex items-center gap-1.5"
-            >
-              <Icons.Plus /> Add Sprint
-            </button>
-          )}
-        </div>
-
-        {/* ── Sprint cards ── */}
-        <div className="space-y-3">
-          {sprints.map((sprint) => {
-            const start = sprint.startDate ? new Date(sprint.startDate) : null;
-            const end   = sprint.endDate   ? new Date(sprint.endDate)   : null;
-            const isOverdue = end && end < today && sprint.status !== "Completed";
-            const isDone    = sprint.status === "Completed";
-
-            const totalDays = start && end ? Math.ceil((end - start) / (1000 * 60 * 60 * 24)) : 0;
-            const elapsed   = start ? Math.ceil((today - start) / (1000 * 60 * 60 * 24)) : 0;
-            const daysLeft  = end   ? Math.ceil((end - today)   / (1000 * 60 * 60 * 24)) : 0;
-            const progress  = totalDays > 0 ? Math.min(100, Math.max(0, Math.round((elapsed / totalDays) * 100))) : 0;
-
-            const statusCfg = {
-              Active:    { dot: "#3b82f6", badge: "bg-blue-50 text-blue-700 border border-blue-200" },
-              Planning:  { dot: "#f59e0b", badge: "bg-amber-50 text-amber-700 border border-amber-200" },
-              Completed: { dot: "#10b981", badge: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
-            };
-            const sc = statusCfg[sprint.status] || { dot: "#94a3b8", badge: "bg-slate-100 text-slate-600 border border-slate-200" };
-
-            const fmtDate = (d) => d ? d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "Not set";
-
-            return (
-              <div
-                key={sprint._id}
-                className={`bg-white rounded-xl border shadow-sm p-4 hover:shadow-md transition-all group ${
-                  isOverdue ? "border-red-200" : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                {/* Top row */}
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: sc.dot }} />
-                      <h4 className="text-[13.5px] font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
-                        {sprint.name}
-                      </h4>
-                    </div>
-                    {sprint.goal && (
-                      <p className="text-[12px] text-slate-400 ml-4 line-clamp-1">{sprint.goal}</p>
-                    )}
-                  </div>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${sc.badge}`}>
-                    {sprint.status}
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="mb-3">
-                  <div className="flex justify-between items-center mb-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Timeline Progress</span>
-                    <span className="text-[10px] font-bold text-slate-500">{isDone ? 100 : progress}%</span>
-                  </div>
-                  <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${isDone ? 100 : progress}%`,
-                        backgroundColor: isDone ? "#10b981" : isOverdue ? "#ef4444" : "#3b82f6",
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Date tiles + days pill */}
-                <div className="grid grid-cols-2 gap-2 mb-3">
-                  <div className="bg-slate-50 border border-slate-100 rounded-lg px-3 py-2.5">
-                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">Start</p>
-                    <p className="text-[12px] font-bold text-slate-700">{fmtDate(start)}</p>
-                  </div>
-                  <div className={`rounded-lg px-3 py-2.5 border ${isOverdue ? "bg-red-50 border-red-100" : "bg-slate-50 border-slate-100"}`}>
-                    <p className="text-[9.5px] uppercase font-semibold text-slate-400 mb-0.5">End</p>
-                    <p className={`text-[12px] font-bold ${isOverdue ? "text-red-600" : "text-slate-700"}`}>{fmtDate(end)}</p>
-                  </div>
-                </div>
-
-                {/* Footer meta */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    {totalDays > 0 ? `${totalDays} day${totalDays !== 1 ? "s" : ""} total` : "Dates not set"}
-                  </div>
-
-                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                    isDone      ? "bg-emerald-50 text-emerald-600" :
-                    isOverdue   ? "bg-red-50 text-red-600" :
-                    daysLeft <= 7 && daysLeft > 0 ? "bg-amber-50 text-amber-600" :
-                    daysLeft > 0 ? "bg-slate-100 text-slate-600" :
-                                  "bg-slate-100 text-slate-400"
-                  }`}>
-                    {isDone
-                      ? "✓ Completed"
-                      : isOverdue
-                      ? `${Math.abs(daysLeft)}d overdue`
-                      : daysLeft > 0
-                      ? `${daysLeft}d left`
-                      : "Ends today"}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </>
-    )}
-  </div>
-)}
+        )}
         {/* ── TIMELINE ─────────────────────────────────────────── */}
         {activeTab === "timeline" && (
           <div className="space-y-4">
-
             {/* TOP STATS Summery Cards */}
             {/* <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
            
@@ -2331,12 +2566,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                             </h3>
                           </div>
 
-                         <span className="text-xs text-slate-500">
-  Created on{" "}
-  <span className="font-semibold text-slate-700">
-    {new Date(project.createdAt).toLocaleDateString("en-GB")}
-  </span>
-</span>
+                          <span className="text-xs text-slate-500">
+                            Created on{" "}
+                            <span className="font-semibold text-slate-700">
+                              {new Date(project.createdAt).toLocaleDateString(
+                                "en-GB",
+                              )}
+                            </span>
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2441,99 +2678,98 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   ))}
 
                   {/* TASKS (Timeline paginated) */}
-                  {(tasks || []).slice(0, timelinePage * TIMELINE_PAGE_SIZE).map((task) => (
-                    <div key={task._id} className="relative flex gap-3">
+                  {(tasks || [])
+                    .slice(0, timelinePage * TIMELINE_PAGE_SIZE)
+                    .map((task) => (
+                      <div key={task._id} className="relative flex gap-3">
+                        {/* Timeline Icon */}
+                        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-900 text-white">
+                          <Icons.Tasks />
+                        </div>
 
-                      {/* Timeline Icon */}
-                      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-900 text-white">
-                        <Icons.Tasks />
-                      </div>
+                        {/* Card */}
+                        <div className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-4">
+                          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                            {/* Left Content */}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="truncate text-sm font-semibold text-slate-800">
+                                  {task.title}
+                                </h3>
 
-                      {/* Card */}
-                      <div className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-4">
-                        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                          {/* Left Content */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="truncate text-sm font-semibold text-slate-800">
-                                {task.title}
-                              </h3>
-
-                              <span
-                                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
-                                  task.status === "DONE"
-                                    ? "border-slate-300 bg-slate-100 text-slate-700"
-                                    : task.status === "IN_PROGRESS"
+                                <span
+                                  className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                                    task.status === "DONE"
                                       ? "border-slate-300 bg-slate-100 text-slate-700"
-                                      : task.status === "QA_TESTING"
+                                      : task.status === "IN_PROGRESS"
                                         ? "border-slate-300 bg-slate-100 text-slate-700"
-                                        : "border-slate-300 bg-slate-50 text-slate-600"
-                                }`}
-                              >
-                                {task.status?.replaceAll("_", " ")}
-                              </span>
+                                        : task.status === "QA_TESTING"
+                                          ? "border-slate-300 bg-slate-100 text-slate-700"
+                                          : "border-slate-300 bg-slate-50 text-slate-600"
+                                  }`}
+                                >
+                                  {task.status?.replaceAll("_", " ")}
+                                </span>
+                              </div>
+
+                              {task.description && (
+                                <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                                  {task.description}
+                                </p>
+                              )}
                             </div>
 
-                            {task.description && (
-                              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                                {task.description}
-                              </p>
-                            )}
-                          </div>
+                            {/* Right Dates Section */}
+                            <div className="flex shrink-0 items-center gap-6 lg:gap-8">
+                              {/* Created */}
+                              <div className="min-w-[70px] text-left lg:text-right">
+                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Created
+                                </p>
 
-                          {/* Right Dates Section */}
-                          <div className="flex shrink-0 items-center gap-6 lg:gap-8">
-                            {/* Created */}
-                            <div className="min-w-[70px] text-left lg:text-right">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                Created
-                              </p>
+                                <p className="mt-1 text-xs font-medium text-slate-700">
+                                  {task.createdAt
+                                    ? new Date(
+                                        task.createdAt,
+                                      ).toLocaleDateString("en-GB")
+                                    : "--"}
+                                </p>
+                              </div>
 
-                              <p className="mt-1 text-xs font-medium text-slate-700">
-                                {task.createdAt
-                                  ? new Date(task.createdAt).toLocaleDateString(
-                                      "en-GB",
-                                    )
-                                  : "--"}
-                              </p>
-                            </div>
+                              {/* Due */}
+                              <div className="min-w-[70px] text-left lg:text-right">
+                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Due Date
+                                </p>
 
-                            {/* Due */}
-                            <div className="min-w-[70px] text-left lg:text-right">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                Due Date
-                              </p>
-
-                              <p
-                                className={`mt-1 text-xs font-medium ${
-                                  task.dueDate &&
-                                  new Date(task.dueDate) < new Date() &&
-                                  task.status !== "DONE"
-                                    ? "text-red-500"
-                                    : "text-slate-700"
-                                }`}
-                              >
-                                {task.dueDate
-                                  ? new Date(task.dueDate).toLocaleDateString(
-                                      "en-GB",
-                                    )
-                                  : "--"}
-                              </p>
+                                <p
+                                  className={`mt-1 text-xs font-medium ${
+                                    task.dueDate &&
+                                    new Date(task.dueDate) < new Date() &&
+                                    task.status !== "DONE"
+                                      ? "text-red-500"
+                                      : "text-slate-700"
+                                  }`}
+                                >
+                                  {task.dueDate
+                                    ? new Date(task.dueDate).toLocaleDateString(
+                                        "en-GB",
+                                      )
+                                    : "--"}
+                                </p>
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
 
                   {/* DEADLINE */}
                   {project.endDate && (
                     <div className="relative flex gap-4">
-
                       <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500 text-white">
                         <Icons.Alert />
                       </div>
-
 
                       <div className="flex-1 rounded-2xl border border-red-100 bg-red-50 px-4 py-3">
                         <div className="flex items-center justify-between gap-2">
@@ -2547,12 +2783,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                             </h3>
                           </div>
 
-                         <span className="text-xs text-slate-500">
-  Delivery by{" "}
-  <span className="font-semibold text-red-700">
-    {new Date(project.endDate).toLocaleDateString("en-GB")}
-  </span>
-</span>
+                          <span className="text-xs text-slate-500">
+                            Delivery by{" "}
+                            <span className="font-semibold text-red-700">
+                              {new Date(project.endDate).toLocaleDateString(
+                                "en-GB",
+                              )}
+                            </span>
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2571,9 +2809,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                       {timelineLoading ? (
                         <div className="h-3.5 w-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
                       ) : (
-                        <>
-                          Load More
-                        </>
+                        <>Load More</>
                       )}
                     </button>
                   </div>
@@ -2769,275 +3005,260 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
           </div>
         )}
         {/* ---------------------Analytics----------------------------- */}
-       {activeTab === "analytics" && (
-  <div className="max-w-6xl space-y-4">
-    
-    {/* Top Analytics Cards */}
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-      
-      {/* Overview */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Progress Overview
-            </p>
+        {activeTab === "analytics" && (
+          <div className="max-w-6xl space-y-4">
+            {/* Top Analytics Cards */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {/* Overview */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Progress Overview
+                    </p>
 
-            <h3 className="mt-1 text-lg font-bold text-slate-900">
-              Sprint Health
-            </h3>
-          </div>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900">
+                      Sprint Health
+                    </h3>
+                  </div>
 
-          <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white">
-            {analytics.total} Tasks
-          </div>
-        </div>
+                  <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white">
+                    {analytics.total} Tasks
+                  </div>
+                </div>
 
-        <div className="mt-5 flex items-center gap-5">
-          
-          {/* Donut */}
-          <div className="shrink-0">
-            <DonutChart
-              value={analytics.completed}
-              total={analytics.total}
-            />
-          </div>
+                <div className="mt-5 flex items-center gap-5">
+                  {/* Donut */}
+                  <div className="shrink-0">
+                    <DonutChart
+                      value={analytics.completed}
+                      total={analytics.total}
+                    />
+                  </div>
 
-          {/* Stats */}
-          <div className="flex-1 space-y-2">
-            {[
-              {
-                label: "Completed",
-                val: analytics.completed,
-                color: "bg-slate-900",
-                text: "text-slate-800",
-              },
+                  {/* Stats */}
+                  <div className="flex-1 space-y-2">
+                    {[
+                      {
+                        label: "Completed",
+                        val: analytics.completed,
+                        color: "bg-slate-900",
+                        text: "text-slate-800",
+                      },
 
-              {
-                label: "In Progress",
-                val: analytics.inProgress,
-                color: "bg-blue-500",
-                text: "text-blue-700",
-              },
+                      {
+                        label: "In Progress",
+                        val: analytics.inProgress,
+                        color: "bg-blue-500",
+                        text: "text-blue-700",
+                      },
 
-              {
-                label: "Todo",
-                val: analytics.todo,
-                color: "bg-slate-300",
-                text: "text-slate-600",
-              },
-            ].map((d, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2"
-              >
-                <div
-                  className={`h-2.5 w-2.5 rounded-full ${d.color}`}
-                />
+                      {
+                        label: "Todo",
+                        val: analytics.todo,
+                        color: "bg-slate-300",
+                        text: "text-slate-600",
+                      },
+                    ].map((d, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2"
+                      >
+                        <div
+                          className={`h-2.5 w-2.5 rounded-full ${d.color}`}
+                        />
 
-                <span className="text-[11px] font-medium text-slate-500">
-                  {d.label}
-                </span>
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {d.label}
+                        </span>
 
-                <span
-                  className={`ml-auto text-sm font-bold ${d.text}`}
-                >
-                  {d.val}
-                </span>
+                        <span className={`ml-auto text-sm font-bold ${d.text}`}>
+                          {d.val}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
 
-      {/* Status Breakdown */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Task Status
-            </p>
+              {/* Status Breakdown */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Task Status
+                    </p>
 
-            <h3 className="mt-1 text-lg font-bold text-slate-900">
-              Distribution
-            </h3>
-          </div>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900">
+                      Distribution
+                    </h3>
+                  </div>
 
-          <div className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
-            Live
-          </div>
-        </div>
+                  <div className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
+                    Live
+                  </div>
+                </div>
 
-        <div className="mt-5 space-y-4">
-          <HBar
-            label="Todo"
-            count={analytics.todo}
-            total={analytics.total}
-            color="#cbd5e1"
-          />
+                <div className="mt-5 space-y-4">
+                  <HBar
+                    label="Todo"
+                    count={analytics.todo}
+                    total={analytics.total}
+                    color="#cbd5e1"
+                  />
 
-          <HBar
-            label="In Progress"
-            count={analytics.inProgress}
-            total={analytics.total}
-            color="#3b82f6"
-          />
+                  <HBar
+                    label="In Progress"
+                    count={analytics.inProgress}
+                    total={analytics.total}
+                    color="#3b82f6"
+                  />
 
-          <HBar
-            label="Completed"
-            count={analytics.completed}
-            total={analytics.total}
-            color="#0f172a"
-          />
-        </div>
-      </div>
+                  <HBar
+                    label="Completed"
+                    count={analytics.completed}
+                    total={analytics.total}
+                    color="#0f172a"
+                  />
+                </div>
+              </div>
 
-      {/* Priority Breakdown */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Priority Matrix
-            </p>
+              {/* Priority Breakdown */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Priority Matrix
+                    </p>
 
-            <h3 className="mt-1 text-lg font-bold text-slate-900">
-              Workload
-            </h3>
-          </div>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900">
+                      Workload
+                    </h3>
+                  </div>
 
-          <div className="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">
-            Updated
-          </div>
-        </div>
+                  <div className="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">
+                    Updated
+                  </div>
+                </div>
 
-        <div className="mt-5 space-y-4">
-          <HBar
-            label="High"
-            count={analytics.high}
-            total={analytics.total}
-            color="#dc2626"
-          />
+                <div className="mt-5 space-y-4">
+                  <HBar
+                    label="High"
+                    count={analytics.high}
+                    total={analytics.total}
+                    color="#dc2626"
+                  />
 
-          <HBar
-            label="Medium"
-            count={analytics.medium}
-            total={analytics.total}
-            color="#f59e0b"
-          />
+                  <HBar
+                    label="Medium"
+                    count={analytics.medium}
+                    total={analytics.total}
+                    color="#f59e0b"
+                  />
 
-          <HBar
-            label="Low"
-            count={analytics.low}
-            total={analytics.total}
-            color="#94a3b8"
-          />
-        </div>
-      </div>
-    </div>
-
-    {/* Bottom Compact Stats */}
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      
-      {[
-        {
-          label: "Completion Rate",
-          value: `${Math.round(
-            (analytics.completed / analytics.total) * 100 || 0,
-          )}%`,
-          icon: <Icons.CheckCircle />,
-          bg: "bg-emerald-50",
-          text: "text-emerald-700",
-        },
-
-        {
-          label: "Active Tasks",
-          value: analytics.inProgress,
-          icon: <Icons.TrendUp />,
-          bg: "bg-blue-50",
-          text: "text-blue-700",
-        },
-
-        {
-          label: "Pending",
-          value: analytics.todo,
-          icon: <Icons.Clock />,
-          bg: "bg-slate-100",
-          text: "text-slate-700",
-        },
-
-        {
-          label: "High Priority",
-          value: analytics.high,
-          icon: <Icons.Alert />,
-          bg: "bg-red-50",
-          text: "text-red-700",
-        },
-      ].map((item, i) => (
-        <div
-          key={i}
-          className={`rounded-2xl border border-slate-200 ${item.bg} px-4 py-3`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wide opacity-70">
-                {item.label}
-              </p>
-
-              <h3 className="mt-1 text-2xl font-extrabold text-slate-900">
-                {item.value}
-              </h3>
+                  <HBar
+                    label="Low"
+                    count={analytics.low}
+                    total={analytics.total}
+                    color="#94a3b8"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className={`${item.text}`}>
-              {item.icon}
+            {/* Bottom Compact Stats */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                {
+                  label: "Completion Rate",
+                  value: `${Math.round(
+                    (analytics.completed / analytics.total) * 100 || 0,
+                  )}%`,
+                  icon: <Icons.CheckCircle />,
+                  bg: "bg-emerald-50",
+                  text: "text-emerald-700",
+                },
+
+                {
+                  label: "Active Tasks",
+                  value: analytics.inProgress,
+                  icon: <Icons.TrendUp />,
+                  bg: "bg-blue-50",
+                  text: "text-blue-700",
+                },
+
+                {
+                  label: "Pending",
+                  value: analytics.todo,
+                  icon: <Icons.Clock />,
+                  bg: "bg-slate-100",
+                  text: "text-slate-700",
+                },
+
+                {
+                  label: "High Priority",
+                  value: analytics.high,
+                  icon: <Icons.Alert />,
+                  bg: "bg-red-50",
+                  text: "text-red-700",
+                },
+              ].map((item, i) => (
+                <div
+                  key={i}
+                  className={`rounded-2xl border border-slate-200 ${item.bg} px-4 py-3`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wide opacity-70">
+                        {item.label}
+                      </p>
+
+                      <h3 className="mt-1 text-2xl font-extrabold text-slate-900">
+                        {item.value}
+                      </h3>
+                    </div>
+
+                    <div className={`${item.text}`}>{item.icon}</div>
+                  </div>
+                </div>
+              ))}
             </div>
+
+            {/* Overdue Alert */}
+            {tasks.filter(
+              (t) => new Date(t.dueDate) < today && t.status !== "DONE",
+            ).length > 0 && (
+              <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-600">
+                  <Icons.Alert />
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-red-700">
+                    Overdue Tasks Detected
+                  </p>
+
+                  <p className="text-xs text-red-600">
+                    {
+                      tasks.filter(
+                        (t) =>
+                          new Date(t.dueDate) < today && t.status !== "DONE",
+                      ).length
+                    }{" "}
+                    task(s) are pending beyond due date.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setActiveTab("timeline")}
+                  className="ml-auto shrink-0 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+                >
+                  View Timeline
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      ))}
-    </div>
-
-    {/* Overdue Alert */}
-    {tasks.filter(
-      (t) =>
-        new Date(t.dueDate) < today &&
-        t.status !== "DONE",
-    ).length > 0 && (
-      <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-        
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-600">
-          <Icons.Alert />
-        </div>
-
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-red-700">
-            Overdue Tasks Detected
-          </p>
-
-          <p className="text-xs text-red-600">
-            {
-              tasks.filter(
-                (t) =>
-                  new Date(t.dueDate) < today &&
-                  t.status !== "DONE",
-              ).length
-            }{" "}
-            task(s) are pending beyond due date.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setActiveTab("timeline")}
-          className="ml-auto shrink-0 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
-        >
-          View Timeline
-        </button>
-      </div>
-    )}
-  </div>
-)}
+        )}
         {/* ── SETTINGS ───────────────────────────────────────────────────── */}
 
         {activeTab === "edit" && (

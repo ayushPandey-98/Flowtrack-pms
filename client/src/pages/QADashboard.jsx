@@ -19,7 +19,7 @@ import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
 import BugReportPage from "./BugReportPage";
 import KeepAliveTab from "../components/KeepAliveTab";
-import RoleGuideFaqTabs from "./RoleGuideFaqTabs";
+import RoleGuideFaq from "./RoleGuideFaq";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 const SEVERITY = {
@@ -829,9 +829,16 @@ export default function QADashboard() {
                 }`}
               >
                 {Ic ? <Ic /> : <span className="text-red-500">Missing</span>}
-
                 {sidebarOpen && (
-                  <span className="text-xs font-medium">{label}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium">{label}</span>
+
+                    {id === "guideFaq" && (
+                      <span className="px-1.5 py-0.5 relative bottom-2 rounded-full bg-red-500 text-white text-[8px] font-bold uppercase leading-none">
+                        NEW
+                      </span>
+                    )}
+                  </div>
                 )}
               </button>
             );
@@ -1487,7 +1494,6 @@ export default function QADashboard() {
 
           {/* ── MY TASKS TAB ───────────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "tasks"}>
-            
             <div className="w-full space-y-4">
               {/* ================================================= */}
               {/* TOP HEADER */}
@@ -1543,7 +1549,7 @@ export default function QADashboard() {
                 </div>
               </div>
               {/* Summary Cards */}
-          <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 xl:grid-cols-5 gap-3">
+              <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 xl:grid-cols-5 gap-3">
                 {[
                   {
                     label: "Total",
@@ -1661,9 +1667,9 @@ export default function QADashboard() {
               {/* ================================================= */}
               {/* FILTER TOOLBAR */}
               {/* ================================================= */}
-<div className="flex flex-col lg:flex-row lg:items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3">
+              <div className="flex flex-col lg:flex-row lg:items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3">
                 {/* Search */}
-         <div className="relative w-full lg:flex-1 min-w-0">
+                <div className="relative w-full lg:flex-1 min-w-0">
                   <input
                     type="text"
                     placeholder="Search task, project, user..."
@@ -1789,7 +1795,7 @@ export default function QADashboard() {
                 /* TABLE */
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                   <div className="w-full overflow-x-auto">
-                <table className="w-full min-w-[1200px]">
+                    <table className="w-full min-w-[1200px]">
                       {/* HEADER */}
                       <thead className="border-b border-slate-200 bg-slate-50">
                         <tr>
@@ -1906,8 +1912,6 @@ export default function QADashboard() {
                                       >
                                         {task.title}
                                       </p>
-
-
                                     </div>
                                   </div>
                                 </td>
@@ -1973,19 +1977,17 @@ export default function QADashboard() {
                                   </div>
                                 </td>
 
-      
-
                                 {/* STATUS */}
                                 <td className="px-3 py-3 min-w-[220px]">
-  <TaskStatusSelect
-    value={task.status}
-    onChange={(status) =>
-      handleUpdateTaskStatus(task._id, status)
-    }
-    task={task}
-    user={user}
-  />
-</td>
+                                  <TaskStatusSelect
+                                    value={task.status}
+                                    onChange={(status) =>
+                                      handleUpdateTaskStatus(task._id, status)
+                                    }
+                                    task={task}
+                                    user={user}
+                                  />
+                                </td>
 
                                 {/* ACTIONS */}
                                 <td className="px-2 py-3">
@@ -2144,7 +2146,7 @@ export default function QADashboard() {
           {/* ── GUIDE & FAQ TAB ─────────────────────────────────────────────── */}
           {activeTab === "guideFaq" && (
             <div className="w-full">
-              <RoleGuideFaqTabs initialTab="guide" />
+              <RoleGuideFaq initialTab="guide" />
             </div>
           )}
 

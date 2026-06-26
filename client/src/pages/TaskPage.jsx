@@ -252,32 +252,52 @@ export default function TasksPage({ onTaskUpdated }) {
     }
   };
 
-  // Fetch project-specific employees when project changes
+  // Fetch project-specific employees when project changes.
+  // Important: this runs for BOTH create form and edit modal.
+  // For edit modal, it ensures assignees & dueDateError are recalculated
+  // after ADMIN changes task project.
   useEffect(() => {
-    if (!formData.projectId) {
+    const currentProjectId = formData.projectId;
+
+    if (!currentProjectId) {
       setProjectEmployees([]);
-      setFormData((prev) => ({ ...prev, assignees: [] }));
       setSelectedProject(null);
       setDueDateError("");
+      // Only clear assignees when we are actually on create form.
+      // For edit modal, keep assignees until a real project is selected.
+      if (showForm) {
+        setFormData((prev) => ({ ...prev, assignees: [] }));
+      }
       return;
     }
 
     const fetchProjectData = async () => {
       try {
         setEmployeesLoading(true);
-        // Fetch project details including startDate
-        const projectRes = await API.get(`/projects/${formData.projectId}`);
+
+        const projectRes = await API.get(`/projects/${currentProjectId}`);
         const projectData = projectRes.data.data || projectRes.data;
         setSelectedProject(projectData);
 
-        // Fetch employees
-        const response = await API.get(
-          `/projects/${formData.projectId}/employees`,
+        const employeesRes = await API.get(
+          `/projects/${currentProjectId}/employees`,
         );
-        setProjectEmployees(response.data.data || []);
+        const nextProjectEmployees = employeesRes.data.data || [];
+        setProjectEmployees(nextProjectEmployees);
 
-        // Validate due date against project start date (UI enforces min as well)
+        // If current selected assignees are not in new project's employee list, clear them.
+        setFormData((prev) => {
+          const prevAssignees = Array.isArray(prev.assignees)
+            ? prev.assignees
+            : [];
+          const validIds = new Set(nextProjectEmployees.map((e) => e._id));
+          const filteredAssignees = prevAssignees.filter((id) => validIds.has(id));
+          return { ...prev, assignees: filteredAssignees };
+        });
+
+        // Validate due date against project start date
         if (formData.dueDate && projectData.startDate) {
+          // Use local midnight comparisons
           const due = new Date(formData.dueDate);
           const start = new Date(projectData.startDate);
           if (due < start) {
@@ -301,7 +321,9 @@ export default function TasksPage({ onTaskUpdated }) {
     };
 
     fetchProjectData();
-  }, [formData.projectId, formData.dueDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.projectId, formData.dueDate, showForm]);
+
 
   useEffect(() => {
     fetchData();
@@ -586,16 +608,30 @@ export default function TasksPage({ onTaskUpdated }) {
       }
     }
 
-    if (
-      !formData.title.trim() ||
-      !formData.projectId ||
-      !formData.assignees?.length ||
-      !formData.dueDate ||
-      dueDateError
-    ) {
-      toast.error("Please fill all required fields and fix validation errors");
-      return;
-    }
+   if (!formData.title.trim()) {
+  toast.error("Task title is required");
+  return;
+}
+
+if (!formData.projectId) {
+  toast.error("Project is required");
+  return;
+}
+
+if (!formData.assignees.length) {
+  toast.error("Please select at least one assignee");
+  return;
+}
+
+if (!formData.dueDate) {
+  toast.error("Due date is required");
+  return;
+}
+
+if (dueDateError || startDateError) {
+  toast.error("Please fix date validation errors");
+  return;
+}
 
     setSubmitting(true);
 
@@ -832,19 +868,30 @@ export default function TasksPage({ onTaskUpdated }) {
         return;
       }
     }
+if (!formData.title.trim()) {
+  toast.error("Task title is required");
+  return;
+}
 
-    if (
-      !formData.title.trim() ||
-      !formData.projectId ||
-      !formData.assignees?.length ||
-      !formData.dueDate ||
-      dueDateError ||
-      startDateError
-    ) {
-      toast.error("Please fill all required fields and fix validation errors");
-      return;
-    }
+if (!formData.projectId) {
+  toast.error("Project is required");
+  return;
+}
 
+if (!formData.assignees.length) {
+  toast.error("Please select at least one assignee");
+  return;
+}
+
+if (!formData.dueDate) {
+  toast.error("Due date is required");
+  return;
+}
+
+if (dueDateError || startDateError) {
+  toast.error("Please fix date validation errors");
+  return;
+}
     setEditing(true);
     try {
       const payload = {
@@ -1214,7 +1261,7 @@ export default function TasksPage({ onTaskUpdated }) {
 
       {/* Summary strip */}
 
-    <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+    <div className="mb-4 grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-2">
         {[
           {
             label: "Total ",

@@ -8,94 +8,103 @@ export const ROLE_GUIDE_FAQ = {
       {
         title: "Administrator Overview",
         content:
-          "As an Admin, you control global configuration, user/role management, and system-wide operational settings. Use Settings to manage platform policies and permissions.",
+          "As an Admin, you oversee global configuration, user/role management, and platform-wide governance. In Sprint & Stories, your role is to ensure the workflow is configured correctly and that teams can move stories through their lifecycle without permission or routing issues.",
       },
       {
-        title: "Manage users & roles",
+        title: "Sprint & Story goal (big picture)",
         content:
-          "Approve new sign-ups and change employee roles when needed. Keep role assignments aligned with what users should be able to do.",
+          "A Sprint groups a set of Stories (work items) into a time-box. During the sprint, each Story progresses through a workflow. Your objective is to keep the system running correctly so stories can move from planning to completion—consistently and with the right verification steps.",
       },
       {
-        title: "Set up projects",
+        title: "Story lifecycle you should enforce",
         content:
-          "Create projects, define deadlines, and configure the team. Add Developers, QA, and Business Users so work can flow through the lifecycle.",
+          "For story delivery, follow the workflow expectation: To Do → In Progress → Testing → Done. Developers start work by moving to In Progress. QA verifies in Testing. Only stories that pass verification (or have resolved issues) are eligible to become Done. If something is blocked, investigate the story’s related bugs and ownership before expecting closure.",
       },
       {
-        title: "Create and assign tasks",
+        title: "Handle bugs as part of story completion",
         content:
-          "Break work into tasks and assign them to Developers. Ensure each task has the correct project and assignee so it appears in the right queue.",
+          "When QA finds defects, a Bug report is created and the story should return to Testing after fixes. Your job is not to ‘skip verification’, but to ensure the correct people can work on and resolve issues so the story can reach a verified Done state.",
       },
       {
-        title: "Use sprint planning",
+        title: "Re-route / recover when stories get stuck",
         content:
-          "Create sprints to group tasks, define sprint dates, and track progress as tasks move through statuses.",
+          "If a story is stuck (e.g., repeatedly returning to QA Testing or waiting on the wrong assignee), correct the underlying cause: wrong routing, missing permissions, incorrect assignee assignment, or unresolved bug status. Update sprint expectations and re-route to restore a smooth flow.",
       },
       {
-        title: "Monitor workflow movement",
+        title: "Manage users, roles & access",
         content:
-          "Watch tasks transition from TODO → In Progress → QA Testing → Done. If a task is blocked, check who owns the next transition based on role permissions.",
+          "Approve sign-ups, manage roles, and ensure permissions match the intended workflow responsibilities. A missing or incorrect role is the most common reason why buttons/actions appear disabled for sprint execution.",
       },
       {
-        title: "Handle QA outcomes & bugs",
+        title: "Set up projects to enable correct sprint flow",
         content:
-          "When QA reports a bug, review it and ensure the right Developer can address it. Keep the task in QA Testing until issues are resolved.",
+          "Create and configure projects so that stories have proper targets: developers, QA, and (where relevant) business stakeholders. Correct project configuration ensures tasks/stories reach the right queues when moved into Testing.",
       },
       {
-        title: "Re-route tasks when necessary",
+        title: "Create/manage tasks for sprint execution",
         content:
-          "If priorities change, reassign tasks/projects or update deadlines so the sprint and reporting stay accurate.",
+          "Admins can create tasks and assign them so they appear in the correct queues. Ensure each work item is associated with the correct project so workflow routing (especially QA routing) works reliably.",
       },
       {
-        title: "Close tasks & validate completion",
+        title: "Use sprint planning to track delivery",
         content:
-          "Close tasks as Done when requirements are met (especially for tasks that Developers cannot directly close, depending on how they were created/assigned).",
+          "Create sprints, define sprint dates, and monitor sprint progress as work items move between statuses. Sprint visibility should reflect reality: if work is blocked, update/report it rather than marking completion early.",
       },
       {
-        title: "Review reports & export data",
+        title: "Close tasks only after verification is complete",
         content:
-          "Use Employee Reports and Export Center to review activity, validate sprint delivery, and share progress with stakeholders.",
+          "Use Done as the ‘verified completion’ state. Close tasks/stories only when requirements are met and QA verification is satisfied (or the workflow creation/ownership model explicitly allows closure). If bugs remain open, keep the story in Testing until resolved.",
+      },
+      {
+        title: "Review reports & export for stakeholders",
+        content:
+          "Use reports to validate sprint delivery: how many items moved, where the bottlenecks are, and which stories were completed. Export/share progress when needed for stakeholders and continuous improvement.",
       },
     ],
     faq: [
       {
-        q: "Where do I manage users and roles?",
-        a: "Open the Settings tab from the Admin area and use Role/User Management sections to approve accounts and manage permissions.",
+        q: "Where can I manage users and roles?",
+        a: "Go to the Admin/Settings area and open user/role management. Admins can approve sign-ups and adjust roles so users have the correct workflow permissions.",
       },
       {
-        q: "How do I update global settings?",
-        a: "Go to the System Settings area. Global configuration is Admin-only to prevent accidental workflow/security changes.",
+        q: "How do I update platform-wide settings?",
+        a: "Global settings are Admin-only. Use the System/Settings area and update configuration carefully because it affects workflow behavior and access permissions.",
       },
       {
-        q: "Why can't some actions be performed by other roles?",
-        a: "Because the system enforces role-based permissions. If a button is missing/disabled, the current role is not allowed that operation.",
+        q: "Why can’t certain actions be performed by other roles?",
+        a: "The app enforces role-based permissions. If a button is missing/disabled, that specific action is not allowed for the current role.",
       },
       {
-        q: "Can I create projects and also edit any project?",
-        a: "Yes. Admin can create, edit, delete, and manage projects end-to-end.",
+        q: "What is the correct Story lifecycle during a Sprint?",
+        a: "Expect: To Do → In Progress → Testing → Done. Developers drive To Do/In Progress; QA drives Testing verification; Done should be reserved for verified completion.",
       },
       {
-        q: "Who can close tasks in general?",
-        a: "Admin can close tasks as Done after the workflow is ready. Other roles have restrictions depending on whether they created/assigned the task.",
+        q: "Why does a story keep returning to QA Testing?",
+        a: "That usually means QA raised issues/defects and fixes were applied (or needed) but acceptance criteria were not fully satisfied. Continue the bug → fix → re-test loop until verification passes.",
       },
       {
-        q: "What happens when a Developer moves a task to QA Testing?",
-        a: "QA is automatically routed based on the project’s QA setup. The task appears in the QA Testing queue.",
+        q: "How do bugs impact when I can mark a story as Done?",
+        a: "A story should not be treated as completed while relevant bugs are unresolved/open. After developers fix defects, return the story to Testing for re-verification. Mark Done only after QA confirms requirements are met.",
+      },
+      {
+        q: "Can I close a story directly without QA sign-off?",
+        a: "Admin can close tasks when allowed by the permission model, but the operational expectation is verified completion. If QA bugs remain open or acceptance criteria aren’t met, resolve issues first.",
+      },
+      {
+        q: "Who decides the QA routing when a story enters Testing?",
+        a: "Routing is handled by project configuration. When a story/task is moved into QA Testing, the system routes it to the QA member attached to that project.",
       },
       {
         q: "Can QA assign bugs directly to developers?",
-        a: "No. QA can create bug reports and set their statuses, but the PM handles routing/assignment back to Developers.",
+        a: "No. QA reports defects via bug reports and updates bug lifecycle/status. Routing the fix work back to developers is managed through PM/Admin workflow actions.",
       },
       {
-        q: "How do I resolve tasks that are stuck in QA Testing?",
-        a: "Review bug reports related to the task, confirm which Developer is responsible, and ensure the bug lifecycle moves to a resolved state before closure.",
+        q: "How do I handle a sprint where work keeps getting blocked?",
+        a: "Identify the bottleneck: wrong assignee, missing role permissions, misconfigured project routing, or unresolved bug status. Correct the root cause, then re-route the story so the next workflow transition can happen.",
       },
       {
-        q: "Where can I view all notifications?",
-        a: "Use the Notifications module in your dashboard to see system activity across projects.",
-      },
-      {
-        q: "How do employee reports work?",
-        a: "Admin can view company-wide employee reports. Use Reports for activity/performance visibility and export if needed.",
+        q: "Where can I view activity and sprint delivery progress?",
+        a: "Use Reports and Export Center to review story/task movement, completion status, and the overall delivery picture for stakeholders.",
       },
     ],
   },
@@ -105,94 +114,94 @@ export const ROLE_GUIDE_FAQ = {
       {
         title: "Project Manager Overview",
         content:
-          "As a PM, you coordinate projects, sprints, and task distribution. Your focus is keeping the workflow moving and the team aligned.",
+          "As a PM, you coordinate sprints, distribute work, and ensure stories move smoothly through the workflow. Your focus is removing blockers, routing fixes after QA reports issues, and keeping sprint delivery accurate.",
       },
       {
-        title: "Create/manage projects",
+        title: "Sprint planning: group stories by time-box",
         content:
-          "Create projects and configure team members. Add Developers, QA, and Business Users so tasks have the right routing targets.",
+          "Create sprints and group the stories/tasks that must be delivered within the sprint dates. Sprint views help you track which items are currently in To Do, In Progress, Testing, and Done.",
       },
       {
-        title: "Plan the sprint",
+        title: "Create/manage projects to support story routing",
         content:
-          "Create sprints to group tasks and define sprint timelines. Sprint views help you track delivery status across stages.",
+          "Ensure projects have the right members (Developers and QA) and setup, so when you route a story to Testing, it automatically appears in the correct QA queue.",
       },
       {
-        title: "Create and assign tasks",
+        title: "Create stories/tasks and assign owners",
         content:
-          "Break work into tasks and assign Developers. If you update assignees, tasks will appear in the correct developer queues.",
+          "Break sprint goals into tasks/stories and assign them to developers. Assignments affect visibility and ownership—so keep assignees correct to prevent stories from getting stuck.",
       },
       {
-        title: "Track task progress",
+        title: "Track story progress through workflow stages",
         content:
-          "Monitor tasks moving from TODO to In Progress. Keep communication via task comments so blockers are visible.",
+          "Monitor movement: To Do → In Progress → Testing → Done. Use task comments/updates so QA and developers understand expected behavior, progress, and any blockers preventing the next stage.",
       },
       {
-        title: "Send tasks to QA Testing",
+        title: "Send stories to QA Testing (verification gate)",
         content:
-          "When work is ready for verification, move the task flow so it enters QA Testing. The system routes QA automatically for that project.",
+          "When work is ready for verification, move the story/task into QA Testing. The system routes it to the QA member for that project, initiating verification.",
       },
       {
-        title: "Review bugs raised by QA",
+        title: "Review QA outcomes and route fixes",
         content:
-          "When QA reports bugs, review them and route the relevant fix back to the correct Developer.",
+          "If QA raises bugs, review the reported issues and route the fix work back to the appropriate developer(s). The story should return to Testing after fixes so QA can re-verify.",
       },
       {
-        title: "Coordinate re-verification",
+        title: "Coordinate re-verification loops",
         content:
-          "After fixes, the task returns to QA Testing for re-verification. Make sure the team completes verification before closure.",
+          "After developers implement fixes, ensure the story is re-submitted into QA Testing. Repeat until acceptance criteria are satisfied and QA confirms readiness for completion.",
       },
       {
-        title: "Close tasks as Done",
+        title: "Close stories as Done only when verified",
         content:
-          "Once QA confirms, close tasks as Done. PM can close tasks as part of completing the workflow.",
+          "Once QA confirms the story meets requirements with no unresolved issues, close it as Done. This ensures sprint status reflects verified delivery and reduces reporting confusion.",
       },
       {
-        title: "Report progress & export",
+        title: "Report progress & export sprint delivery",
         content:
-          "Use reports and the Export Center to share status and deliverables with Admin and stakeholders.",
+          "Use reports/export to share sprint progress, delivery counts, and bottlenecks with Admin/stakeholders. Keep updates aligned with what actually happened in the workflow.",
       },
     ],
     faq: [
       {
-        q: "How do I assign QA for a task?",
-        a: "Move the task into QA Testing. The system auto-selects the QA member configured for that project.",
+        q: "How do I send a story/task to QA?",
+        a: "Move the task/story into QA Testing. QA routing is handled automatically based on the project’s configured QA member(s).",
       },
       {
-        q: "Can I edit global system settings?",
-        a: "No. Platform-wide configuration is restricted to Admin.",
+        q: "What’s the difference between ‘In Progress’ and ‘Testing’?",
+        a: "In Progress is when development is being performed. Testing is the verification gate where QA validates behavior against acceptance criteria and may raise bugs.",
       },
       {
-        q: "Where can I see sprint progress?",
-        a: "Use the Sprints module to view sprint status, task movement, and overall progress.",
+        q: "Can I edit global settings?",
+        a: "No. Global/platform-wide configuration is Admin-only.",
       },
       {
-        q: "How do I distribute tasks to developers?",
-        a: "Create tasks inside your project/sprint and assign developers in the assignee list. Only configured project members receive task visibility.",
+        q: "Why can’t I close every task immediately?",
+        a: "Because sprint completion is gated by verification. If QA testing is required, closure should happen only after QA confirms requirements are met and defects are resolved.",
       },
       {
-        q: "Why can't I close every task immediately?",
-        a: "You can close tasks, but the system still expects QA verification for tasks that require QA pass. Follow the workflow to avoid premature completion.",
-      },
-      {
-        q: "What happens to a bug after QA sets its status?",
-        a: "Your job is to review it and route fixes. When the bug is resolved and the task is re-tested, you can close the task after confirmation.",
-      },
-      {
-        q: "Can a Developer close a task that was assigned by PM?",
-        a: "Typically, Developers cannot close tasks assigned to them by PM/Admin. They must move such tasks to QA Testing for verification.",
-      },
-      {
-        q: "Can PM manage users?",
-        a: "No. User creation/approval and role changes are Admin-only.",
+        q: "What happens when QA sets a bug status?",
+        a: "QA updates the bug lifecycle to reflect testing outcomes (e.g., Fixed, Reopened, Won’t Fix). You should review the status and route the correct next action back to developers.",
       },
       {
         q: "How do comments help during sprint execution?",
-        a: "Comments provide context and help QA/PM understand what changed, what’s blocked, and what’s ready for testing.",
+        a: "Comments document what changed, what was expected, what was tested, and what is blocked. This reduces back-and-forth during re-verification cycles.",
       },
       {
-        q: "How do deadlines affect workflow visibility?",
-        a: "Deadline changes update sprint/task timelines and reporting. Keep deadlines current to avoid inaccurate status and progress expectations.",
+        q: "How do I distribute tasks to developers correctly?",
+        a: "Create tasks within the correct project/sprint and assign developers as owners/assignees. Only members of that project should reliably see and receive the routing/queue items.",
+      },
+      {
+        q: "Can a Developer close a task that was assigned by PM?",
+        a: "Usually no. When PM/admin assigns work, developers focus on fixing and hand-off to QA Testing; closure typically happens after verification (or per permission model).",
+      },
+      {
+        q: "Where do I see sprint progress?",
+        a: "Use the Sprints module to view sprint status and story/task movement across stages.",
+      },
+      {
+        q: "How do deadlines affect sprint execution?",
+        a: "Deadline changes update sprint/task timelines and influence reporting. Keep them accurate so sprint dashboards reflect real delivery expectations.",
       },
     ],
   },
@@ -202,94 +211,89 @@ export const ROLE_GUIDE_FAQ = {
       {
         title: "Developer Overview",
         content:
-          "As a Developer, you work on tasks assigned to you and keep their progress moving. Use comments to communicate changes and blockers.",
+          "As a Developer, you implement story/task work assigned to you. Your responsibilities include moving work through the workflow appropriately, responding to QA feedback by fixing reported defects, and supporting re-verification until the story is ready for Done.",
       },
       {
-        title: "View your assigned tasks",
+        title: "Work in your assigned queue",
         content:
-          "Open your Tasks view to see what’s assigned to you. If you’re creating personal tasks, ensure they are inside a project you belong to.",
+          "Use the Tasks view to see items assigned to you. If you create tasks, ensure they are inside projects you belong to so they appear in the correct workflow scope.",
       },
       {
-        title: "Start work (TODO → In Progress)",
+        title: "Start development (To Do → In Progress)",
         content:
-          "Move tasks to In Progress when development starts. Use updates/comments to keep PM/QA informed.",
+          "When you begin, move your task/story into In Progress. This signals to PM/QA that development has started and the item is actively being worked on.",
       },
       {
-        title: "Collaborate through comments",
+        title: "Use comments to clarify progress and blockers",
         content:
-          "Add clarifications and update status via task comments so QA understands expected behavior and scope.",
+          "Add task comments to explain what you changed, what remains, and how it matches acceptance criteria. If you need help, clarify requirements early so QA testing doesn’t find preventable mismatches.",
       },
       {
-        title: "Finish your work",
+        title: "Finish development and hand-off to QA Testing",
         content:
-          "When development is complete, determine whether you can close the task or must hand it to QA (depends on whether you created it or it was assigned to you).",
+          "When development is complete and the story is ready for verification, hand it off by moving it to QA Testing (when your permissions allow) or by coordinating with PM to route it for QA.",
       },
       {
-        title: "Hand-off to QA Testing",
+        title: "Respond to QA bug reports",
         content:
-          "If the task must go through verification, move it to QA Testing. QA for that project is routed automatically.",
+          "If QA finds defects, create a fix and drive the story back into QA Testing for re-verification. Treat QA bugs as evidence that acceptance criteria are not yet met.",
       },
       {
-        title: "Respond to bug feedback",
+        title: "Re-verify changes (avoid partial fixes)",
         content:
-          "If QA reports issues, fix the reported problem and help drive the task back to QA Testing for re-check.",
+          "After you address reported issues, ensure the story returns to Testing. Wait for QA to confirm the fix solves the problem and the story meets expected behavior.",
       },
       {
-        title: "Re-verify changes",
+        title: "Understand when you can close as Done",
         content:
-          "After fixes, ensure the task returns to QA Testing and wait for QA approval before considering it fully done.",
+          "Closing is restricted by ownership/permission rules. If a task/story was assigned to you by PM/Admin, you typically cannot close it directly. The expected flow is: fix → QA Testing → PM/Admin closure as Done.",
       },
       {
-        title: "Close tasks you created",
+        title: "Track your performance using reports & notifications",
         content:
-          "You can close tasks only if you personally created them. For assigned tasks, you must use QA Testing hand-off instead.",
-      },
-      {
-        title: "Track your reports & notifications",
-        content:
-          "Use Reports to review your activity/performance and Notifications to stay updated on changes, comments, and sprint events.",
+          "Use Reports and Notifications to track your activity, comments, and sprint-related workflow events.",
       },
     ],
     faq: [
       {
-        q: "How do I update a task status?",
-        a: "Open the task view and select the next allowed status from the status control (based on your permissions and the task’s current stage).",
+        q: "How do I update a task/story status?",
+        a: "Open the task view and select the next allowed status from the status control. Only transitions allowed for your role and current workflow stage will be enabled.",
       },
       {
         q: "Why can I only move tasks to certain statuses?",
-        a: "Workflow transitions are permission-gated. Only allowed transitions are enabled for your role.",
+        a: "Workflow transitions are permission-gated. The system enables only the next valid transitions based on your role and the story’s current stage.",
       },
       {
-        q: "What if a task was assigned to me by Admin/PM?",
-        a: "You can work on it and add comments, but you cannot directly close it. Move it to QA Testing for verification.",
+        q: "A PM/Admin assigned a story to me—can I close it as Done?",
+        a: "Usually no. If PM/Admin assigned the story, you typically complete implementation and hand it to QA Testing for verification. Closure happens after QA confirmation (and based on permission rules).",
       },
       {
-        q: "Can I close tasks assigned to me?",
-        a: "No. If the task was assigned to you by Admin/PM, you must hand it over to QA Testing. Closing such tasks is restricted to Admin/PM/QA after verification.",
+        q: "What should I do if QA keeps raising bugs for the same story?",
+        a: "Continue the fix → re-test loop. Review QA comments carefully (expected behavior, reproduction steps, and acceptance criteria) and ensure your fix addresses the root cause rather than only the symptom.",
       },
       {
-        q: "How do comments help my team?",
-        a: "Comments provide context for PM/QA, document decisions, and clarify expected outcomes. Comments are visible to the task stakeholders.",
+        q: "How does QA hand-off routing work when I move to QA Testing?",
+        a: "When a task/story enters QA Testing, the system routes it to the QA member configured for that project automatically.",
       },
       {
-        q: "How does QA hand-off routing work?",
-        a: "When you move a task to QA Testing, the system routes it to the QA member already attached to that project automatically.",
+        q: "Can I create personal tasks?",
+        a: "Yes, if they are created within projects you have access to. You can manage your personal tasks and close them when appropriate based on permissions and workflow rules.",
       },
       {
-        q: "Can I create my own tasks?",
-        a: "Yes, inside projects you’re assigned to. You can manage your personal tasks and close them when appropriate.",
+        q: "Do comments affect QA/testing?",
+        a: "Yes. Comments provide context for PM/QA: what changed, what was tested, and what you expect. This helps QA verify correctly and reduces rework.",
       },
       {
-        q: "Can I see other employees’ company-wide reports?",
-        a: "No. You can view only your own reports.",
+        q: "Why don’t I see some buttons/actions?",
+        a: "Those actions are disabled by permission rules. Use the workflow steps that your role is allowed to perform for that story stage and ownership.",
       },
       {
-        q: "Can I edit deadlines or projects?",
-        a: "No. Project editing/deadline correction is PM/Admin responsibility. You can focus on task work and communication.",
+        q: "Can I edit deadlines or project configuration?",
+        a: "No. Deadline/project configuration is PM/Admin responsibility. Focus on implementing and communicating story progress.",
       },
       {
-        q: "Why am I not seeing some actions/buttons?",
-        a: "Those actions are disabled for your role by permission rules. Use the allowed workflow steps for your role and task ownership.",
+        q: "Where can I see my updates and notifications?",
+        a: "Use Notifications and Reports in your dashboard to see activity related to your stories, comments, and sprint workflow events.",
       },
     ],
   },
@@ -299,94 +303,89 @@ export const ROLE_GUIDE_FAQ = {
       {
         title: "QA Engineer Overview",
         content:
-          "As QA, you verify tasks and ensure requirements are met. If issues are found, you raise bug reports and help drive resolution through re-testing.",
+          "As QA, your responsibility is to verify stories meet requirements and acceptance criteria. When you find issues, raise bug reports linked to the relevant task/story, and support the re-test loop until defects are resolved and the story is ready for completion.",
       },
       {
-        title: "Review your QA Testing queue",
+        title: "Start with your QA Testing queue",
         content:
-          "Open your tasks queue to see items in QA Testing that require verification.",
+          "Open your tasks queue filtered for QA Testing. These are items that have been handed off for verification.",
       },
       {
-        title: "Validate requirements and behavior",
+        title: "Validate behavior against acceptance criteria",
         content:
-          "Test the task against expected behavior. Confirm acceptance criteria and look for defects or edge cases.",
+          "Test the story against expected behavior. Confirm acceptance criteria and explore edge cases. If something fails, document it so the development team can fix it effectively.",
       },
       {
         title: "Report bugs when needed",
         content:
-          "If something fails, create a bug report linked to that specific task. Include severity and clear description.",
+          "If you detect defects, create bug reports linked to the story/task. Include severity and clear description (what happened, expected vs actual, and any relevant steps to reproduce if available).",
       },
       {
-        title: "Set bug status as information changes",
+        title: "Use bug lifecycle statuses to reflect reality",
         content:
-          "Update the bug lifecycle (In Progress, Won’t Fix, Fixed, Reopened, etc.) based on what you observe during follow-up testing.",
+          "Update the bug lifecycle (e.g., In Progress, Fixed, Reopened, Won’t Fix) based on follow-up testing and what you observe after fixes are applied.",
       },
       {
-        title: "Coordinate with PM/Developers via comments",
+        title: "Coordinate with PM/Developers through comments",
         content:
-          "Use task comments to explain test results, reproduction steps, or acceptance expectations for the team.",
+          "Use task comments to share test results, reproduction steps, and acceptance criteria confirmations. This reduces ambiguity and speeds up re-verification.",
       },
       {
         title: "Re-test after fixes",
         content:
-          "When developers address bugs, the task returns for further QA Testing. Re-verify to ensure the issue is resolved.",
+          "When developers address bugs, the story/task returns for further QA Testing. Re-verify to confirm the fix resolved the issue and did not introduce regressions.",
       },
       {
-        title: "Mark task ready for completion",
+        title: "Mark story ready for Done",
         content:
-          "If everything passes and there are no open issues, move/close the task as Done according to your permission level.",
+          "After everything passes and there are no unresolved issues related to the story, move/close according to your permission level and workflow stage—so the story can reach Done safely.",
       },
       {
-        title: "Stay aligned with workflow rules",
+        title: "Respect ownership and routing rules",
         content:
-          "Don’t attempt actions outside QA responsibilities (like assigning bugs to developers). Routing is handled by PM.",
-      },
-      {
-        title: "Review QA reports & activity",
-        content:
-          "Use Reports to track your QA activity and review progress across sprints.",
+          "QA verifies and reports. Routing fixes back to developers is handled by PM/Admin workflows. Avoid trying to perform non-QA actions outside your permissions.",
       },
     ],
     faq: [
       {
         q: "How do I report a bug?",
-        a: "Open the related task in QA Testing and use the Bug Report option to create a bug linked to that task.",
+        a: "Open the story/task that is in QA Testing and use the Bug Report option to create a bug linked to that specific item.",
       },
       {
-        q: "What should I do if I find a bug?",
-        a: "Create a bug report with enough detail for reproduction. Keep the task in QA Testing until the issue is resolved through re-test.",
+        q: "What should I include in a good bug report?",
+        a: "Clearly describe what failed, what you expected, and how to reproduce. If you know severity/impact, include it—this helps developers prioritize and fix correctly.",
       },
       {
-        q: "When should I move a task to Done?",
-        a: "After verification is complete and the task satisfies requirements with no open/unresolved issues.",
+        q: "When should a story be moved to Done?",
+        a: "After verification is complete and the story satisfies acceptance criteria with no open/unresolved issues tied to it.",
       },
       {
-        q: "Can QA assign bugs to developers?",
-        a: "No. QA can create bug reports and set their statuses, but assigning/routing fixes to developers is managed by PM.",
+        q: "Can QA assign bugs directly to developers?",
+        a: "No. QA creates bug reports and updates their status. PM/Admin routes the work back to developers through the story workflow.",
       },
       {
-        q: "How do bug statuses work?",
-        a: "Update the bug lifecycle (In Progress, Won’t Fix, Fixed, Reopened). QA uses this to reflect your testing outcomes across iterations.",
+        q: "How do bug statuses affect the workflow?",
+        a: "Bug lifecycle statuses reflect testing outcomes across iterations (e.g., Fixed vs Reopened). They guide the re-test loop until the story is verified and complete.",
       },
       {
-        q: "Can QA update global system settings?",
-        a: "No. Global settings are restricted to Admin.",
+        q: "Can QA change global system settings?",
+        a: "No. Global configuration is Admin-only.",
       },
       {
-        q: "Can QA create personal tasks?",
-        a: "Yes. You can create personal tasks inside assigned projects and manage their progress/closure according to permissions.",
+        q: "Do I need to keep the story in QA Testing after raising a bug?",
+        a: "Yes. Keep the story in the verification path until the issue is resolved through re-testing and acceptance criteria are met.",
       },
       {
-        q: "Where do I see my QA queue?",
-        a: "Use the tasks area filtered for QA Testing items assigned to you.",
+        q: "Where do I see my QA testing items?",
+        a: "In the Tasks section filtered for QA Testing items assigned to you.",
       },
       {
-        q: "What if a task keeps coming back to QA Testing?",
-        a: "That means fixes were made (or changes were required). Continue re-verifying until acceptance criteria are met.",
+        q: "What if a story keeps coming back to QA Testing?",
+        a: "That indicates fixes were applied but QA still found gaps, or further verification is needed. Continue re-testing until acceptance criteria are fully satisfied.",
       },
       {
         q: "Can QA edit/delete bug reports?",
-        a: "Bug deletion is restricted to Admin. QA may still update bug status and provide test feedback." ,
+        a: "Bug deletion is typically restricted (Admin/PM). QA can still update bug status and provide test feedback via comments.",
       },
     ],
   },
@@ -396,97 +395,86 @@ export const ROLE_GUIDE_FAQ = {
       {
         title: "Business User Overview",
         content:
-          "As a Business User, you monitor project progress and provide feedback. You can view reports and status, and leave comments for PM/Dev/QA.",
+          "As a Business User, you monitor sprint/story delivery, validate whether outcomes match business expectations, and provide feedback early. You mainly influence quality through review and comments rather than through workflow control.",
       },
       {
-        title: "Track project status",
+        title: "Track story/project status during the sprint",
         content:
-          "Use Projects to monitor current stage, key milestones, and overall workflow progress.",
+          "Use Projects and Sprint views to understand where stories are in the workflow. Focus on whether the work aligns with business intent and milestones.",
       },
       {
-        title: "Review reports & summaries",
+        title: "Review deliverables using reports & summaries",
         content:
-          "Open the Reports module to view summaries and performance insights relevant to stakeholders.",
+          "Open Reports for role-relevant summaries. Use these to check delivery progress and understand overall performance without needing internal workflow details.",
       },
       {
-        title: "Leave feedback using comments",
+        title: "Give feedback using comments",
         content:
-          "Use comments on tasks/projects to clarify requirements, ask questions, or suggest adjustments.",
+          "Leave clear feedback on tasks/stories: what is expected, what seems wrong, and what success looks like. Your input helps PM/QA tighten acceptance criteria and reduces rework loops.",
       },
       {
-        title: "Collaborate during QA cycles",
+        title: "Participate during QA cycles",
         content:
-          "When tasks enter QA Testing, review outcomes and provide product/requirements feedback via comments to ensure correctness.",
+          "When stories enter QA Testing, review the outcome and provide product/requirements feedback via comments. This helps ensure the final result matches acceptance criteria, not just technical behavior.",
       },
       {
-        title: "Stay informed via notifications",
+        title: "Confirm key deliverables before Done",
         content:
-          "Use Notifications to keep track of task updates, sprint changes, and comment activity.",
-      },
-      {
-        title: "Confirm key deliverables",
-        content:
-          "As tasks move toward Done, confirm that scope and expectations match what the business needs.",
+          "As a story approaches completion, verify that scope and business expectations are met. If something is missing, raise it via comments promptly.",
       },
       {
         title: "Report requirement gaps early",
         content:
-          "If something doesn’t meet expectations, raise it through comments sooner rather than after completion.",
+          "If something doesn’t match expectations, report it early—before the story is marked Done. Early feedback prevents late-stage rollbacks and repeated fixes.",
       },
       {
-        title: "Understand role limitations",
+        title: "Understand your role limitations",
         content:
-          "Business Users are read-only for tasks/projects (no edit/delete). Your impact comes through feedback and review.",
-      },
-      {
-        title: "Use feedback to improve quality",
-        content:
-          "Consistent feedback helps PM and QA tighten acceptance, resulting in fewer rework loops.",
+          "Business Users are generally read-only for edits/deletes. Your impact is through visibility, review, and feedback comments.",
       },
     ],
     faq: [
       {
-        q: "Can I create tasks?",
-        a: "No. Task creation, assignment, and task closure are restricted to PM/Admin (and workflow steps for Dev/QA).",
+        q: "Can I create tasks or stories?",
+        a: "No. Task/story creation, assignment, and workflow closure are restricted to PM/Admin (and QA/Dev actions within their allowed workflow responsibilities).",
       },
       {
         q: "Can I edit or delete projects?",
-        a: "No. Project editing/deleting is restricted to PM/Admin. Business Users can only view projects and provide comments.",
+        a: "No. Project editing/deleting is restricted to PM/Admin. Business Users can view projects and leave comments for guidance/clarification.",
       },
       {
         q: "Where can I read reports?",
-        a: "Use the Reports tab in the sidebar to view summaries and analytics available for your role.",
+        a: "Use the Reports section in the dashboard. You’ll see role-relevant summaries and delivery insights.",
       },
       {
         q: "Can I comment on tasks or projects?",
-        a: "Yes. You can add comments to share feedback and ask questions. PM/Dev/QA will review and act on them.",
+        a: "Yes. Comments are the best way to share requirements feedback, questions, or suggested changes. PM/Dev/QA will review and act on it.",
       },
       {
         q: "Can I see company-wide employee reports?",
-        a: "Typically you can view reports/summaries relevant to business stakeholders. Detailed employee performance reports are restricted to Admin/PM.",
+        a: "Usually not. Access to detailed employee performance reports is restricted to Admin/PM.",
       },
       {
         q: "How do I request a change?",
-        a: "Add a comment to the relevant task/project describing what needs to change and why. PM can then adjust scope or create follow-up tasks.",
+        a: "Add a comment to the relevant task/story explaining what must change and why. PM can then adjust scope, re-route work, or create follow-up tasks.",
       },
       {
         q: "What if I disagree with QA results?",
-        a: "Use task comments to explain the mismatch (acceptance criteria, expected behavior, screenshots/notes if available) so the team can rework.",
+        a: "Explain the mismatch clearly in comments—point to acceptance criteria, expected behavior, or missing requirements. This helps the team rework correctly.",
       },
       {
         q: "Can I access bug details?",
-        a: "You can often see bug references through the related task. Exact bug management actions (edit/delete) remain restricted to Admin/PM/QA.",
+        a: "You may see bug references through the related story/task. Direct bug management actions (edit/delete) remain restricted to Admin/PM/QA depending on permissions.",
       },
       {
         q: "Do notifications include comment updates?",
-        a: "Yes. You’ll receive alerts for relevant activity such as task updates, comment changes, and sprint progress events.",
+        a: "Yes. Notifications typically include activity such as task changes, comment updates, and sprint-related events.",
       },
       {
-        q: "Why can’t I perform edits?",
-        a: "Because your role is permissioned for read-only viewing and commenting only. Editing is restricted by role-based permissions.",
+        q: "Why can’t I perform edits in the UI?",
+        a: "Because your role is permissioned for viewing and commenting only. Editing and workflow actions are restricted by role-based permissions.",
       },
     ],
   },
 };
-
 

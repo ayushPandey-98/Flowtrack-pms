@@ -11,6 +11,10 @@ import {
 } from "../services/api";
 import { toast } from "sonner";
 import Icons from "../components/Icons";
+import { useAuth } from "../context/AuthContext";
+import { useNavigate } from "react-router-dom";
+
+// NOTE: used to refresh role immediately after admin role change
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const normalizeUsers = (payload) => {
@@ -145,6 +149,9 @@ function confirmToast({
 
 // ─────────────────────────────────────────────────────────────────────────────
 export default function EmployeesPage() {
+  const { refreshUser, user: authUser } = useAuth();
+  const navigate = useNavigate();
+
   const [activeTab, setActiveTab] = useState("pending");
   const [pendingUsers, setPendingUsers] = useState([]);
   const [approvedUsers, setApprovedUsers] = useState([]);
@@ -177,9 +184,6 @@ export default function EmployeesPage() {
     };
   }, [search, isSearchingRef]);
 
-
-
-
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
@@ -200,7 +204,6 @@ export default function EmployeesPage() {
       getRejectedUsers(),
       getEditedUsers(),
     ]);
-
 
     if (pendRes.status === "fulfilled")
       setPendingUsers(normalizeUsers(pendRes.value.data));
@@ -454,13 +457,63 @@ export default function EmployeesPage() {
   const handleUpdate = async (e) => {
     e.preventDefault();
     setSaving(true);
+
     try {
       await updateUser(selectedUser.id, editForm);
+
+      const updatedUserId = selectedUser?.id || selectedUser?._id;
+      const currentUserId = authUser?._id || authUser?.id;
+
+      // Notify app that a user was updated
+      window.dispatchEvent(
+        new CustomEvent("flowtrack:user-role-changed", {
+          detail: {
+            userId: updatedUserId,
+          },
+        }),
+      );
+
       toast.success(`${editForm.name} updated`);
       setShowEditModal(false);
+
       await fetchAll(true);
+
+      // If current logged-in user was updated
+      if (
+        updatedUserId &&
+        currentUserId &&
+        String(updatedUserId) === String(currentUserId)
+      ) {
+        const fresh = await refreshUser();
+
+        const newRole = fresh?.role || editForm.role;
+
+        if (fresh) {
+          setTimeout(() => {
+            localStorage.setItem("user", JSON.stringify(fresh));
+          }, 100);
+        }
+
+        const routes = {
+          ADMIN: "/admin",
+          PM: "/Project-manager",
+          DEVELOPER: "/developer",
+          QA: "/qa",
+          BUSINESS_USER: "/business",
+        };
+
+        const nextPath = routes[newRole] || "/business";
+
+        setTimeout(() => {
+          if (window.location.pathname !== nextPath) {
+            window.location.replace(nextPath);
+          }
+        }, 300);
+      }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Update failed");
+      console.error("Update User Error:", err);
+
+      toast.error(err?.response?.data?.message || "Failed to update user");
     } finally {
       setSaving(false);
     }

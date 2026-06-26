@@ -4,11 +4,12 @@ import Icons from "../Icons";
 
 function FieldRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between py-2.5 border-b border-slate-50 last:border-0">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 py-2.5 border-b border-slate-50 last:border-0">
       <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
         {label}
       </span>
-      <span className="text-xs font-semibold text-slate-800 text-right max-w-[60%] truncate">
+
+      <span className="text-xs font-semibold text-slate-800 break-words sm:text-right">
         {value || "—"}
       </span>
     </div>
@@ -32,11 +33,12 @@ export default function RoleProfileCard({ user, roleConfig }) {
 
   return (
     <div
-      className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+
+  className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden w-full"
       style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
     >
       {/* Header */}
-      <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+<div className="flex items-center gap-2.5 px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50">
         <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white shrink-0">
           <Icons.Shield />
         </div>
@@ -48,24 +50,23 @@ export default function RoleProfileCard({ user, roleConfig }) {
         </div>
       </div>
 
-      <div className="p-5">
+      <div className=" p-4 sm:p-5">
         {/* User identity block */}
-        <div className="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-xl mb-5">
+       <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-slate-50 border border-slate-200 rounded-xl mb-4">
           {/* Avatar */}
-          <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm">
-            {user?.name?.charAt(0)?.toUpperCase() || "?"}
+<div className="w-12 h-12 mx-auto sm:mx-0 rounded-xl bg-slate-900 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm">            {user?.name?.charAt(0)?.toUpperCase() || "?"}
           </div>
 
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-slate-900 truncate">
+       <div className="flex-1 min-w-0 text-center sm:text-left">
+    <p className="text-sm sm:text-base font-bold text-slate-900 break-words">
               {user?.name || "—"}
             </p>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+         <p className="text-[11px] text-slate-500 break-all mt-0.5">
               {user?.email || "—"}
             </p>
             {badgeLabel && (
               <span
-                className={`inline-flex items-center gap-1 mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}`}
+             className={`inline-flex items-center gap-1 mt-2 text-[10px] font-bold px-2 py-1 rounded-full border ${badgeCls}`}
               >
                 <Icons.Check />
                 {badgeLabel}

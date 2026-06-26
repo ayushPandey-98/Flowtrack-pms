@@ -301,12 +301,10 @@ export const getProjectEmployees = async (req, res) => {
     }
 
 
-    // Include PMs if they are connected to the project as either:
-    // - team member (project.teamMembers)
-    // - project lead (project.projectLead)
-    // Always exclude ADMIN users from the assign dropdown.
+    // Include all users associated with the project (teamMembers + projectLead).
+    // Treat ADMIN like an employee for task assignment so other admins can still see them in assignees.
     const employees = [...project.teamMembers, project.projectLead]
-      .filter((member) => member && member.role !== "ADMIN")
+      .filter((member) => member)
       // De-dupe by _id
       .filter(
         (m, idx, arr) =>
@@ -315,6 +313,7 @@ export const getProjectEmployees = async (req, res) => {
             (x) => x._id?.toString() === m._id?.toString(),
           ),
       );
+
 
     res.json({
 

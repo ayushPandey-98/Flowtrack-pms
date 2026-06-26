@@ -30,6 +30,7 @@ import {
   getNotificationSummary,
   getProjectName,
 } from "../utils/notificationDisplay.js";
+import RoleGuideFaqTabs from "./RoleGuideFaqTabs.jsx";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ value, total, label, color = "#0f172a" }) {
@@ -1519,6 +1520,7 @@ export default function AdminDashboard() {
           {activeTab === "guideFaq" && (
             <div className="w-full">
               <RoleGuideFaq />
+     
             </div>
           )}
 

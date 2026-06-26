@@ -214,13 +214,13 @@ export default function SprintPage() {
           <button
             onClick={() => refreshSprintData(true)}
             disabled={refreshing}
-            title="Refresh"
-            className="w-9 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition disabled:opacity-40"
+            title="Refresh Sprint"
+            className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[12px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="15"
-              height="15"
+              width="14"
+              height="14" 
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -234,6 +234,8 @@ export default function SprintPage() {
               <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
               <path d="M8 16H3v5" />
             </svg>
+
+            {refreshing ? "Refreshing..." : "Refresh"}
           </button>
           {canManage && (
             <button
@@ -321,8 +323,7 @@ export default function SprintPage() {
             bg: "bg-amber-50",
             text: "text-amber-700",
             iconBg: "bg-amber-100",
-            icon: <Icons.InProgess/>
-         
+            icon: <Icons.InProgess />,
           },
 
           {
@@ -347,65 +348,76 @@ export default function SprintPage() {
               </svg>
             ),
           },
-        ].map((s, i) => (
-          <div
-            key={i}
-            onClick={() => setFilterStatus(i === 0 ? "All" : s.label)}
-            className={`
-        rounded-lg border p-3 cursor-pointer transition-all
-        ${
-          i === 0
-            ? `${s.bg} ${s.text} border-slate-800`
-            : `${s.bg} border-slate-200`
-        }
-        ${
-          (i === 0 ? filterStatus === "All" : filterStatus === s.label)
-            ? "ring-2 ring-slate-900 border-slate-900"
-            : ""
-        }
-      `}
-          >
-            {/* Top */}
-            <div className="flex items-center justify-between">
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wider ${
-                  i === 0 ? "text-slate-300" : "opacity-70"
-                }`}
-              >
-                {s.label}
-              </span>
+].map((s, i) => (
+  <div
+    key={i}
+    onClick={() => setFilterStatus(i === 0 ? "All" : s.label)}
+    className={`
+      rounded-xl border cursor-pointer
+      px-3 py-2.5 transition-all duration-200
+      ${
+        i === 0
+          ? `${s.bg} ${s.text} border-slate-800`
+          : `${s.bg} border-slate-200 hover:border-slate-300`
+      }
+      ${
+        (i === 0 ? filterStatus === "All" : filterStatus === s.label)
+          ? "ring-1 ring-slate-900 border-slate-900"
+          : ""
+      }
+    `}
+  >
+    <div className="flex items-center justify-between">
+      <div>
+        <p
+          className={`text-[9px] font-bold uppercase tracking-wider ${
+            i === 0 ? "text-slate-300" : "text-slate-500"
+          }`}
+        >
+          {s.label}
+        </p>
 
-              <div
-                className={`
-            h-8 w-8 rounded-xl flex items-center justify-center
-            ${s.iconBg}
-            ${i === 0 ? "text-white" : s.text}
-          `}
-              >
-                {s.icon}
-              </div>
-            </div>
+        <h3
+          className={`mt-1 text-[22px] font-extrabold leading-none ${
+            i === 0 ? "text-white" : "text-slate-900"
+          }`}
+        >
+          {s.value}
+        </h3>
+      </div>
 
-            {/* Value */}
-            <div className="mt-4 flex items-end justify-between">
-              <h3
-                className={`text-2xl font-extrabold leading-none ${
-                  i === 0 ? "text-white" : "text-slate-900"
-                }`}
-              >
-                {s.value}
-              </h3>
+      <div
+        className={`
+          h-8 w-8 rounded-lg flex items-center justify-center
+          ${s.iconBg}
+          ${i === 0 ? "text-white" : s.text}
+        `}
+      >
+        {s.icon}
+      </div>
+    </div>
 
-              <span
-                className={`text-[10px] font-medium ${
-                  i === 0 ? "text-slate-400" : "opacity-60"
-                }`}
-              >
-                Sprints
-              </span>
-            </div>
-          </div>
-        ))}
+    <div className="mt-2 flex items-center justify-between">
+      <span
+        className={`text-[10px] ${
+          i === 0 ? "text-slate-400" : "text-slate-500"
+        }`}
+      >
+        Sprints
+      </span>
+
+      {(i === 0 ? filterStatus === "All" : filterStatus === s.label) && (
+        <span
+          className={`text-[9px] font-semibold ${
+            i === 0 ? "text-white" : "text-slate-700"
+          }`}
+        >
+          ● Selected
+        </span>
+      )}
+    </div>
+  </div>
+))}
       </div>
 
       {/* ── Search + Filters ── */}

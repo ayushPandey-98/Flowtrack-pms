@@ -21,7 +21,6 @@ import QaAssignModal from "../components/QaAssignModal";
 import KeepAliveTab from "../components/KeepAliveTab";
 import RoleGuideFaq from "./RoleGuideFaq";
 
-
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ completed, total }) {
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
@@ -221,7 +220,7 @@ export default function DeveloperDashboard() {
 
     return (
       // <div className="relative w-full min-w-[120px]">
-          <div className="relative w-[180px]">
+      <div className="relative w-[180px]">
         {/* Status Dot */}
         <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2">
           <div
@@ -577,7 +576,6 @@ export default function DeveloperDashboard() {
     { id: "settings", label: "Settings", Icon: Icons.Settings },
   ];
 
-
   return (
     <div
       style={{ fontFamily: "'DM Sans', 'Helvetica Neue', sans-serif" }}
@@ -666,7 +664,15 @@ export default function DeveloperDashboard() {
                 <NavIcon />
 
                 {sidebarOpen && (
-                  <span className="text-xs font-medium">{label}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium">{label}</span>
+
+                    {id === "guideFaq" && (
+                      <span className="px-1.5 py-0.5 relative bottom-2 rounded-full bg-red-500 text-white text-[8px] font-bold uppercase leading-none">
+                        NEW
+                      </span>
+                    )}
+                  </div>
                 )}
               </button>
             );
@@ -701,7 +707,7 @@ export default function DeveloperDashboard() {
         {/* Header */}
         <header className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between sticky top-0 z-10">
           <div>
-          <h1 className="text-base font-bold text-slate-800">
+            <h1 className="text-base font-bold text-slate-800">
               {activeTab === "dashboard" && "Overview"}
               {activeTab === "projects" && "My Projects"}
               {activeTab === "sprints" && "Sprints"}
@@ -1096,7 +1102,7 @@ export default function DeveloperDashboard() {
           {/* ── TASKS ───────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "tasks"}>
             <>
-    <div className="w-full max-w-[1400px] mx-auto px-4">
+              <div className="w-full max-w-[1400px] mx-auto px-4">
                 {loading ? (
                   <div className="flex items-center justify-center mt-40 gap-2 py-8">
                     {/* Spinner */}
@@ -1111,7 +1117,7 @@ export default function DeveloperDashboard() {
                   <>
                     {/* Create Task Button + Refresh */}
                     {/* Top Header */}
-                <div className="mb-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div className="mb-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                       {/* Left */}
                       <div className="flex items-center gap-2">
                         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white">
@@ -1214,7 +1220,7 @@ export default function DeveloperDashboard() {
                     ) : (
                       <>
                         {/* Summary */}
-<div className="mb-5 grid grid-cols-5 md:grid-cols-5 xl:grid-cols-5 gap-3">
+                        <div className="mb-5 grid grid-cols-5 md:grid-cols-5 xl:grid-cols-5 gap-3">
                           {[
                             {
                               label: "Total",
@@ -1249,7 +1255,7 @@ export default function DeveloperDashboard() {
                           ].map((item, i) => (
                             <div
                               key={i}
-                        className={`${item.color} flex items-center justify-between rounded-xl px-4 py-3 min-h-[72px]`}
+                              className={`${item.color} flex items-center justify-between rounded-xl px-4 py-3 min-h-[72px]`}
                             >
                               {/* Left */}
                               <div className="min-w-0">
@@ -1268,9 +1274,9 @@ export default function DeveloperDashboard() {
                           ))}
                         </div>
                         {/* Search + Filters */}
-<div className="mb-3 flex flex-col lg:flex-row lg:items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
+                        <div className="mb-3 flex flex-col lg:flex-row lg:items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
                           {/* Search */}
-                   <div className="relative flex-1 min-w-[280px]">
+                          <div className="relative flex-1 min-w-[280px]">
                             <input
                               type="text"
                               placeholder="Search task, project..."
@@ -1497,7 +1503,7 @@ export default function DeveloperDashboard() {
                                         </span>
                                       </td>
 
-                            <td className="px-4 py-3 w-[220px]">
+                                      <td className="px-4 py-3 w-[220px]">
                                         <StatusSelect
                                           value={task.status}
                                           onChange={(newStatus) =>
@@ -1715,7 +1721,6 @@ export default function DeveloperDashboard() {
               roleConfig={ROLE_SETTINGS_CONFIG[getRoleKeyFromUser(user)]}
             />
           )}
-
         </main>
       </div>
     </div>
