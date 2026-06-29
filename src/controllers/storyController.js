@@ -128,6 +128,37 @@ export const createStory = async (req, res) => {
     const createdByName =
       story?.createdBy?.name || story.createdByName || undefined;
 
+    // 🔔 NOTIFICATION: Notify sprint project users about new story
+    try {
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+
+      const projectId = story?.sprintId?.projectId?._id || story?.sprintId?.projectId;
+      const targetUserIds = await getNotificationTargets(projectId, null, "storyCreated");
+
+      await createNotification({
+        title: `New Story Created: ${story.title}`,
+        message: `${req.user.name} created story "${story.title}" in sprint "${story.sprintId?.name || "Sprint"}"`,
+        type: "taskUpdated",
+        activityType: "create",
+        targetUserIds,
+        projectId,
+        sprintId: story.sprintId?._id || story.sprintId,
+        taskId: null,
+        performedBy: req.user.id,
+        metadata: {
+          storyId: story._id,
+          priority: story.priority,
+          status: story.status,
+          storyPoints: story.storyPoints,
+        },
+      });
+    } catch (notifError) {
+      console.warn("Story create notification failed:", notifError.message);
+    }
+
     res
       .status(201)
       .json({
@@ -346,6 +377,36 @@ export const updateStory = async (req, res) => {
       { path: "assignee", select: "name email role" },
     ]);
 
+    // 🔔 NOTIFICATION: Notify sprint project users about story update
+    try {
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+
+      const projectId = story?.sprintId?.projectId?._id || story?.sprintId?.projectId;
+      const targetUserIds = await getNotificationTargets(projectId, null, "storyUpdated");
+
+      await createNotification({
+        title: `Story Updated: ${story.title}`,
+        message: `${req.user.name} updated story "${story.title}"`,
+        type: "taskUpdated",
+        activityType: "update",
+        targetUserIds,
+        projectId,
+        sprintId: story.sprintId?._id || story.sprintId,
+        performedBy: req.user.id,
+        metadata: {
+          storyId: story._id,
+          updatedFields: Object.keys(req.body || {}).filter(
+            (k) => req.body[k] !== undefined,
+          ),
+        },
+      });
+    } catch (notifError) {
+      console.warn("Story update notification failed:", notifError.message);
+    }
+
     res
       .status(200)
       .json({ success: true, message: "Story updated successfully", story });
@@ -394,6 +455,33 @@ export const deleteStory = async (req, res) => {
     }
 
     await Story.findByIdAndDelete(id);
+
+    // 🔔 NOTIFICATION: Notify sprint project users about story deletion
+    try {
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+      const { getNotificationTargets } =
+        await import("../utils/notificationTargets.js");
+
+      const projectId = sprint?.projectId?._id || sprint?.projectId;
+      const targetUserIds = await getNotificationTargets(projectId, null, "storyDeleted");
+
+      await createNotification({
+        title: `Story Deleted: ${story.title}`,
+        message: `${req.user.name} deleted story "${story.title}"`,
+        type: "taskDeleted",
+        activityType: "delete",
+        targetUserIds,
+        projectId,
+        sprintId: sprint?._id,
+        performedBy: req.user.id,
+        metadata: {
+          storyId: story._id,
+        },
+      });
+    } catch (notifError) {
+      console.warn("Story delete notification failed:", notifError.message);
+    }
 
     res
       .status(200)

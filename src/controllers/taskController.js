@@ -662,7 +662,6 @@ export const updateTask = async (req, res) => {
     const isAdmin = req.user.role === "ADMIN";
     const isPM = req.user.role === "PM";
 
-   
     if (!isAssignee && !isCreator && !isAdmin && !isPM) {
       return res.status(403).json({
         message: `Access denied. Assignee: ${isAssignee}, Creator: ${isCreator}, Role: ${req.user.role}`,

@@ -301,7 +301,7 @@ function App() {
             {/* 404 Route */}
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
-          <Toaster richColors position="top-right" />
+          <Toaster richColors position="bottom-right" />
         </BrowserRouter>
       </NotificationProvider>
     </AuthProvider>

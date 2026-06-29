@@ -131,12 +131,19 @@ API.interceptors.response.use(
       error.config?.url?.includes(path),
     );
 
-    if (error.response?.status === 401 && isAuthRoute) {
-      console.log("Auth route 401 - clearing storage");
-      localStorage.clear();
-      window.location.href = "/";
-    } else if (error.response?.status === 401) {
-      console.warn("401 on data route - token stale, refreshing auth context");
+    if (error.response?.status === 401) {
+      // Session/token expired (or not authorized). Force logout + redirect.
+      // Avoid rendering empty dashboards by coordinating state via a global event.
+      try {
+        localStorage.clear();
+      } catch {
+        // ignore
+      }
+
+      // Notify AuthContext to clear state and redirect
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("flowtrack:auth-invalid"));
+      }
     }
 
     return Promise.reject(error);

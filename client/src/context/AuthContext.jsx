@@ -199,12 +199,31 @@ export const AuthProvider = ({ children }) => {
     };
   }, [token]);
 
-  const logout = () => {
+  const logout = useCallback((options = {}) => {
     setUser(null);
     setToken(null);
     localStorage.clear();
     setError(null);
-  };
+
+    if (options?.redirect !== false) {
+      // Use hard navigation to fully reset app state
+      window.location.href = window.location.origin + "/";
+    }
+  }, []);
+
+  // Listen for token invalidation events coming from the API layer
+  useEffect(() => {
+    const onAuthInvalid = () => {
+      try {
+        logout({ redirect: true });
+      } catch {
+        // ignore
+      }
+    };
+
+    window.addEventListener("flowtrack:auth-invalid", onAuthInvalid);
+    return () => window.removeEventListener("flowtrack:auth-invalid", onAuthInvalid);
+  }, [logout]);
 
   const setAuthError = (errorMsg) => {
     setError(errorMsg);

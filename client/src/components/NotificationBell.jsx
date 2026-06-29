@@ -130,44 +130,57 @@ function NotificationItem({ notification, onMarkRead }) {
         </div>
 
         {/* Text */}
-        <div className="flex-1 min-w-0">
-          {/* Activity badge */}
-          {notification.activityType && (
-            <span
-              className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full mb-1 ${getActivityClass?.(notification.activityType) || cfg.light}`}
-            >
-              {getActivityLabel?.(notification.activityType) ||
-                notification.activityType}
-            </span>
-          )}
+    <div className="flex-1 min-w-0">
+  {/* Activity Badge */}
+  {notification.activityType && (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide mb-1.5 ${
+        getActivityClass?.(notification.activityType) || cfg.light
+      }`}
+    >
+      {getActivityLabel?.(notification.activityType) ||
+        notification.activityType}
+    </span>
+  )}
 
-          {/* Title */}
-          <p
-            className={`text-xs font-semibold leading-snug mb-0.5 ${isUnread ? "text-slate-900" : "text-slate-700"}`}
-          >
-            {notification.title}
-          </p>
+  {/* Title */}
+  <h4
+    className={`truncate text-[13px] font-semibold leading-5 ${
+      isUnread ? "text-slate-900" : "text-slate-700"
+    }`}
+  >
+    {notification.title}
+  </h4>
 
-          {/* Actor */}
-          {actor && (
-            <p className="text-[11px] text-slate-400 mb-1">
-              by <span className="font-medium text-slate-500">{actor}</span>
-            </p>
-          )}
+  {/* Summary */}
+  {(message || summary) && (
+    <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-500">
+      {message || summary}
+    </p>
+  )}
 
-          {/* Message / summary */}
-          {(message || summary) && (
-            <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
-              {message || summary}
-            </p>
-          )}
-
-          {/* Time */}
-          <div className="flex items-center gap-1 mt-1.5 text-[10px] text-slate-400">
-            <Icons.Clock />
-            {formatTimeAgo(notification.createdAt)}
-          </div>
+  {/* Footer */}
+  <div className="mt-2 flex items-center justify-between gap-2">
+    {actor ? (
+      <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-[9px] font-bold text-white shrink-0">
+          {actor.charAt(0).toUpperCase()}
         </div>
+
+        <span className="truncate text-[10px] font-semibold text-slate-600">
+          {actor}
+        </span>
+      </div>
+    ) : (
+      <div />
+    )}
+
+    <div className="flex items-center gap-1 whitespace-nowrap text-[10px] text-slate-400">
+      <Icons.Clock className="h-3 w-3" />
+      <span>{formatTimeAgo(notification.createdAt)}</span>
+    </div>
+  </div>
+</div>
 
         {/* Mark-read button */}
         {isUnread && (

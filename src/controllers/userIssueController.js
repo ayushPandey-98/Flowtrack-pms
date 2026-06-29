@@ -33,6 +33,32 @@ export const createUserIssue = async (req, res) => {
       status: "OPEN",
     });
 
+    // 🔔 NOTIFICATION: notify ADMIN only about new user issue
+    try {
+      const { default: createNotification } =
+        await import("../utils/createNotification.js");
+
+      const adminTargets = ["ADMIN"];
+
+      await createNotification({
+        title: "New Issue Submitted",
+        message: `${req.user.name} submitted an issue: ${msg}`,
+        type: "adminAlert",
+        activityType: "create",
+        roleTargets: adminTargets,
+        targetUserIds: [],
+        performedBy: req.user?.id,
+        metadata: {
+          issueId: created?._id,
+          submittedBy: req.user?.id,
+          issueRole: role,
+          status: created?.status,
+        },
+      });
+    } catch (notifError) {
+      console.warn("Issue notification failed:", notifError.message);
+    }
+
     return res.status(201).json({
       success: true,
       data: created,

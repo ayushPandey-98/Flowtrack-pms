@@ -8,11 +8,18 @@ import {
 } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import { notificationAPI } from "../services/notificationApi.js";
+import { toast } from "sonner";
+import {
+  getActivityLabel,
+  getActorName,
+  getNotificationMessage,
+  getNotificationSummary,
+} from "../utils/notificationDisplay.js";
+
 const NotificationContext = createContext(null);
 
 export const NotificationProvider = ({ children }) => {
   const { isAuthenticated, loading: authLoading, socket } = useAuth();
-
 
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -54,7 +61,6 @@ export const NotificationProvider = ({ children }) => {
       setUnreadCount(0);
     }
   }, [isAuthenticated, authLoading]);
-
 
   /* ---------------------------------- */
   /* Fetch full notifications           */
@@ -219,24 +225,101 @@ export const NotificationProvider = ({ children }) => {
     trySetAppBadge(unreadCount);
   }, [isAuthenticated, authLoading, initialized, unreadCount, trySetAppBadge]);
 
-
   /* ---------------------------------- */
   /* WebSocket real-time notifications  */
   /* ---------------------------------- */
   useEffect(() => {
     if (!socket || !isAuthenticated) return;
 
-    socket.on('newNotification', (notification) => {
-      setNotifications(prev => [notification, ...prev]);
-      setUnreadCount(prev => prev + 1);
-      console.log('🔔 New real-time notification:', notification.title);
+    socket.on("newNotification", (notification) => {
+      setNotifications((prev) => [notification, ...prev]);
+      setUnreadCount((prev) => prev + 1);
+
+      const title = notification?.title || notification?.type || "Notification";
+      const summary = notification ? getNotificationSummary(notification) : "";
+      const message = notification ? getNotificationMessage(notification) : "";
+      const actor = notification ? getActorName(notification) : "";
+      const action = notification
+        ? getActivityLabel(notification?.activityType)
+        : "";
+
+      toast.custom(
+        (t) => (
+          <div
+            className="group pointer-events-auto w-[340px] max-w-[calc(100vw-20px)] cursor-pointer"
+            onClick={() => toast.dismiss(t)}
+          >
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl transition-all duration-200 group-hover:shadow-2xl">
+              <div className="flex items-start gap-3">
+                {/* Icon */}
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                    />
+                  </svg>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  {/* Header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="truncate text-[13px] font-semibold text-slate-900">
+                      {title}
+                    </h4>
+
+                    <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-700">
+                      {action || "Update"}
+                    </span>
+                  </div>
+
+                  {/* Message */}
+                  {(message || summary) && (
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500">
+                      {message || summary}
+                    </p>
+                  )}
+
+                  {/* Footer */}
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    {actor ? (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[9px] font-bold text-slate-700">
+                          {actor.charAt(0).toUpperCase()}
+                        </div>
+
+                        <span className="truncate text-[10px] font-medium text-slate-600">
+                          {actor}
+                        </span>
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+
+                    <span className="text-[10px] text-slate-400">Just now</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ),
+        {
+          duration: 2500,
+        },
+      );
     });
 
     return () => {
-      socket.off('newNotification');
+      socket.off("newNotification");
     };
   }, [socket, isAuthenticated]);
-
 
   const value = {
     notifications,

@@ -13,6 +13,9 @@ import TasksPage from "./TaskPage";
 import { toast } from "sonner";
 import { useNotifications } from "../context/NotificationContext.jsx";
 import RoleSettingsView from "../components/RoleAccess/RoleSettingsView";
+import { adminNotificationAPI } from "../services/adminNotificationApi.js";
+import AdminNotificationSearch from "../components/AdminNotificationSearch.jsx";
+
 import { ROLE_SETTINGS_CONFIG } from "../data/roleSettingsConfig";
 import Icons from "../components/Icons";
 import ReportsPage from "./ReportsPage";
@@ -118,7 +121,122 @@ export default function AdminDashboard() {
   metricsLoading; // keep state for UI loader (eslint)
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [notificationFilter, setNotificationFilter] = useState("all");
+  // NOTE: notificationFilter is used by the normal (non-admin) notification flow.
+  // Admin notifications use adminStatusFilter.
+  const [notificationFilter] = useState("all");
+
+
+  // Admin notifications (all employees) state
+  const [adminNotifications, setAdminNotifications] = useState([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminPagination, setAdminPagination] = useState({
+    page: 1,
+    // keep existing backend pagination but default to a large limit for “show all” UX
+    limit: 1000,
+    total: 0,
+    totalPages: 0,
+  });
+
+  const [adminEmployeeId, setAdminEmployeeId] = useState("");
+  const [adminProjectId, setAdminProjectId] = useState("");
+  const [adminStatusFilter, setAdminStatusFilter] = useState("all"); // all|unread|read
+  const [adminQuery, setAdminQuery] = useState("");
+
+  // Fetch admin notifications:
+  // - when filters/search change -> reset list (replace)
+  // - when clicking Load more -> append manually (no reset fetch triggered)
+  const fetchAdminNotificationsPage = async ({ page, limit, append = false }) => {
+    const res = await adminNotificationAPI.getAdminNotifications({
+      page,
+      limit,
+      employeeId: adminEmployeeId || undefined,
+      projectId: adminProjectId || undefined,
+      unreadOnly: adminStatusFilter === "unread",
+      readOnly: adminStatusFilter === "read",
+      q: adminQuery || undefined,
+    });
+
+    const data =
+      res?.data?.data || res?.data?.notifications || res?.data || [];
+
+    const pagination = res?.data?.pagination;
+
+    setAdminNotifications((prev) =>
+      append ? [...prev, ...(Array.isArray(data) ? data : [])] : Array.isArray(data) ? data : [],
+    );
+
+    if (pagination) {
+      setAdminPagination((p) => ({
+        ...p,
+        total: pagination.total ?? p.total,
+        totalPages: pagination.totalPages ?? p.totalPages,
+        page: pagination.page ?? page,
+        limit: pagination.limit ?? limit,
+      }));
+    } else {
+      setAdminPagination((p) => ({
+        ...p,
+        page,
+        limit,
+      }));
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const run = async () => {
+      try {
+        setAdminLoading(true);
+        setAdminPagination({
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0,
+        });
+
+        const res = await adminNotificationAPI.getAdminNotifications({
+          page: 1,
+          limit: 20,
+          employeeId: adminEmployeeId || undefined,
+          projectId: adminProjectId || undefined,
+          unreadOnly: adminStatusFilter === "unread",
+          readOnly: adminStatusFilter === "read",
+          q: adminQuery || undefined,
+        });
+
+        const data =
+          res?.data?.data || res?.data?.notifications || res?.data || [];
+
+        const pagination = res?.data?.pagination;
+        if (!cancelled) {
+          setAdminNotifications(Array.isArray(data) ? data : []);
+          setAdminPagination((p) => ({
+            ...p,
+            total: pagination?.total ?? 0,
+            totalPages: pagination?.totalPages ?? 0,
+            page: pagination?.page ?? 1,
+            limit: pagination?.limit ?? 20,
+          }));
+        }
+      } catch (e) {
+        console.error("Failed to fetch admin notifications", e);
+        if (!cancelled) {
+          setAdminNotifications([]);
+          setAdminPagination({ page: 1, limit: 20, total: 0, totalPages: 0 });
+        }
+      } finally {
+        if (!cancelled) setAdminLoading(false);
+      }
+    };
+
+    run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adminEmployeeId, adminProjectId, adminStatusFilter, adminQuery]);
+
 
   const {
     notifications,
@@ -889,7 +1007,7 @@ export default function AdminDashboard() {
           <KeepAliveTab active={activeTab === "sprints"}>
             <SprintPage />
           </KeepAliveTab>
-          {/* Notification Tab Page  */}
+          {/* Notification Tab Page (Admin: all notifications) */}
           {activeTab === "notifications" && (
             <div
               className="max-w-6xl space-y-4"
@@ -977,110 +1095,122 @@ export default function AdminDashboard() {
 
               {/* ── Summary strip ─────────────────────────────────────────────── */}
               <div className="flex flex-wrap items-center gap-3">
-                {[
-                  {
-                    label: "Total",
-                    value: notifications.length,
-                    text: "text-white",
-                    sub: "text-slate-300",
-                    bg: "bg-slate-900 border-slate-800",
-                  },
-                  {
-                    label: "Unread",
-                    value: unreadCount,
-                    text: "text-red-600",
-                    sub: "text-slate-500",
-                    bg: "bg-white border-slate-200",
-                  },
-                  {
-                    label: "Read",
-                    value: notifications.filter((n) => n.isRead).length,
-                    text: "text-emerald-600",
-                    sub: "text-slate-500",
-                    bg: "bg-white border-slate-200",
-                  },
-                  {
-                    label: "Today",
-                    value: notifications.filter((n) => {
-                      const d = new Date(n.createdAt);
-                      const t = new Date();
-                      return d.toDateString() === t.toDateString();
-                    }).length,
-                    text: "text-blue-600",
-                    sub: "text-slate-500",
-                    bg: "bg-white border-slate-200",
-                  },
-                ].map((s, i) => (
-                  <div
-                    key={i}
-                    className={`min-w-[130px] flex-1 rounded-2xl border px-4 py-3 shadow-sm transition hover:shadow-md ${s.bg}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className={`text-[11px] font-medium ${s.sub}`}>
-                          {s.label}
-                        </p>
+                {(() => {
+                  const list = Array.isArray(adminNotifications)
+                    ? adminNotifications
+                    : [];
+                  const total = list.length;
+                  const unread = list.filter((n) => !n.isRead).length;
+                  const read = total - unread;
 
-                        <h3 className={`text-2xl font-bold mt-1 ${s.text}`}>
-                          {s.value}
-                        </h3>
-                      </div>
+                  const today = list.filter((n) => {
+                    const d = new Date(n.createdAt);
+                    const t = new Date();
+                    return d.toDateString() === t.toDateString();
+                  }).length;
 
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                          s.label === "Total" ? "bg-white/10" : "bg-slate-100"
-                        }`}
-                      >
+                  return [
+                    {
+                      label: "Total",
+                      value: total,
+                      text: "text-white",
+                      sub: "text-slate-300",
+                      bg: "bg-slate-900 border-slate-800",
+                    },
+                    {
+                      label: "Unread",
+                      value: unread,
+                      text: "text-red-600",
+                      sub: "text-slate-500",
+                      bg: "bg-white border-slate-200",
+                    },
+                    {
+                      label: "Read",
+                      value: read,
+                      text: "text-emerald-600",
+                      sub: "text-slate-500",
+                      bg: "bg-white border-slate-200",
+                    },
+                    {
+                      label: "Today",
+                      value: today,
+                      text: "text-blue-600",
+                      sub: "text-slate-500",
+                      bg: "bg-white border-slate-200",
+                    },
+                  ].map((s, i) => (
+                    <div
+                      key={i}
+                      className={`min-w-[130px] flex-1 rounded-2xl border px-4 py-3 shadow-sm transition hover:shadow-md ${s.bg}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className={`text-[11px] font-medium ${s.sub}`}>
+                            {s.label}
+                          </p>
+                          <h3 className={`text-2xl font-bold mt-1 ${s.text}`}>
+                            {s.value}
+                          </h3>
+                        </div>
+
                         <div
-                          className={`w-2.5 h-2.5 rounded-full ${
-                            s.label === "Unread"
-                              ? "bg-red-500"
-                              : s.label === "Read"
-                                ? "bg-emerald-500"
-                                : s.label === "Today"
-                                  ? "bg-blue-500"
-                                  : "bg-white"
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                            s.label === "Total" ? "bg-white/10" : "bg-slate-100"
                           }`}
-                        />
+                        >
+                          <div
+                            className={`w-2.5 h-2.5 rounded-full ${
+                              s.label === "Unread"
+                                ? "bg-red-500"
+                                : s.label === "Read"
+                                  ? "bg-emerald-500"
+                                  : s.label === "Today"
+                                    ? "bg-blue-500"
+                                    : "bg-white"
+                            }`}
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ));
+                })()}
               </div>
 
-              {/* ── Filter tabs ───────────────────────────────────────────────── */}
-              <div className="inline-flex items-center bg-slate-100 rounded-xl p-1 gap-1 border border-slate-200">
-                {[
-                  { id: "all", label: "All" },
-                  { id: "unread", label: "Unread" },
-                  { id: "read", label: "Read" },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    onClick={() => {
-                      setNotificationFilter(f.id);
+              {/* Admin search + filters */}
+              <AdminNotificationSearch
+                employees={stats.employees || []}
+                projects={stats.projects || []}
+                employeeId={adminEmployeeId}
+                onEmployeeId={(val) => {
+                  setAdminEmployeeId(val || "");
+                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                }}
+                projectId={adminProjectId}
+                onProjectId={(val) => {
+                  setAdminProjectId(val || "");
+                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                }}
+                statusFilter={adminStatusFilter}
+                onStatusFilter={(val) => {
+                  setAdminStatusFilter(val);
+                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                }}
+                query={adminQuery}
+                onQuery={(val) => {
+                  setAdminQuery(val);
+                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                }}
+                onClear={() => {
+                  setAdminEmployeeId("");
+                  setAdminProjectId("");
+                  setAdminStatusFilter("all");
+                  setAdminQuery("");
+                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                }}
+              />
 
-                      fetchNotifications({
-                        unreadOnly: f.id === "unread",
-                        readOnly: f.id === "read",
-                      });
-                    }}
-                    className={`relative px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 whitespace-nowrap ${
-                      notificationFilter === f.id
-                        ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-                        : "text-slate-500 hover:text-slate-800 hover:bg-white/60"
-                    }`}
-                  >
-                    {f.label}
-
-                    {notificationFilter === f.id && (
-                      <span className="absolute inset-x-2 -bottom-[3px] h-[2px] bg-slate-900 rounded-full" />
-                    )}
-                  </button>
-                ))}
-              </div>
               {/* ── Loading ───────────────────────────────────────────────────── */}
-              {notifLoading && (
+              {adminLoading && (
                 <div className="bg-white rounded-xl border border-slate-200 py-16 text-center">
                   <div className="w-5 h-5 border-2 border-slate-200 border-t-slate-900 rounded-full animate-spin mx-auto mb-3" />
                   <p className="text-xs text-slate-400">
@@ -1090,7 +1220,7 @@ export default function AdminDashboard() {
               )}
 
               {/* ── Empty state ───────────────────────────────────────────────── */}
-              {!notifLoading && notifications.length === 0 && (
+              {!adminLoading && adminNotifications.length === 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 py-16 text-center">
                   <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-3 text-slate-300">
                     <svg
@@ -1108,40 +1238,19 @@ export default function AdminDashboard() {
                     </svg>
                   </div>
                   <p className="text-sm font-semibold text-slate-700">
-                    No notifications
+                    No notifications found
                   </p>
                   <p className="text-xs text-slate-400 mt-1">
-                    New activity will appear here
+                    Try changing filters/search.
                   </p>
                 </div>
               )}
 
               {/* ── Notification list ─────────────────────────────────────────── */}
-              {!notifLoading && notifications.length > 0 && (
+              {!adminLoading && adminNotifications.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  {/* Unread section label */}
-                  {unreadCount > 0 && (
-                    <div className="px-4 py-2.5 flex items-center justify-between bg-blue-50/70 border-b border-blue-100">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                        <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wide">
-                          {unreadCount} Unread
-                        </span>
-                      </div>
-                      <button
-                        onClick={async () => {
-                          await markAsRead({ all: true });
-                          toast.success("All marked as read");
-                        }}
-                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition"
-                      >
-                        Mark all read →
-                      </button>
-                    </div>
-                  )}
-
                   <div className="divide-y divide-slate-50">
-                    {notifications.slice(0, 50).map((notification) => {
+                    {adminNotifications.map((notification) => {
                       const actorName = getActorName(notification);
                       const entityLabel = getEntityLabel(notification);
                       const entityName = getEntityName(notification);
@@ -1416,64 +1525,35 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Footer inside the card */}
-                  <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                    <p className="text-[11px] text-slate-400">
-                      Showing {Math.min(50, notifications.length)} of{" "}
-                      {notifications.length} notifications
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {unreadCount > 0 && (
+                  <div className="px-4 py-3 border-t border-slate-100 bg-slate-50">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                      <p className="text-[11px] text-slate-400">
+                        Showing {adminNotifications.length} items
+                      </p>
+
+                      {/* Load more */}
+                      {adminPagination.totalPages > adminPagination.page && (
                         <button
-                          onClick={() => {
-                            toast.warning(
-                              `Clear ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}?`,
-                              {
-                                duration: 6000,
-
-                                action: {
-                                  label: "Clear",
-                                  onClick: async () => {
-                                    try {
-                                      await clearAll();
-
-                                      toast.success(
-                                        "Notifications cleared successfully",
-                                      );
-                                    } catch (err) {
-                                      toast.error(
-                                        "Failed to clear notifications",
-                                      );
-                                    }
-                                  },
-                                },
-
-                                cancel: {
-                                  label: "Cancel",
-                                  onClick: () => {},
-                                },
-                              },
-                            );
+                          onClick={async () => {
+                            const nextPage = adminPagination.page + 1;
+                            try {
+                              setAdminLoading(true);
+                              await fetchAdminNotificationsPage({
+                                page: nextPage,
+                                limit: 20,
+                                append: true,
+                              });
+                            } finally {
+                              setAdminLoading(false);
+                            }
                           }}
-                          className="flex items-center gap-1 text-[11px] font-semibold text-red-500 hover:text-red-700 transition"
+                          disabled={adminLoading}
+                          className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 transition disabled:opacity-50"
                         >
-                          <svg
-                            width="11"
-                            height="11"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <polyline points="3 6 5 6 21 6" />
-                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                            <path d="M10 11v6" />
-                            <path d="M14 11v6" />
-                          </svg>
-                          Clear {unreadCount} unread
+                          {adminLoading ? "Loading..." : "Load more"}
                         </button>
                       )}
+
                     </div>
                   </div>
                 </div>
@@ -1520,7 +1600,6 @@ export default function AdminDashboard() {
           {activeTab === "guideFaq" && (
             <div className="w-full">
               <RoleGuideFaq />
-     
             </div>
           )}
 

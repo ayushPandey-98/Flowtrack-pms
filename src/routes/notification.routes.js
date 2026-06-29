@@ -6,6 +6,12 @@ import {
   getUnreadCount,
 } from "../controllers/notificationController.js";
 import { protect } from "../middleware/authmiddleware.js";
+import {
+  getAdminNotifications,
+  getAdminUnreadCount,
+} from "../controllers/adminNotificationController.js";
+import {allowRoles}  from "../middleware/rolemiddleware.js";
+
 
 const router = express.Router();
 
@@ -23,5 +29,20 @@ router.post("/read", markAsRead);
 
 // DELETE /api/notifications/clear - Clear all unread notifications
 router.delete("/clear", clearAll);
+
+// ================= Admin Notifications =================
+// GET /api/notifications/admin - admin paginated notifications with filters
+router.get(
+  "/admin",
+  allowRoles("ADMIN"),
+  getAdminNotifications,
+);
+
+// GET /api/notifications/admin/unread-count - admin unread count with filters
+router.get(
+  "/admin/unread-count",
+  allowRoles("ADMIN"),
+  getAdminUnreadCount,
+);
 
 export default router;
