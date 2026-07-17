@@ -6,13 +6,13 @@ import {
   updateTask,
   deleteTask,
   addComment,
-  importTasks,
   searchTasksGlobal,
   getTaskSummary,
-  exportTasksExcel,
   qaAssignTester,
   getQaTasks,
 } from "../controllers/taskController.js";
+import { exportTasksExcel } from "../controllers/task/exportTaskController.js";
+import { importTasks } from "../controllers/task/importTaskController.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
 

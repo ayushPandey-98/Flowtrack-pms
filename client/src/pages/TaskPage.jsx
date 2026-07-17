@@ -1,10 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  API,
-  DATA_MUTATED_EVENT,
-  getTask,
-  addTaskComment,
-} from "../services/api";
+import { API, getTask, addTaskComment } from "../services/api";
+import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import TaskViewModal from "../components/TaskViewModal";
@@ -43,10 +39,14 @@ function getPriorityVariant(p) {
 function Field({ label, required, children }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
-        {label}
-        {required && <span className="text-red-400 ml-0.5">*</span>}
+      <label className="mb-1.5 flex items-center gap-1 text-[13px] font-semibold text-slate-700">
+        <span>{label}</span>
+
+        {required && (
+          <span className="text-red-500 text-lg font-bold leading-none">*</span>
+        )}
       </label>
+
       {children}
     </div>
   );
@@ -291,7 +291,9 @@ export default function TasksPage({ onTaskUpdated }) {
             ? prev.assignees
             : [];
           const validIds = new Set(nextProjectEmployees.map((e) => e._id));
-          const filteredAssignees = prevAssignees.filter((id) => validIds.has(id));
+          const filteredAssignees = prevAssignees.filter((id) =>
+            validIds.has(id),
+          );
           return { ...prev, assignees: filteredAssignees };
         });
 
@@ -324,25 +326,118 @@ export default function TasksPage({ onTaskUpdated }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.projectId, formData.dueDate, showForm]);
 
-
   useEffect(() => {
     fetchData();
   }, []);
 
+  const pendingSocketRefreshRef = useRef(false);
+  const lastSocketEventAtRef = useRef(0);
+  const inFlightRefreshRef = useRef(null);
+  const lastDedupKeyRef = useRef("");
+
+  // Keep latest filter/search values accessible from the socket handler
+  // without re-instantiating the socket listener.
+  const socketViewStateRef = useRef({
+    filterStatus,
+    filterPriority,
+    searchQuery,
+    showOverdueOnly,
+  });
+
   useEffect(() => {
-    const handleDataMutation = (event) => {
-      const { method, url } = event.detail || {};
-      const isDirectTaskUpdate =
-        method === "put" && /^\/tasks\/[^/]+$/.test(String(url || ""));
+    socketViewStateRef.current = {
+      filterStatus,
+      filterPriority,
+      searchQuery,
+      showOverdueOnly,
+    };
+  }, [filterStatus, filterPriority, searchQuery, showOverdueOnly]);
 
-      if (isDirectTaskUpdate) return;
+  const refreshFromRealtimeEvent = async (evt) => {
+    const now = Date.now();
+    if (now - lastSocketEventAtRef.current < 400) return;
+    lastSocketEventAtRef.current = now;
 
-      setHasNewTaskData(true);
+    // Idempotency / dedupe: ignore repeated identical events arriving quickly.
+    const key = `${evt?.action || ""}:${evt?.taskId || ""}:${evt?.newStatus || ""}:${Math.floor(
+      (evt?.occurredAt || now) / 1000,
+    )}`;
+
+    if (lastDedupKeyRef.current === key) return;
+    lastDedupKeyRef.current = key;
+
+    if (pendingSocketRefreshRef.current) return;
+    pendingSocketRefreshRef.current = true;
+
+    // Ensure only one refresh request runs at a time.
+    if (inFlightRefreshRef.current) return;
+
+    inFlightRefreshRef.current = (async () => {
+      try {
+        const {
+          filterStatus: s,
+          filterPriority: p,
+          searchQuery: q,
+          showOverdueOnly: overdue,
+        } = socketViewStateRef.current;
+
+        if (s !== "ALL" || p !== "ALL" || q.trim() || overdue) {
+          await fetchGlobalSearchTasks({ reset: true });
+        } else {
+          await fetchPaginatedTasks({ reset: true });
+        }
+
+        await refreshTaskSummaryCounts();
+      } catch (e) {
+        console.error("Realtime refresh failed", e);
+      } finally {
+        pendingSocketRefreshRef.current = false;
+        inFlightRefreshRef.current = null;
+      }
+    })();
+
+    return inFlightRefreshRef.current;
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    const url = import.meta.env.VITE_API_URL;
+
+    const socket = io(url.replace(/\/$/, ""), {
+      auth: { token },
+      transports: ["websocket"],
+    });
+
+    const handler = (evt) => {
+      const performedBy = evt?.performedBy;
+      const currentUserId = user?._id || user?.id;
+      if (
+        performedBy &&
+        currentUserId &&
+        String(performedBy) === String(currentUserId)
+      ) {
+        return;
+      }
+      refreshFromRealtimeEvent(evt);
     };
 
-    window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-    return () =>
-      window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
+    socket.on("task:changed", handler);
+
+    return () => {
+      socket.off("task:changed", handler);
+      socket.disconnect();
+    };
+    // Critical: listener should not re-mount on filter/search changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?._id, user?.id]);
+
+  // Disable DATA_MUTATED_EVENT-driven refresh for this page.
+  // Socket.IO is the single source of truth for real-time updates.
+  useEffect(() => {
+    // intentionally no-op
+    return () => {};
   }, []);
   useEffect(() => {
     const handleGlobalTyping = (e) => {
@@ -608,30 +703,30 @@ export default function TasksPage({ onTaskUpdated }) {
       }
     }
 
-   if (!formData.title.trim()) {
-  toast.error("Task title is required");
-  return;
-}
+    if (!formData.title.trim()) {
+      toast.error("Task title is required");
+      return;
+    }
 
-if (!formData.projectId) {
-  toast.error("Project is required");
-  return;
-}
+    if (!formData.projectId) {
+      toast.error("Project is required");
+      return;
+    }
 
-if (!formData.assignees.length) {
-  toast.error("Please select at least one assignee");
-  return;
-}
+    if (!formData.assignees.length) {
+      toast.error("Please select at least one assignee");
+      return;
+    }
 
-if (!formData.dueDate) {
-  toast.error("Due date is required");
-  return;
-}
+    if (!formData.dueDate) {
+      toast.error("Due date is required");
+      return;
+    }
 
-if (dueDateError || startDateError) {
-  toast.error("Please fix date validation errors");
-  return;
-}
+    if (dueDateError || startDateError) {
+      toast.error("Please fix date validation errors");
+      return;
+    }
 
     setSubmitting(true);
 
@@ -868,30 +963,30 @@ if (dueDateError || startDateError) {
         return;
       }
     }
-if (!formData.title.trim()) {
-  toast.error("Task title is required");
-  return;
-}
+    if (!formData.title.trim()) {
+      toast.error("Task title is required");
+      return;
+    }
 
-if (!formData.projectId) {
-  toast.error("Project is required");
-  return;
-}
+    if (!formData.projectId) {
+      toast.error("Project is required");
+      return;
+    }
 
-if (!formData.assignees.length) {
-  toast.error("Please select at least one assignee");
-  return;
-}
+    if (!formData.assignees.length) {
+      toast.error("Please select at least one assignee");
+      return;
+    }
 
-if (!formData.dueDate) {
-  toast.error("Due date is required");
-  return;
-}
+    if (!formData.dueDate) {
+      toast.error("Due date is required");
+      return;
+    }
 
-if (dueDateError || startDateError) {
-  toast.error("Please fix date validation errors");
-  return;
-}
+    if (dueDateError || startDateError) {
+      toast.error("Please fix date validation errors");
+      return;
+    }
     setEditing(true);
     try {
       const payload = {
@@ -1158,9 +1253,9 @@ if (dueDateError || startDateError) {
     //   className="max-w-6xl"
     // >
     <div
-  style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-  className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6"
->
+      style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
+      className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6"
+    >
       {/* Page header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
         <div>
@@ -1182,7 +1277,7 @@ if (dueDateError || startDateError) {
           </p>
         </div>
         {canCreate && (
-         <div className="flex flex-wrap w-full lg:w-auto items-center gap-2">
+          <div className="flex flex-wrap w-full lg:w-auto items-center gap-2">
             {/* Refresh */}
             <button
               onClick={() => fetchData()}
@@ -1261,7 +1356,7 @@ if (dueDateError || startDateError) {
 
       {/* Summary strip */}
 
-    <div className="mb-4 grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-2">
+      <div className="mb-4 grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-2">
         {[
           {
             label: "Total ",
@@ -1390,10 +1485,13 @@ if (dueDateError || startDateError) {
           {/* ── Form ────────────────────────────────────────────────────── */}
           <form onSubmit={handleCreate} className="p-5 space-y-4">
             {/* Row 1 — Title + Project */}
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
-                  Task Title <span className="text-red-400">*</span>
+                <label className="mb-2 flex items-center gap-1 text-[13px] font-semibold text-slate-700">
+                  <span>Task Title</span>
+                  <span className="text-lg font-bold leading-none text-red-500">
+                    *
+                  </span>
                 </label>
                 <input
                   className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent placeholder-slate-400 transition-all hover:border-slate-300 hover:bg-white"
@@ -1407,8 +1505,11 @@ if (dueDateError || startDateError) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
-                  Project <span className="text-red-400">*</span>
+                <label className="mb-2 flex items-center gap-1 text-sm font-semibold text-slate-700">
+                  <span>Project</span>
+                  <span className="text-xl font-bold leading-none text-red-500">
+                    *
+                  </span>
                 </label>
                 <select
                   className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white"
@@ -1499,8 +1600,11 @@ if (dueDateError || startDateError) {
 
               {/* Due Date */}
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
-                  Due Date <span className="text-red-400">*</span>
+                <label className="mb-2 flex items-center gap-1 text-sm font-semibold text-slate-700">
+                  <span>Due Date</span>
+                  <span className="text-xl font-bold leading-none text-red-500">
+                    *
+                  </span>
                 </label>
                 <div className="relative">
                   {/* Native date input (invisible, handles picker) */}
@@ -1632,7 +1736,7 @@ if (dueDateError || startDateError) {
                       </p>
                     </div>
                   ) : (
-                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5">
                       {assigneeList.map((employee) => {
                         const checked = formData.assignees.includes(
                           employee._id,
@@ -1784,7 +1888,7 @@ if (dueDateError || startDateError) {
       {/* Filters */}
       {!loading && tasks.length > 0 && (
         <div className="mb-2">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2">
             {/* Search */}
             <div className="relative w-full lg:flex-1 min-w-0">
               <input

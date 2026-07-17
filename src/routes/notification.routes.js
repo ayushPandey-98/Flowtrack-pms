@@ -9,9 +9,11 @@ import { protect } from "../middleware/authmiddleware.js";
 import {
   getAdminNotifications,
   getAdminUnreadCount,
+  getAdminSidebarTabCounts,
+  markAdminSidebarTabRead,
 } from "../controllers/adminNotificationController.js";
-import {allowRoles}  from "../middleware/rolemiddleware.js";
 
+import { allowRoles } from "../middleware/rolemiddleware.js";
 
 const router = express.Router();
 
@@ -45,4 +47,20 @@ router.get(
   getAdminUnreadCount,
 );
 
+// GET /api/notifications/admin/tabs-counts - admin sidebar tab-wise unread counts
+router.get(
+  "/admin/tabs-counts",
+  allowRoles("ADMIN", "PM", "DEVELOPER", "QA"),
+  getAdminSidebarTabCounts,
+);
+
+// POST /api/notifications/admin/mark-tab-read - mark tab unread notifications as read
+router.post(
+  "/admin/mark-tab-read",
+  allowRoles("ADMIN", "PM", "DEVELOPER", "QA"),
+  markAdminSidebarTabRead,
+);
+
 export default router;
+
+

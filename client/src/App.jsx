@@ -19,6 +19,7 @@ import Rejected from "./pages/Rejected";
 import { Toaster } from "sonner";
 import { useEffect, useState } from "react";
 import { NotificationProvider } from "./context/NotificationContext";
+import { ThemeProvider } from "./context/ThemeContext";
 
 // ✅ AuthSuccess - UX countdown (AuthContext handles login)
 function AuthSuccess() {
@@ -198,8 +199,9 @@ function AuthSuccess() {
 
 function App() {
   return (
-    <AuthProvider>
-      <NotificationProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <NotificationProvider>
         <BrowserRouter>
           <Routes>
             {/* 🔓 Public Routes */}
@@ -303,8 +305,9 @@ function App() {
           </Routes>
           <Toaster richColors position="bottom-right" />
         </BrowserRouter>
-      </NotificationProvider>
-    </AuthProvider>
+        </NotificationProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

@@ -33,7 +33,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
       case "ADMIN":
         return <Navigate to="/admin" replace />;
       case "PM":
-        return <Navigate to="/pm" replace />;
+        return <Navigate to="/Project-manager" replace />;
       case "DEVELOPER":
         return <Navigate to="/developer" replace />;
       case "QA":

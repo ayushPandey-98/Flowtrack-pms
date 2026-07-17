@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
@@ -21,6 +21,9 @@ import {
 } from "../components/BugComponents";
 import Icons from "../components/Icons";
 import RoleGuideFaq from "./RoleGuideFaq";
+import useAdminSidebarTabCounts from "../hooks/useAdminSidebarTabCounts";
+import { adminNotificationAPI } from "../services/adminNotificationApi";
+import ThemeToggle from "../components/ThemeToggle";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ value, total, label }) {
@@ -38,7 +41,8 @@ function DonutChart({ value, total, label }) {
           cy={cy}
           r={r}
           fill="none"
-          stroke="#f1f5f9"
+          className="donut-chart__track"
+          stroke="currentColor"
           strokeWidth="9"
         />
         <circle
@@ -46,7 +50,7 @@ function DonutChart({ value, total, label }) {
           cy={cy}
           r={r}
           fill="none"
-          stroke="#0f172a"
+          stroke="#00a21d"
           strokeWidth="9"
           strokeDasharray={circ}
           strokeDashoffset={offset}
@@ -60,7 +64,8 @@ function DonutChart({ value, total, label }) {
           textAnchor="middle"
           fontSize="13"
           fontWeight="700"
-          fill="#0f172a"
+          className="donut-chart__value"
+          fill="currentColor"
         >
           {pct}%
         </text>
@@ -149,9 +154,34 @@ export default function ManagerDashboard() {
   const [filterSeverity, setFilterSeverity] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [loading, setLoading] = useState(true);
+  const [dashboardTasksLoading, setDashboardTasksLoading] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [bugSearch, setBugSearch] = useState("");
+  const [sprints, setSprints] = useState([]);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
+  const [pageSearchRequest, setPageSearchRequest] = useState(null);
+  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({});
+
+  useEffect(() => {
+    if (!["projects", "tasks", "sprints", "bugs"].includes(activeTab)) return;
+    let cancelled = false;
+    const clearOpenedTab = async () => {
+      try {
+        await adminNotificationAPI.markAdminTabRead({ tab: activeTab });
+      } catch (error) {
+        console.error("Failed to clear PM notification dot", error);
+      } finally {
+        if (!cancelled) fetchTabCounts();
+      }
+    };
+    clearOpenedTab();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, fetchTabCounts, tabCounts[activeTab]]);
 
   // Bug detail modal state
   const [selectedBug, setSelectedBug] = useState(null);
@@ -186,12 +216,26 @@ export default function ManagerDashboard() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [tasksRes, projectsRes] = await Promise.all([
-        API.get("/tasks").catch(() => ({ data: { data: [] } })),
-        API.get("/projects").catch(() => ({ data: [] })),
+      setLoading(true);
+      setDashboardTasksLoading(true);
+      setProjectsLoading(true);
+
+      await Promise.allSettled([
+        API.get("/tasks")
+          .then((res) => setTasks(res.data?.data || res.data || []))
+          .catch(() => setTasks([]))
+          .finally(() => setDashboardTasksLoading(false)),
+        API.get("/projects")
+          .then((res) => setProjects(res.data || []))
+          .catch(() => setProjects([]))
+          .finally(() => setProjectsLoading(false)),
+        API.get("/sprints")
+          .then((res) => {
+            const data = res.data?.data || res.data || [];
+            setSprints(Array.isArray(data) ? data : []);
+          })
+          .catch(() => setSprints([])),
       ]);
-      setTasks(tasksRes.data?.data || tasksRes.data || []);
-      setProjects(projectsRes.data || []);
     } catch (err) {
       console.error("Error fetching data:", err);
     } finally {
@@ -377,6 +421,78 @@ export default function ManagerDashboard() {
         : 0,
   };
 
+  const globalSearchResults = useMemo(() => {
+    const query = globalQuery.trim().toLowerCase();
+    if (query.length < 2) return [];
+
+    const matches = (values) =>
+      values.some((value) => String(value || "").toLowerCase().includes(query));
+    const startsWithQuery = (value) =>
+      String(value || "").toLowerCase().startsWith(query);
+
+    const projectResults = projects
+      .filter((item) => matches([item.name, item.description]))
+      .map((item) => ({
+        key: "project-" + item._id,
+        type: "project",
+        tab: "projects",
+        title: item.name || "Unnamed project",
+        subtitle: [item.status, item.priority].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const sprintResults = sprints
+      .filter((item) => matches([item.name, item.goal, item.projectId?.name]))
+      .map((item) => ({
+        key: "sprint-" + item._id,
+        type: "sprint",
+        tab: "sprints",
+        title: item.name || "Unnamed sprint",
+        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const bugResults = bugs
+      .filter((item) =>
+        matches([
+          item.title,
+          item.description,
+          item.projectId?.name,
+          item.project?.name,
+          item.taskId?.projectId?.name,
+        ]),
+      )
+      .map((item) => ({
+        key: "bug-" + item._id,
+        type: "bug",
+        tab: "bugs",
+        title: item.title || "Untitled bug",
+        subtitle: [
+          item.projectId?.name ||
+            item.project?.name ||
+            item.taskId?.projectId?.name,
+          item.status,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        priority: startsWithQuery(item.title) ? 0 : 1,
+      }));
+
+    return [...projectResults, ...sprintResults, ...bugResults]
+      .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title))
+      .slice(0, 12);
+  }, [bugs, globalQuery, projects, sprints]);
+
+  const openGlobalSearchResult = (result) => {
+    setPageSearchRequest({
+      type: result.type,
+      query: result.title,
+      requestId: Date.now(),
+    });
+    setGlobalQuery(result.title);
+    setGlobalSearchFocused(false);
+    setActiveTab(result.tab);
+  };
   const navItems = [
     { id: "dashboard", label: "Dashboard", Ic: Icons.Dashboard },
     { id: "projects", label: "Projects", Ic: Icons.Projects },
@@ -523,7 +639,19 @@ export default function ManagerDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                <Ic />
+                <span className="relative inline-flex shrink-0">
+                  <Ic />
+                  {activeTab !== id && tabCounts[id] > 0 && (
+                    <span
+                      className="absolute -right-1.5 -top-1.5 flex h-2.5 w-2.5"
+                      title={`${tabCounts[id]} unread ${label.toLowerCase()} updates`}
+                      aria-label={`${tabCounts[id]} unread ${label.toLowerCase()} updates`}
+                    >
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-slate-900" />
+                    </span>
+                  )}
+                </span>
 
                {sidebarOpen && (
                   <div className="flex items-center gap-1.5">
@@ -588,8 +716,106 @@ export default function ManagerDashboard() {
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="relative mx-6 flex-1 max-w-xl">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <Icons.Search />
+            </span>
+            <input
+              type="search"
+              value={globalQuery}
+              onChange={(event) => setGlobalQuery(event.target.value)}
+              onFocus={() => setGlobalSearchFocused(true)}
+              onBlur={() =>
+                setTimeout(() => setGlobalSearchFocused(false), 150)
+              }
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && globalSearchResults[0]) {
+                  event.preventDefault();
+                  openGlobalSearchResult(globalSearchResults[0]);
+                }
+                if (event.key === "Escape") setGlobalSearchFocused(false);
+              }}
+              placeholder="Search projects, sprints, bug reports..."
+              aria-label="Search projects, sprints, and bug reports"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100"
+            />
+            {globalQuery && (
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setGlobalQuery("");
+                  setPageSearchRequest((current) =>
+                    current
+                      ? {
+                          ...current,
+                          query: "",
+                          requestId: Date.now(),
+                        }
+                      : null,
+                  );
+                }}
+                aria-label="Clear global search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <Icons.X />
+              </button>
+            )}
+
+            {globalSearchFocused && globalQuery.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-12 z-50 max-h-[420px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+                {globalSearchResults.length > 0 ? (
+                  <>
+                    <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      Search results
+                    </div>
+                    {globalSearchResults.map((result) => (
+                      <button
+                        key={result.key}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => openGlobalSearchResult(result)}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                          {result.type === "project" && <Icons.Projects />}
+                          {result.type === "sprint" && <Icons.Sprints />}
+                          {result.type === "bug" && <Icons.Bug />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold text-slate-800">
+                            {result.title}
+                          </span>
+                          <span className="block truncate text-[11px] text-slate-400">
+                            {result.subtitle || "Open " + result.tab}
+                          </span>
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                          {result.type}
+                        </span>
+                      </button>
+                    ))}
+                    <p className="border-t border-slate-100 px-3 pb-1 pt-2 text-[10px] text-slate-400">
+                      Press Enter to open the first result
+                    </p>
+                  </>
+                ) : (
+                  <div className="px-4 py-8 text-center">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No matching records
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Try a project, sprint, or bug name.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-4">
             <NotificationBell />
+            <ThemeToggle />
             <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
               <Icons.User />
               <span className="font-medium text-slate-700">{user?.name}</span>
@@ -603,10 +829,10 @@ export default function ManagerDashboard() {
 
         <main className="flex-1 p-6 overflow-auto">
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
-          {activeTab === "dashboard" && (
+            {activeTab === "dashboard" && (
           <div className="space-y-5 w-full max-w-7xl mx-auto">
               {/* Metric cards with bugs */}
-         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+         <div className="grid grid-cols-1 sm:grid-cols-4 xl:grid-cols-4 gap-4">
                 {[
                   {
                     label: "Total Tasks",
@@ -614,12 +840,14 @@ export default function ManagerDashboard() {
                     sub: `${m.completedTasks} completed`,
                     dark: true,
                     Ic: Icons.Tasks,
+                    loading: dashboardTasksLoading,
                   },
                   {
                     label: "Total Bugs",
                     value: bugCounts.total,
                     sub: `${bugCounts.open} open`,
                     Ic: BugIcon,
+                    loading: bugLoading,
                   },
                   {
                     label: "Total Projects",
@@ -627,6 +855,7 @@ export default function ManagerDashboard() {
                     sub: `${m.activeProjects} active`,
                     dark: false,
                     Ic: Icons.Projects,
+                    loading: projectsLoading,
                   },
                   {
                     label: "Critical Bugs",
@@ -634,6 +863,7 @@ export default function ManagerDashboard() {
                     sub: "high priority",
                     Ic: Icons.Alert,
                     warn: bugCounts.critical > 0,
+                    loading: bugLoading,
                   },
                 ].map((card, i) => (
                   <div
@@ -655,12 +885,16 @@ export default function ManagerDashboard() {
                     <p
                       className={`text-3xl font-bold ${card.dark ? "text-white" : card.warn ? "text-red-600" : "text-slate-800"}`}
                     >
-                      {card.value}
+                      {card.loading ? (
+                        <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                      ) : (
+                        card.value
+                      )}
                     </p>
                     <p
                       className={`text-[11px] mt-1 ${card.dark ? "text-slate-400" : "text-slate-400"}`}
                     >
-                      {card.sub}
+                      {card.loading ? "Loading..." : card.sub}
                     </p>
                   </div>
                 ))}
@@ -797,7 +1031,7 @@ export default function ManagerDashboard() {
                     View all →
                   </button>
                 </div>
-                {loading ? (
+                {projectsLoading ? (
                   <div className="flex items-center justify-center py-8">
                     <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
                   </div>
@@ -880,10 +1114,10 @@ className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-betwee
           )}
 
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectsPage onRefresh={handleRefresh} />
+            <ProjectsPage onRefresh={handleRefresh} searchRequest={pageSearchRequest} />
           </KeepAliveTab>
           <KeepAliveTab active={activeTab === "sprints"}>
-            <SprintPage onRefresh={handleRefresh} />
+            <SprintPage onRefresh={handleRefresh} searchRequest={pageSearchRequest} />
           </KeepAliveTab>
           <KeepAliveTab active={activeTab === "tasks"}>
             <TasksPage onRefresh={handleRefresh} />
@@ -916,6 +1150,7 @@ className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-betwee
               setError={setBugError}
               onRefresh={fetchBugs}
               user={user}
+              searchRequest={pageSearchRequest}
             />
           </KeepAliveTab>
           {/*Settings  */}

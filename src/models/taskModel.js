@@ -1,17 +1,42 @@
 import mongoose from "mongoose";
 
-const taskSchema = new mongoose.Schema(
+const commentSchema = new mongoose.Schema(
   {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
 
-    title: {
+    text: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 1000,
+    },
+
+    createdAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false },
+);
+
+const taskSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: [true, "Task title is required"],
+      trim: true,
+      minlength: 2,
+      maxlength: 200,
     },
 
     description: {
       type: String,
       trim: true,
+      maxlength: 5000,
       default: "",
     },
 
@@ -19,12 +44,13 @@ const taskSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Project",
       required: true,
+      index: true,
     },
 
     assignees: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User"
+        ref: "User",
       },
     ],
 
@@ -32,12 +58,19 @@ const taskSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      index: true,
     },
 
     status: {
       type: String,
-      enum: ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"],
+      enum: {
+        values: ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"],
+        message: "{VALUE} is not a valid task status",
+      },
       default: "TODO",
+      uppercase: true,
+      trim: true,
+      index: true,
     },
 
     assignedAt: {
@@ -47,39 +80,25 @@ const taskSchema = new mongoose.Schema(
 
     priority: {
       type: String,
-      enum: ["Low", "Medium", "High"],
+      enum: {
+        values: ["Low", "Medium", "High"],
+        message: "{VALUE} is not a valid priority",
+      },
       default: "Medium",
+      trim: true,
+      index: true,
     },
-
-    // startDate: {
-    //   type: Date,
-    // },
 
     dueDate: {
       type: Date,
       required: true,
+      index: true,
     },
 
-    comments: [
-      {
-        user: {
-          type: mongoose.Schema.Types.ObjectId,
-          ref: "User",
-          required: true,
-        },
-
-        text: {
-          type: String,
-          required: true,
-          trim: true,
-        },
-
-        createdAt: {
-          type: Date,
-          default: Date.now,
-        },
-      },
-    ],
+    comments: {
+      type: [commentSchema],
+      default: [],
+    },
 
     bugs: [
       {
@@ -90,15 +109,15 @@ const taskSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    indexes: [
-      { projectId: 1, status: 1 },
-      { assignees: 1, status: 1 },
-      { dueDate: 1, status: 1 },
-      { priority: 1, status: 1 },
-      { createdBy: 1, createdAt: -1 },
-    ],
-  }
+    versionKey: false,
+  },
 );
 
+// Compound Indexes
+taskSchema.index({ projectId: 1, status: 1 });
+taskSchema.index({ assignees: 1, status: 1 });
+taskSchema.index({ dueDate: 1, status: 1 });
+taskSchema.index({ priority: 1, status: 1 });
+taskSchema.index({ createdBy: 1, createdAt: -1 });
 
 export default mongoose.model("Task", taskSchema);

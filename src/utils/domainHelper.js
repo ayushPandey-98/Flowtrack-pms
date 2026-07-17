@@ -7,6 +7,6 @@ export const getAutoApprovalDetails = () => ({
   approvalStatus: "Approved",
   approvedBy: null,
   approvalReason: "Trusted company domain",
-  approvalSource: "Autometic",
+  approvalSource: "Automatic",
   approvedAt: new Date()
 });

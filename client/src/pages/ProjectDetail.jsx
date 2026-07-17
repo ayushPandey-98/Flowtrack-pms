@@ -9,6 +9,85 @@ import TaskViewModal from "../components/TaskViewModal.jsx";
 
 import Icons from "../components/Icons.jsx";
 
+const getAttachmentUrl = (attachment) => {
+  const value =
+    attachment?.url ||
+    attachment?.fileUrl ||
+    attachment?.path ||
+    attachment?.downloadUrl;
+
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value)) return value;
+
+  const apiOrigin = import.meta.env.VITE_API_URL || window.location.origin;
+  return new URL(value, `${apiOrigin.replace(/\/$/, "")}/`).href;
+};
+
+const formatAttachmentSize = (bytes) => {
+  const size = Number(bytes);
+  if (!Number.isFinite(size) || size <= 0) return "Size unavailable";
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const ProjectAttachmentRow = ({ attachment, index }) => {
+  const filename =
+    attachment?.fileName ||
+    attachment?.originalname ||
+    attachment?.filename ||
+    attachment?.name ||
+    `Attachment-${index + 1}`;
+  const url = getAttachmentUrl(attachment);
+  const extension = filename.includes(".")
+    ? filename.split(".").pop().toUpperCase()
+    : "FILE";
+  const uploadedDate = attachment?.uploadedAt
+    ? new Date(attachment.uploadedAt).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+
+  return (
+    <div className="group flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 transition-all hover:border-slate-300 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+          <Icons.File />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-bold text-slate-800" title={filename}>
+            {filename}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium text-slate-400">
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-500">
+              {extension}
+            </span>
+            <span>{formatAttachmentSize(attachment?.fileSize || attachment?.size)}</span>
+            {uploadedDate && <span>Uploaded {uploadedDate}</span>}
+          </div>
+        </div>
+      </div>
+
+      {url ? (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-3.5 text-[11px] font-bold text-white transition hover:bg-black sm:self-center"
+        >
+          <Icons.Eye />
+          Open file
+        </a>
+      ) : (
+        <span className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 px-3.5 text-[11px] font-bold text-slate-500">
+          File unavailable
+        </span>
+      )}
+    </div>
+  );
+};
+
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
   const s = {
@@ -234,6 +313,58 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   });
   const [taskSummary, setTaskSummary] = useState(null);
   const [activeTab, setActiveTab] = useState("tasks");
+
+  // ── Project Attachments ───────────────────────────────────────────────
+  const [attachmentsUploading, setAttachmentsUploading] = useState(false);
+  const [attachmentError, setAttachmentError] = useState("");
+  const [attachmentFiles, setAttachmentFiles] = useState([]);
+
+  const refreshProject = async () => {
+    if (!project?._id) return;
+    await loadProject(project._id);
+  };
+
+  const attachments = project?.attachments || [];
+
+  const handleAttachmentFileChange = (fileList) => {
+    setAttachmentError("");
+
+    const files = Array.from(fileList || []);
+    // Basic guard: avoid non-File entries
+    const normalized = files.filter((f) => f instanceof File);
+    setAttachmentFiles(normalized);
+  };
+
+  const handleUploadAttachments = async () => {
+    setAttachmentError("");
+
+    if (!project?._id) {
+      setAttachmentError("Project not loaded");
+      return;
+    }
+
+    if (!attachmentFiles?.length) {
+      setAttachmentError("Select at least one file");
+      return;
+    }
+
+    setAttachmentsUploading(true);
+    try {
+      await projectAPI.uploadProjectAttachments(project._id, attachmentFiles);
+      setAttachmentFiles([]);
+      toast.success("Attachments uploaded successfully");
+      await refreshProject();
+    } catch (e) {
+      setAttachmentError(
+        e?.response?.data?.message ||
+          e?.message ||
+          "Failed to upload attachments",
+      );
+    } finally {
+      setAttachmentsUploading(false);
+    }
+  };
+
   const [loading, setLoading] = useState(!initialProject);
   const [projectLoading, setProjectLoading] = useState(false);
   const [editingProject, setEditingProject] = useState(false);
@@ -1138,7 +1269,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   return (
     <div
       style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
-    className="min-h-screen w-full bg-slate-50 overflow-x-hidden"
+      className="min-h-screen w-full bg-slate-50 overflow-x-hidden"
     >
       {/* Task details modal */}
       <TaskViewModal
@@ -1156,7 +1287,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       />
       {/* ── Sticky header ───────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 sticky top-0  shadow-sm">
-    <div className="px-3 sm:px-4 lg:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="px-3 sm:px-4 lg:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* Back + title */}
           <div className="flex items-center gap-3">
             <button
@@ -1187,7 +1318,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
           </div>
           {/* Quick stats */}
-       <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
             {(project.startDate || project.endDate) && (
               <div className="flex items-center gap-1">
                 <Icons.Calendar />
@@ -1280,7 +1411,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Metric strip ────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 px-6 py-3">
-<div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           {[
             { label: "Total Tasks", value: analytics.total, dark: true },
             {
@@ -1326,7 +1457,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Tab bar ─────────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 sticky top-[61px]  px-6">
-  <div className="flex overflow-x-auto scrollbar-hide whitespace-nowrap">
+        <div className="flex overflow-x-auto scrollbar-hide whitespace-nowrap">
           {tabs.map(({ id, label, Ic, onClick }) => (
             <button
               key={id}
@@ -1352,12 +1483,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Content ─────────────────────────────────────────────────────── */}
       <SprintCreateModal />
-<div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-3">
+      <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-3">
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
         {activeTab === "tasks" && (
           <div className="space-y-2">
             {/* Summary cards */}
-     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
               {(() => {
                 const total = summaryTotal;
                 const todo = summaryTodo;
@@ -1444,14 +1575,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Action row */}
-           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <p className="text-xs text-slate-500 truncate">
                 Showing {tasks.length} of {projectTaskTotal} task
                 {projectTaskTotal !== 1 ? "s" : ""} in this project
               </p>
 
               {isLead && (
-               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
                   <div className="relative">
                     <div className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
                       <Icons.Search />
@@ -1781,7 +1912,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
               <div className="h-2 bg-gradient-to-r from-slate-900 via-blue-600 to-emerald-500" />
 
               <div className="p-6">
-            <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">
+                <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 flex-wrap">
                       <div className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
@@ -1817,7 +1948,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     </div>
                   </div>
 
-     <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 xl:min-w-[280px]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 xl:min-w-[280px]">
                     <div className="bg-slate-50 rounded-xl p-4">
                       <p className="text-[11px] uppercase font-semibold text-slate-400">
                         Start Date
@@ -1877,7 +2008,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Insights Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <p className="text-xs text-slate-400 font-semibold uppercase">
                   Total Tasks
@@ -1931,7 +2062,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Progress Insights */}
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Task Progress */}
               <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
                 <h3 className="text-base font-bold text-slate-900 mb-5">
@@ -2068,7 +2199,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   }).length;
 
                   return (
-           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
                       {[
                         {
                           label: "Total",
@@ -2424,6 +2555,49 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             )}
           </div>
         )}
+        {/* ── TIMELINE ─────────────────────────────────────────── */}
+        {activeTab === "overview" && (
+          <div className="mt-6 mb-6 max-w-5xl">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Project Attachments
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Files uploaded for this project.
+                  </p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">
+                  {attachments.length} file{attachments.length === 1 ? "" : "s"}
+                </span>
+              </div>
+
+              {attachments.length === 0 ? (
+                <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200">
+                    <Icons.File />
+                  </div>
+                  <p className="text-xs font-bold text-slate-600">No attachments yet</p>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Project documents will appear here after upload.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-5 grid gap-2">
+                  {attachments.map((attachment, index) => (
+                    <ProjectAttachmentRow
+                      key={attachment?.fileUrl || attachment?._id || attachment?.id || index}
+                      attachment={attachment}
+                      index={index}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ── TIMELINE ─────────────────────────────────────────── */}
         {activeTab === "timeline" && (
           <div className="space-y-4">
@@ -2820,8 +2994,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         )}
 
         {/* ── MEMBERS ─────────────────────────────────────────── */}
-        {activeTab === "members" && (
-          <div className="space-y-6">
+        {(activeTab === "members" || activeTab === "overview") && (
+          <div
+            className={`space-y-6 ${
+              activeTab === "overview" ? "max-w-5xl" : "w-full"
+            }`}
+          >
             {/* Members Summary */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {/* Role Breakdown */}
@@ -3521,6 +3699,122 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     <p className="text-[11px] text-slate-400 mt-1 text-right">
                       {projectForm.description?.length || 0} chars
                     </p>
+                  </div>
+
+                  {/* Attachments (Project files) */}
+                  <div className="border border-slate-200 rounded-2xl bg-white p-4">
+                    <div className="flex items-start justify-between gap-4 mb-3">
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                          Project Attachments
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Upload and manage project documents.
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">
+                        {attachments.length} file
+                        {attachments.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+                        <input
+                          type="file"
+                          multiple
+                          className="block w-full cursor-pointer text-[11px] text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-200 file:px-3 file:py-1.5 file:text-[10px] file:font-semibold file:text-slate-700 hover:file:bg-slate-300"
+                          onChange={(e) =>
+                            handleAttachmentFileChange(e.target.files)
+                          }
+                        />
+                        <p className="mt-2 text-[10px] text-slate-400">
+                          Supported: images, PDF, Word, Excel • Max 10 MB per
+                          file
+                        </p>
+
+                        {attachmentError && (
+                          <p className="mt-2 text-[11px] text-red-500 font-medium">
+                            {attachmentError}
+                          </p>
+                        )}
+
+                        <div className="mt-3 flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={attachmentsUploading}
+                            onClick={() => {
+                              setAttachmentFiles([]);
+                              setAttachmentError("");
+                            }}
+                            className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Clear
+                          </button>
+                          <button
+                            type="button"
+                            disabled={attachmentsUploading}
+                            onClick={handleUploadAttachments}
+                            className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {attachmentsUploading ? (
+                              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <Icons.Upload />
+                            )}
+                            {attachmentsUploading ? "Uploading..." : "Upload"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {attachmentFiles?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {attachmentFiles.slice(0, 6).map((f, idx) => (
+                            <span
+                              key={`${f.name}-${idx}`}
+                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 border border-blue-100"
+                            >
+                              📎 {f.name}
+                            </span>
+                          ))}
+                          {attachmentFiles.length > 6 && (
+                            <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600 border border-slate-200">
+                              +{attachmentFiles.length - 6} more
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-xs font-bold text-slate-700">
+                            Existing attachments
+                          </p>
+                          {attachmentError ? null : (
+                            <p className="text-[10px] text-slate-400">
+                              Click to open if URL is available
+                            </p>
+                          )}
+                        </div>
+
+                        {attachments.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center">
+                            <p className="text-xs font-bold text-slate-500">No uploaded files</p>
+                            <p className="mt-1 text-[10px] text-slate-400">Choose files above to add project documents.</p>
+                          </div>
+                        ) : (
+                          <div className="grid gap-2">
+                            {attachments.map((attachment, index) => (
+                              <ProjectAttachmentRow
+                                key={attachment?._id || attachment?.fileUrl || attachment?.id || index}
+                                attachment={attachment}
+                                index={index}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Divider */}

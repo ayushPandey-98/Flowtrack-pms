@@ -11,6 +11,7 @@ import {
   selectProjects,
   selectUsers,
 } from "../store/sharedDataSlice.js";
+import { projectAPI } from "../services/projectApi";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 const Icon = {
@@ -201,16 +202,27 @@ function formatProjectDate(value) {
     year: "numeric",
   });
 }
-
-// ── Field wrapper ─────────────────────────────────────────────────────────────
-function Field({ label, error, children }) {
+// ── Field ───────────────────────────────────────────────────────────────
+function Field({ label, required = false, error, children }) {
   return (
-    <div>
-      <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
-        {label}
-      </label>
+    <div className="flex flex-col gap-1">
+      {label && (
+        <label className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+          <span>{label}</span>
+
+          {required && (
+            <span className="text-red-500 text-lg font-bold leading-none">
+              *
+            </span>
+          )}
+        </label>
+      )}
+
       {children}
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+
+      {error && (
+        <p className="mt-0.5 text-[10px] font-medium text-red-500">{error}</p>
+      )}
     </div>
   );
 }
@@ -219,12 +231,18 @@ const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function ProjectsPage({ onRefresh }) {
+export default function ProjectsPage({ onRefresh, searchRequest, createRequest, openProjectRequest, onProjectCreated }) {
   const { user } = useAuth();
   const dispatch = useAppDispatch();
   const projects = useAppSelector(selectProjects);
   const users = useAppSelector(selectUsers);
+  const [filters, setFilters] = useState({
+    name: "",
+    status: "ALL",
+    priority: "ALL",
+  });
   const [selectedProject, setSelectedProject] = useState(null);
+
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
@@ -237,6 +255,7 @@ export default function ProjectsPage({ onRefresh }) {
     endDate: "",
     projectLead: "",
     teamMembers: [],
+    attachments: [],
   });
   const [errors, setErrors] = useState({});
   const [showCloneModal, setShowCloneModal] = useState(false);
@@ -248,9 +267,76 @@ export default function ProjectsPage({ onRefresh }) {
   const canClone = canCreate;
   const refreshProjects = (force = false) => dispatch(fetchProjects({ force }));
 
+  const [projectsOverride, setProjectsOverride] = useState(null);
+
+  const refreshProjectsWithFilters = async () => {
+    const hasAny =
+      filters.name.trim() ||
+      filters.status !== "ALL" ||
+      filters.priority !== "ALL";
+
+    console.log("Has Any:", hasAny);
+
+    if (!hasAny) {
+      console.log("Loading normal projects");
+      setProjectsOverride(null);
+      refreshProjects(true);
+      return;
+    }
+
+    try {
+      console.log("Calling Search API");
+
+      const res = await projectAPI.searchProjects({
+        q: filters.name,
+        status: filters.status,
+        priority: filters.priority,
+      });
+
+      console.log("API Response:", res);
+
+      const list = res?.projects || res?.data || res || [];
+      setProjectsOverride(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.error("Search Error:", err);
+      setProjectsOverride([]);
+    }
+  };
+  const displayedProjects = projectsOverride ?? projects;
+
+  useEffect(() => {
+    if (!openProjectRequest?.projectId) return;
+    setSelectedProject(openProjectRequest.projectId);
+  }, [openProjectRequest?.projectId, openProjectRequest?.requestId]);
+
+  useEffect(() => {
+    if (!createRequest?.requestId) return;
+    setSelectedProject(null);
+    setShowForm(true);
+    setErrors({});
+  }, [createRequest?.requestId]);
+
+  useEffect(() => {
+    if (searchRequest?.type !== "project") return;
+    setSelectedProject(null);
+    setFilters({
+      name: searchRequest.query || "",
+      status: "ALL",
+      priority: "ALL",
+    });
+  }, [searchRequest]);
   useEffect(() => {
     dispatch(fetchProjects({ force: mutationVersion > 0 }));
   }, [dispatch, mutationVersion]);
+
+  useEffect(() => {
+    // debounce-lite: only run after small delay
+    const t = setTimeout(() => {
+      refreshProjectsWithFilters();
+    }, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
 
   useEffect(() => {
     if (canCreate) {
@@ -269,13 +355,32 @@ export default function ProjectsPage({ onRefresh }) {
 
   const validate = () => {
     const e = {};
+
     if (!form.name.trim()) e.name = "Project name is required";
+
     if (!form.description.trim()) e.description = "Description is required";
+
     if (!form.startDate) e.startDate = "Start date is required";
+
     if (!form.endDate) e.endDate = "End date is required";
+
+    // Validate start & end dates
+    if (form.startDate && form.endDate) {
+      const start = new Date(form.startDate);
+      const end = new Date(form.endDate);
+
+      if (end <= start) {
+        e.endDate = "End date must be greater than the start date.";
+      }
+    }
+
+    if (!form.projectLead) e.projectLead = "Please select a project lead.";
+
     if (form.teamMembers.length === 0)
-      e.teamMembers = "Select at least 1 member";
+      e.teamMembers = "Select at least one team member.";
+
     setErrors(e);
+
     return Object.keys(e).length === 0;
   };
 
@@ -283,7 +388,23 @@ export default function ProjectsPage({ onRefresh }) {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await API.post("/projects", form);
+      // Project create is JSON; attachments are uploaded after we get projectId
+      const { attachments, ...payload } = form;
+      const created = await API.post("/projects", payload);
+
+      const projectId = created?.data?.project?._id;
+
+      if (projectId && Array.isArray(attachments) && attachments.length > 0) {
+        const formData = new FormData();
+        attachments.forEach((f) => formData.append("files", f));
+
+        await API.post(`/projects/${projectId}/attachments`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+          // prevent double-notify if API wrapper triggers it
+          suppressNotify: true,
+        });
+      }
+
       setSuccessMsg("Project created successfully!");
       setForm({
         name: "",
@@ -294,11 +415,13 @@ export default function ProjectsPage({ onRefresh }) {
         endDate: "",
         projectLead: "",
         teamMembers: [],
+        attachments: [],
       });
       setErrors({});
       setShowForm(false);
       await refreshProjects(true);
       if (onRefresh) onRefresh();
+      onProjectCreated?.(created?.data?.project);
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err) {
       console.error(err);
@@ -326,25 +449,113 @@ export default function ProjectsPage({ onRefresh }) {
       className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6"
     >
       {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-        <div>
-          <h2 className="text-base font-bold text-slate-800">All Projects</h2>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            {projects.length} project{projects.length !== 1 ? "s" : ""} total
-          </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-800">All Projects</h2>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              {displayedProjects.length} project
+              {displayedProjects.length !== 1 ? "s" : ""} total
+            </p>
+          </div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            {(user?.role === "ADMIN" || user?.role === "PM") && (
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                {/* Search */}
+                <div className="relative w-full max-w-md flex-1">
+                  <svg
+                    className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+
+                  <input
+                    type="text"
+                    placeholder="Search project or team lead..."
+                    value={filters.name}
+                    onChange={(e) =>
+                      setFilters((f) => ({
+                        ...f,
+                        name: e.target.value,
+                      }))
+                    }
+                    className="h-10 w-100 rounded-xl border border-slate-800 bg-white pl-10 pr-10 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm transition focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-100"
+                  />
+
+                  {filters.name && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFilters((f) => ({
+                          ...f,
+                          name: "",
+                        }))
+                      }
+                      className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 text-black items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <Icon.X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Status */}
+                <select
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters((f) => ({
+                      ...f,
+                      status: e.target.value,
+                    }))
+                  }
+                  className="h-10 min-w-[150px] rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-100"
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="Planning">Planning</option>
+                  <option value="Active">Active</option>
+                  <option value="Completed">Completed</option>
+                </select>
+
+                {/* Priority */}
+                <select
+                  value={filters.priority}
+                  onChange={(e) =>
+                    setFilters((f) => ({
+                      ...f,
+                      priority: e.target.value,
+                    }))
+                  }
+                  className="h-10 min-w-[150px] rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-100"
+                >
+                  <option value="ALL">All Priority</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+
+                {/* Clear Filters */}
+              </div>
+            )}
+
+            {/* New Project */}
+            {canCreate && (
+              <button
+                onClick={() => {
+                  setShowForm(true);
+                  setErrors({});
+                }}
+                className="flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98]"
+              >
+                <Icon.Plus className="h-4 w-4" />
+                New Project
+              </button>
+            )}
+          </div>
         </div>
-        {canCreate && (
-          <button
-            onClick={() => {
-              setShowForm(true);
-              setErrors({});
-            }}
-            className="flex items-center gap-1.5 bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
-          >
-            <Icon.Plus />
-            New Project
-          </button>
-        )}
       </div>
 
       {/* Success toast */}
@@ -358,32 +569,34 @@ export default function ProjectsPage({ onRefresh }) {
       {/* Create form (slide-in panel style) */}
       {showForm && (
         <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3">
+          {/* ── Header ── */}
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3">
             <div>
               <h2 className="text-sm font-bold text-slate-800">
                 Create New Project
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 Manage project details, lead & team members
               </p>
             </div>
-
-            <button
-              onClick={() => {
-                setShowForm(false);
-                setErrors({});
-              }}
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-            >
-              <Icon.X />
-            </button>
+<button
+  onClick={() => {
+    setShowForm(false);
+    setErrors({});
+  }}
+  aria-label="Close"
+  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition-all duration-200 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+>
+  <span>Close</span>
+  <Icon.X size={14} strokeWidth={2.4} />
+</button>
           </div>
 
           <div className="p-5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {/* ── Row 1 : Project Name + Status + Attachments ── */}
+            <div className="grid grid-cols-3 gap-3 mb-3">
               {/* Project Name */}
-              <Field label="Project Name" error={errors.name}>
+              <Field label="Project Name" required error={errors.name}>
                 <input
                   className={inputCls}
                   placeholder="e.g. Website Redesign"
@@ -393,7 +606,7 @@ export default function ProjectsPage({ onRefresh }) {
               </Field>
 
               {/* Status */}
-              <Field label="Status">
+              <Field label="Status" required error={errors.status}>
                 <select
                   className={inputCls}
                   value={form.status}
@@ -405,431 +618,468 @@ export default function ProjectsPage({ onRefresh }) {
                 </select>
               </Field>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:col-span-2">
-                {/* Priority */}
-                <Field label="Priority">
-                  <select
-                    className={inputCls}
-                    value={form.priority}
-                    onChange={(e) =>
-                      setForm({ ...form, priority: e.target.value })
-                    }
-                  >
-                    <option>Low</option>
-                    <option>Medium</option>
-                    <option>High</option>
-                  </select>
-                </Field>
-
-                {/* Start Date */}
-                <Field label="Start Date" error={errors.startDate}>
-                  <input
-                    type="date"
-                    className={inputCls}
-                    value={form.startDate}
-                    onChange={(e) =>
-                      setForm({ ...form, startDate: e.target.value })
-                    }
-                  />
-                </Field>
-
-                {/* End Date */}
-                <Field label="End Date" error={errors.endDate}>
-                  <input
-                    type="date"
-                    className={inputCls}
-                    value={form.endDate}
-                    onChange={(e) =>
-                      setForm({ ...form, endDate: e.target.value })
-                    }
-                  />
-                </Field>
-              </div>
-              {/* Description */}
-              <div className="md:col-span-2">
-                <Field label="Description" error={errors.description}>
-                  <div className="relative">
-                    <textarea
-                      rows={4}
-                      maxLength={500}
-                      placeholder="Write short project description..."
-                      value={form.description}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          description: e.target.value,
-                        })
-                      }
-                      className="
-                  w-full resize-none rounded-2xl border border-slate-200
-                  bg-white px-4 py-3 text-[13px] leading-6 text-slate-700
-                  placeholder:text-slate-400
-                  focus:border-slate-300 focus:outline-none
-                  focus:ring-2 focus:ring-slate-100
-                  transition-all
-                "
-                    />
-
-                    <div className="absolute bottom-3 right-3 text-[10px] text-slate-400">
-                      {form.description.length}/500
-                    </div>
+              {/* Attachments */}
+              <Field
+                label={
+                  <div className="flex items-center gap-2">
+                    <span>Project Attachments</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-500">
+                      Optional
+                    </span>
                   </div>
-                </Field>
-              </div>
+                }
+              >
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <input
+                    type="file"
+                    multiple
+                    className="block w-full cursor-pointer text-[11px] text-slate-600
+          file:mr-3
+          file:rounded-lg
+          file:border-0
+          file:bg-slate-200
+          file:px-3
+          file:py-1.5
+          file:text-[10px]
+          file:font-semibold
+          file:text-slate-700
+          hover:file:bg-slate-300"
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        attachments: Array.from(e.target.files || []),
+                      })
+                    }
+                  />
 
+                  <p className="mt-2 text-[10px] text-slate-400">
+                    Images, PDF, Word, Excel • Maximum 10 MB per file
+                  </p>
+
+                  {form.attachments?.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {form.attachments.slice(0, 5).map((file, index) => (
+                        <div
+                          key={`${file.name}-${index}`}
+                          className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700"
+                        >
+                          📎
+                          <span className="max-w-[120px] truncate">
+                            {file.name}
+                          </span>
+                        </div>
+                      ))}
+
+                      {form.attachments.length > 5 && (
+                        <div className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">
+                          +{form.attachments.length - 5} more
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </Field>
+            </div>
+
+            {/* ── Row 2 : Priority + Start Date + End Date ── */}
+            <div className="grid grid-cols-3 gap-3 mb-3">
+              <Field label="Priority">
+                <select
+                  className={inputCls}
+                  value={form.priority}
+                  onChange={(e) =>
+                    setForm({ ...form, priority: e.target.value })
+                  }
+                >
+                  <option>Low</option>
+                  <option>Medium</option>
+                  <option>High</option>
+                </select>
+              </Field>
+
+              <Field label="Start Date" required error={errors.startDate}>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.startDate}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      startDate: e.target.value,
+                      endDate:
+                        form.endDate && form.endDate < e.target.value
+                          ? ""
+                          : form.endDate,
+                    })
+                  }
+                />
+              </Field>
+
+              <Field label="End Date" required error={errors.endDate}>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.endDate}
+                  min={form.startDate}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      endDate: e.target.value,
+                    })
+                  }
+                />
+              </Field>
+            </div>
+
+            {/* ── Row 3 : Description ── */}
+            <div className="mb-3">
+              <Field label="Description" required error={errors.description}>
+                <div className="relative">
+                  <textarea
+                    rows={3}
+                    maxLength={2000}
+                    placeholder="Write a short project description..."
+                    value={form.description}
+                    onChange={(e) =>
+                      setForm({ ...form, description: e.target.value })
+                    }
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[12.5px] leading-5 text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-100 transition-all"
+                  />
+                  <div className="absolute bottom-2.5 right-3 text-[10px] text-slate-400 tabular-nums">
+                    {form.description.length}/2000
+                  </div>
+                </div>
+              </Field>
+            </div>
+
+            {/* ── Row 5 : Project Lead (left) + Team Members (right) ── */}
+            <div className="grid grid-cols-2 gap-3 mb-3">
               {/* Project Lead */}
-              <div>
-                <Field label="Project Lead">
-                  {(() => {
-                    const leadUsers = users.filter(
-                      (u) => u.role === "PM" || u.role === "ADMIN",
-                    );
+              <Field label="Project Lead" required error={errors.projectLead}>
+                {(() => {
+                  const leadUsers = users.filter(
+                    (u) => u.role === "PM" || u.role === "ADMIN",
+                  );
+
+                  const filteredLeads = leadUsers.filter((u) => {
+                    if (!leadSearch.trim()) return true;
+
+                    const q = leadSearch.toLowerCase();
 
                     return (
-                      <div className="rounded-xl border border-slate-200 bg-white p-2">
-                        {/* Search */}
-                        <div className="relative mb-2">
+                      u.name?.toLowerCase().includes(q) ||
+                      u.email?.toLowerCase().includes(q)
+                    );
+                  });
+
+                  return (
+                    <div className="rounded-xl border border-slate-200 bg-white p-2">
+                      {/* Header */}
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Choose Project Lead
+                        </span>
+
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">
+                          {form.projectLead ? "1 selected" : "None"}
+                        </span>
+                      </div>
+
+                      {/* Search */}
+                      <div className="relative mb-2">
+                        <svg
+                          className="absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle cx="11" cy="11" r="8" />
+                          <path d="m21 21-4.3-4.3" />
+                        </svg>
+
+                        <input
+                          type="text"
+                          placeholder="Search lead..."
+                          value={leadSearch}
+                          onChange={(e) => setLeadSearch(e.target.value)}
+                          className="h-7 w-full rounded-lg border border-slate-200 bg-slate-50 pl-7 pr-3 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-100"
+                        />
+                      </div>
+
+                      {/* Lead List */}
+                      <div className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
+                        {filteredLeads.length === 0 && (
+                          <div className="py-6 text-center text-[11px] text-slate-400">
+                            No project lead found.
+                          </div>
+                        )}
+
+                        {filteredLeads.map((u) => {
+                          const selected = form.projectLead === u._id;
+
+                          return (
+                            <button
+                              key={u._id}
+                              type="button"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  projectLead: u._id,
+                                })
+                              }
+                              className={`flex w-full items-center justify-between rounded-lg border px-2 py-1.5 text-left transition ${
+                                selected
+                                  ? "border-blue-200 bg-blue-50"
+                                  : "border-transparent hover:bg-slate-50"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div
+                                  className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white ${
+                                    u.role === "ADMIN"
+                                      ? "bg-emerald-600"
+                                      : "bg-blue-600"
+                                  }`}
+                                >
+                                  {u.name?.charAt(0)?.toUpperCase()}
+                                </div>
+
+                                <div className="min-w-0">
+                                  <p className="truncate text-[11px] font-semibold text-slate-700">
+                                    {u.name}
+                                  </p>
+
+                                  <p className="truncate text-[9px] text-slate-400">
+                                    {u.email}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[8px] font-semibold ${
+                                    u.role === "ADMIN"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-blue-50 text-blue-700"
+                                  }`}
+                                >
+                                  {u.role}
+                                </span>
+
+                                <div className="flex items-center justify-center">
+                                  <div
+                                    className={`flex h-4 w-4 items-center justify-center rounded-full border-2 transition-all ${
+                                      selected
+                                        ? "border-blue-600"
+                                        : "border-slate-300"
+                                    }`}
+                                  >
+                                    {selected && (
+                                      <div className="h-2 w-2 rounded-full bg-blue-600" />
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </Field>
+
+              {/* Team Members */}
+              <Field
+              required
+                label={`Team Members (${
+                  users.filter(
+                    (u) =>
+                      u.role === "DEVELOPER" ||
+                      u.role === "QA" ||
+                      u.role === "PM",
+                  ).length
+                })`}
+                error={errors.teamMembers}
+              >
+                {(() => {
+                  const availableUsers = users.filter(
+                    (u) =>
+                      u.role === "DEVELOPER" ||
+                      u.role === "QA" ||
+                      u.role === "PM",
+                  );
+                  const allSelected =
+                    availableUsers.length > 0 &&
+                    form.teamMembers.length === availableUsers.length;
+
+                  const toggleMember = (id) => {
+                    const exists = form.teamMembers.includes(id);
+                    setForm({
+                      ...form,
+                      teamMembers: exists
+                        ? form.teamMembers.filter((m) => m !== id)
+                        : [...form.teamMembers, id],
+                    });
+                  };
+
+                  return (
+                    <div className="rounded-xl border border-slate-200 bg-white p-2">
+                      {/* Top bar */}
+                      <div className="mb-2 flex items-center justify-between">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[10px] font-semibold text-slate-600">
                           <input
-                            type="text"
-                            placeholder="Search lead..."
-                            value={leadSearch}
-                            onChange={(e) => setLeadSearch(e.target.value)}
-                            className="
-                h-8 w-full rounded-lg border border-slate-200
-                bg-slate-50 pl-8 pr-3 text-[11px]
-                text-slate-700 placeholder:text-slate-400
-                focus:outline-none focus:ring-2
-                focus:ring-slate-100
-              "
+                            type="checkbox"
+                            checked={allSelected}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                teamMembers: e.target.checked
+                                  ? availableUsers.map((u) => u._id)
+                                  : [],
+                              })
+                            }
+                            className="h-3 w-3 accent-slate-700"
                           />
+                          Select All
+                        </label>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">
+                          {form.teamMembers.length} selected
+                        </span>
+                      </div>
 
-                          <svg
-                            className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle cx="11" cy="11" r="8" />
-                            <path d="m21 21-4.3-4.3" />
-                          </svg>
-                        </div>
+                      {/* Search */}
+                      <div className="relative mb-2">
+                        <svg
+                          className="absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle cx="11" cy="11" r="8" />
+                          <path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <input
+                          type="text"
+                          placeholder="Search member..."
+                          value={memberSearch}
+                          onChange={(e) => setMemberSearch(e.target.value)}
+                          className="h-7 w-full rounded-lg border border-slate-200 bg-slate-50 pl-7 pr-3 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-100"
+                        />
+                      </div>
 
-                        {/* Lead List */}
-                        <div className="max-h-44 space-y-1 overflow-y-auto">
-                          {leadUsers
-                            .filter((u) => {
-                              if (!leadSearch.trim()) return true;
-
-                              const q = leadSearch.toLowerCase();
-
-                              return (
-                                u.name?.toLowerCase().includes(q) ||
-                                u.email?.toLowerCase().includes(q)
-                              );
-                            })
-                            .map((u) => (
+                      {/* Members */}
+                      <div className="max-h-45 space-y-1 overflow-y-auto pr-0.5">
+                        {availableUsers
+                          .filter((u) => {
+                            if (!memberSearch.trim()) return true;
+                            const q = memberSearch.toLowerCase();
+                            return (
+                              u.name?.toLowerCase().includes(q) ||
+                              u.email?.toLowerCase().includes(q) ||
+                              u.role?.toLowerCase().includes(q)
+                            );
+                          })
+                          .map((u) => {
+                            const checked = form.teamMembers.includes(u._id);
+                            return (
                               <label
                                 key={u._id}
-                                className={`
-                    flex cursor-pointer items-center justify-between
-                    rounded-lg border px-2.5 py-2 transition
-                    hover:bg-slate-50
-                    ${
-                      form.projectLead === u._id
-                        ? "border-slate-300 bg-slate-50"
-                        : "border-slate-100"
-                    }
-                  `}
+                                className={`flex cursor-pointer items-center justify-between rounded-lg border px-2 py-1.5 transition hover:bg-slate-50 ${
+                                  checked
+                                    ? "border-slate-300 bg-slate-50"
+                                    : "border-transparent"
+                                }`}
                               >
                                 <div className="flex min-w-0 items-center gap-2">
                                   <input
-                                    type="radio"
-                                    checked={form.projectLead === u._id}
-                                    onChange={() =>
-                                      setForm({
-                                        ...form,
-                                        projectLead: u._id,
-                                      })
-                                    }
-                                    className="h-3 w-3"
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleMember(u._id)}
+                                    className="h-3 w-3 accent-slate-700"
                                   />
-
                                   <div
-                                    className="
-                        flex h-7 w-7 items-center justify-center
-                        rounded-full bg-slate-800
-                        text-[10px] font-bold text-white
-                      "
+                                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white ${
+                                      u.role === "QA"
+                                        ? "bg-purple-500"
+                                        : u.role === "PM"
+                                          ? "bg-blue-500"
+                                          : "bg-slate-700"
+                                    }`}
                                   >
                                     {u.name?.charAt(0)?.toUpperCase()}
                                   </div>
-
                                   <div className="min-w-0">
                                     <p className="truncate text-[11px] font-semibold text-slate-700">
                                       {u.name}
                                     </p>
-
                                     <p className="truncate text-[9px] text-slate-400">
                                       {u.email}
                                     </p>
                                   </div>
                                 </div>
-
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-semibold text-slate-600">
+                                <span
+                                  className={`ml-1.5 shrink-0 rounded px-1.5 py-0.5 text-[8px] font-semibold ${
+                                    u.role === "QA"
+                                      ? "bg-purple-50 text-purple-700"
+                                      : u.role === "PM"
+                                        ? "bg-blue-50 text-blue-700"
+                                        : "bg-slate-100 text-slate-700"
+                                  }`}
+                                >
                                   {u.role}
                                 </span>
                               </label>
-                            ))}
-                        </div>
+                            );
+                          })}
                       </div>
-                    );
-                  })()}
-                </Field>
-              </div>
-
-              {/* Team Members */}
-              <div>
-                <Field
-                  label={`Team Members (${
-                    users.filter(
-                      (u) =>
-                        u.role === "DEVELOPER" ||
-                        u.role === "QA" ||
-                        u.role === "PM",
-                    ).length
-                  })`}
-                  error={errors.teamMembers}
-                >
-                  {(() => {
-                    const availableUsers = users.filter(
-                      (u) =>
-                        u.role === "DEVELOPER" ||
-                        u.role === "QA" ||
-                        u.role === "PM",
-                    );
-
-                    const allSelected =
-                      availableUsers.length > 0 &&
-                      form.teamMembers.length === availableUsers.length;
-
-                    const toggleMember = (id) => {
-                      const exists = form.teamMembers.includes(id);
-
-                      if (exists) {
-                        setForm({
-                          ...form,
-                          teamMembers: form.teamMembers.filter((m) => m !== id),
-                        });
-                      } else {
-                        setForm({
-                          ...form,
-                          teamMembers: [...form.teamMembers, id],
-                        });
-                      }
-                    };
-
-                    return (
-                      <div className="rounded-xl border border-slate-200 bg-white p-2">
-                        {/* Top */}
-                        <div className="mb-2 flex items-center justify-between">
-                          <label className="flex cursor-pointer items-center gap-1.5 text-[10px] font-semibold text-slate-600">
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setForm({
-                                    ...form,
-                                    teamMembers: availableUsers.map(
-                                      (u) => u._id,
-                                    ),
-                                  });
-                                } else {
-                                  setForm({
-                                    ...form,
-                                    teamMembers: [],
-                                  });
-                                }
-                              }}
-                              className="h-3 w-3"
-                            />
-                            Select All
-                          </label>
-
-                          <span className="rounded bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600">
-                            {form.teamMembers.length} Selected
-                          </span>
-                        </div>
-
-                        {/* Search */}
-                        <div className="relative mb-2">
-                          <input
-                            type="text"
-                            placeholder="Search member..."
-                            value={memberSearch}
-                            onChange={(e) => setMemberSearch(e.target.value)}
-                            className="
-                h-8 w-full rounded-lg border border-slate-200
-                bg-slate-50 pl-8 pr-3 text-[11px]
-                text-slate-700 placeholder:text-slate-400
-                focus:outline-none focus:ring-2
-                focus:ring-slate-100
-              "
-                          />
-
-                          <svg
-                            className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle cx="11" cy="11" r="8" />
-                            <path d="m21 21-4.3-4.3" />
-                          </svg>
-                        </div>
-
-                        {/* Members */}
-                        <div className="max-h-52 space-y-1 overflow-y-auto">
-                          {availableUsers
-                            .filter((u) => {
-                              if (!memberSearch.trim()) return true;
-
-                              const q = memberSearch.toLowerCase();
-
-                              return (
-                                u.name?.toLowerCase().includes(q) ||
-                                u.email?.toLowerCase().includes(q) ||
-                                u.role?.toLowerCase().includes(q)
-                              );
-                            })
-                            .map((u) => {
-                              const checked = form.teamMembers.includes(u._id);
-
-                              return (
-                                <label
-                                  key={u._id}
-                                  className={`
-                      flex cursor-pointer items-center justify-between
-                      rounded-lg border px-2.5 py-2 transition
-                      hover:bg-slate-50
-                      ${
-                        checked
-                          ? "border-slate-300 bg-slate-50"
-                          : "border-slate-100"
-                      }
-                    `}
-                                >
-                                  <div className="flex min-w-0 items-center gap-2">
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      onChange={() => toggleMember(u._id)}
-                                      className="h-3 w-3"
-                                    />
-
-                                    <div
-                                      className={`
-                          flex h-7 w-7 items-center justify-center
-                          rounded-full text-[10px]
-                          font-bold text-white
-                          ${
-                            u.role === "QA"
-                              ? "bg-purple-500"
-                              : u.role === "PM"
-                                ? "bg-blue-500"
-                                : "bg-slate-700"
-                          }
-                        `}
-                                    >
-                                      {u.name?.charAt(0)?.toUpperCase()}
-                                    </div>
-
-                                    <div className="min-w-0">
-                                      <p className="truncate text-[11px] font-semibold text-slate-700">
-                                        {u.name}
-                                      </p>
-
-                                      <p className="truncate text-[9px] text-slate-400">
-                                        {u.email}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  <span
-                                    className={`
-                        rounded px-1.5 py-0.5 text-[8px]
-                        font-semibold
-                        ${
-                          u.role === "QA"
-                            ? "bg-purple-50 text-purple-700"
-                            : u.role === "PM"
-                              ? "bg-blue-50 text-blue-700"
-                              : "bg-slate-100 text-slate-700"
-                        }
-                      `}
-                                  >
-                                    {u.role}
-                                  </span>
-                                </label>
-                              );
-                            })}
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </Field>
-              </div>
+                    </div>
+                  );
+                })()}
+              </Field>
             </div>
 
-            {/* Error */}
+            {/* ── Submit Error ── */}
             {errors.submit && (
-              <p className="mt-3 text-xs text-red-500">{errors.submit}</p>
+              <p className="mb-3 text-[11px] text-red-500">{errors.submit}</p>
             )}
 
-            {/* Actions */}
-            <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4">
-              <button
-                onClick={createProject}
-                disabled={submitting}
-                className="
-            flex items-center gap-2 rounded-xl
-            bg-slate-900 px-5 py-2.5
-            text-xs font-semibold text-white
-            transition hover:bg-slate-800
-            disabled:opacity-60
-          "
-              >
-                {submitting ? (
-                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <Icon.Check />
-                )}
-
-                {submitting ? "Creating..." : "Create Project"}
-              </button>
-
+            {/* ── Actions — right-aligned ── */}
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
               <button
                 onClick={() => {
                   setShowForm(false);
                   setErrors({});
                 }}
-                className="
-            rounded-xl bg-slate-100 px-5 py-2.5
-            text-xs font-semibold text-slate-700
-            transition hover:bg-slate-200
-          "
+                className="rounded-xl bg-slate-100 px-4 py-2 text-[12px] font-semibold text-slate-600 transition hover:bg-slate-200"
               >
                 Cancel
+              </button>
+              <button
+                onClick={createProject}
+                disabled={submitting}
+                className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60"
+              >
+                {submitting ? (
+                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  <Icon.Check size={13} />
+                )}
+                {submitting ? "Creating..." : "Create Project"}
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* ─────────────────────────────────────────────────────────── */}
+      {/*  Updated Field component — supports `required` red dot      */}
+      {/* ─────────────────────────────────────────────────────────── */}
+
       {/* Projects grid */}
-      {projects.length === 0 ? (
+      {displayedProjects.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
           <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-slate-300">
             <Icon.Empty />
@@ -852,8 +1102,8 @@ export default function ProjectsPage({ onRefresh }) {
           )}
         </div>
       ) : (
-        <div className="grid  grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {projects.map((p) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {displayedProjects.map((p) => {
             const leadName = getUserName(p.projectLead, users);
             const leadInitial = leadName?.charAt(0)?.toUpperCase() || "N";
             const startDate = formatProjectDate(p.startDate);

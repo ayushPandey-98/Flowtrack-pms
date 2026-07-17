@@ -20,6 +20,7 @@ import storyRoutes from "./src/routes/story.route.js";
 import bugRoutes from "./src/routes/bug.route.js";
 import notificationRoutes from "./src/routes/notification.routes.js";
 import userIssueRoutes from "./src/routes/userIssue.route.js";
+import clientGroupRoutes from "./src/routes/clientGroup.route.js";
 
 dotenv.config();
 
@@ -102,6 +103,16 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 const __dirname = path.resolve();
 const clientDistPath = path.join(__dirname, "client", "dist");
+
+// Serve uploaded project files from the backend. Attachment URLs stored in
+// MongoDB use the stable `/uploads/...` path below.
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"), {
+    fallthrough: false,
+    index: false,
+  }),
+);
 
 const setFrontendCacheHeaders = (res, filePath) => {
   const fileName = path.basename(filePath);
@@ -197,6 +208,7 @@ app.use("/api/stories", storyRoutes);
 app.use("/api/bugs", bugRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/user-issues", userIssueRoutes);
+app.use("/api/client-groups", clientGroupRoutes);
 
 /* =========================================================
    ✅ HEALTH CHECK ROUTE

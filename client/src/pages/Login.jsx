@@ -5,8 +5,6 @@ import { API } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Icons from "../components/Icons";
 
-
-
 // ── FlowTrack Logo ────────────────────────────────────────────────────────────
 function FlowTrackLogo({ size = "md", onDark = false }) {
   const textSize = {
@@ -158,7 +156,76 @@ export default function Login() {
     navigate(routes[r] || "/business", { replace: true });
   };
 
-  const isValidEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  const isValidEmail = (email = "") => {
+    return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(
+      email.trim(),
+    );
+  };
+
+  const getPasswordRuleStatus = (pwd = "") => {
+    const rules = [
+      {
+        key: "length",
+        ok: pwd.length >= 7,
+        message: "At least 7 characters",
+      },
+      {
+        key: "uppercase",
+        ok: /[A-Z]/.test(pwd),
+        message: "One uppercase letter (A-Z)",
+      },
+      {
+        key: "lowercase",
+        ok: /[a-z]/.test(pwd),
+        message: "One lowercase letter (a-z)",
+      },
+      {
+        key: "number",
+        ok: /\d/.test(pwd),
+        message: "One number (0-9)",
+      },
+      {
+        key: "special",
+        ok: /[!@#$%^&*(),.?":{}|<>_\-\\[\]/`~+=;'']/g.test(pwd),
+        message: "One special character (!@#$...)",
+      },
+    ];
+
+    const passed = rules.filter((r) => r.ok).length;
+    const failed = rules.filter((r) => !r.ok).map((r) => r.message);
+
+    let strength = "Very Weak";
+    let color = "bg-red-500";
+    let textColor = "text-red-600";
+
+    if (passed === 2) {
+      strength = "Weak";
+      color = "bg-orange-500";
+      textColor = "text-orange-600";
+    } else if (passed === 3) {
+      strength = "Fair";
+      color = "bg-yellow-500";
+      textColor = "text-yellow-600";
+    } else if (passed === 4) {
+      strength = "Good";
+      color = "bg-blue-500";
+      textColor = "text-blue-600";
+    } else if (passed === 5) {
+      strength = "Strong";
+      color = "bg-emerald-500";
+      textColor = "text-emerald-600";
+    }
+
+    return {
+      rules,
+      failed,
+      passed,
+      strength,
+      color,
+      textColor,
+      percentage: (passed / rules.length) * 100,
+    };
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -214,8 +281,10 @@ export default function Login() {
     if (name.length < 2) return setError("Name must be at least 2 characters");
     if (!isValidEmail(email))
       return setError("Please enter a valid email address");
-    if (password.length < 6)
-      return setError("Password must be at least 6 characters");
+    const { failed } = getPasswordRuleStatus(password);
+    if (failed.length) {
+      return setError(failed.join("\n"));
+    }
     setLoading(true);
     try {
       const res = await API.post("/auth/register", {
@@ -493,7 +562,46 @@ export default function Login() {
                   </button>
                 }
               />
+              {!isLogin && password.length > 0 && (
+                <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 animate-in fade-in duration-300">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Password Requirements
+                  </p>
 
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                    {getPasswordRuleStatus(password).rules.map((rule) => (
+                      <div
+                        key={rule.key}
+                        className="flex items-center gap-1.5 min-w-0"
+                      >
+                        <div
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-all ${
+                            rule.ok
+                              ? "bg-emerald-100 text-emerald-600"
+                              : "bg-slate-200 text-slate-400"
+                          }`}
+                        >
+                          {rule.ok ? (
+                            <Icons.Check className="h-2.5 w-2.5" />
+                          ) : (
+                            <Icons.X className="h-2.5 w-2.5" />
+                          )}
+                        </div>
+
+                        <span
+                          className={`text-[11px] leading-4 ${
+                            rule.ok
+                              ? "font-medium text-emerald-700"
+                              : "text-slate-500"
+                          }`}
+                        >
+                          {rule.message}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {!isLogin && (
                 <SelectField
                   label="Role"

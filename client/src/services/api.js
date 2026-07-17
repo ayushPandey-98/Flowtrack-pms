@@ -100,13 +100,23 @@ API.get = (url, config = {}) => {
     const hasConfig = maybeConfig && typeof maybeConfig === "object" && !Array.isArray(maybeConfig);
     const skipNotify = hasConfig && (maybeConfig.suppressNotify || maybeConfig.suppressEvent || maybeConfig.noNotify);
 
-    return originalMethod(...args).then((response) => {
-      clearApiGetCache();
-      if (!skipNotify) {
-        notifyDataMutated({ method, url: args[0] });
-      }
-      return response;
-    });
+ return originalMethod(...args).then((response) => {
+  // Clear all cached GET responses
+  clearApiGetCache();
+
+  // Dispatch the update event after a short delay
+  // so the backend has finished creating notifications.
+  if (!skipNotify) {
+    setTimeout(() => {
+      notifyDataMutated({
+        method,
+        url: args[0],
+      });
+    }, 150);
+  }
+
+  return response;
+});
   };
 });
 

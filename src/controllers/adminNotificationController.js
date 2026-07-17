@@ -1,6 +1,5 @@
 import Notification from "../models/notificationModel.js";
 
-
 const normalizeBooleanQuery = (val) => {
   if (val === undefined || val === null) return null;
   const s = String(val).toLowerCase();
@@ -9,19 +8,20 @@ const normalizeBooleanQuery = (val) => {
   return null;
 };
 
-
+// ===================== Existing: paginated admin notifications =====================
 export const getAdminNotifications = async (req, res) => {
   try {
-    const {
-      page = 1,
-      limit = 20,
-      employeeId,
-      performedById,
-      projectId,
-      unreadOnly = "false",
-      readOnly = "false",
-      q,
-    } = req.query;
+const {
+    page = 1,
+    limit = 20,
+    tab = "all",
+    employeeId,
+    performedById,
+    projectId,
+    unreadOnly = "false",
+    readOnly = "false",
+    q,
+} = req.query;
 
     const pageNum = Math.max(1, parseInt(page));
     const limitNum = Math.max(1, parseInt(limit));
@@ -29,10 +29,8 @@ export const getAdminNotifications = async (req, res) => {
 
     const filter = {};
 
-
     const unreadBool = normalizeBooleanQuery(unreadOnly);
     const readBool = normalizeBooleanQuery(readOnly);
-
 
     if (unreadBool === true) filter.isRead = false;
     else if (readBool === true) filter.isRead = true;
@@ -80,6 +78,7 @@ export const getAdminNotifications = async (req, res) => {
   }
 };
 
+// ===================== Existing: admin unread count =====================
 export const getAdminUnreadCount = async (req, res) => {
   try {
     const {
@@ -105,5 +104,144 @@ export const getAdminUnreadCount = async (req, res) => {
   }
 };
 
+// ===================== NEW: admin sidebar tab-wise unread counts =====================
+// Tab-wise counts used in AdminDashboard sidebar:
+// - dashboard: (not used)
+// - projects: unread notifications related to project activities
+// - tasks: unread notifications related to task activities
+// - sprints: unread notifications related to sprint activities
+// - notifications: overall unread notifications
+export const getAdminSidebarTabCounts = async (req, res) => {
+  try {
+    const { employeeId, performedById, projectId } = req.query;
+
+    const base = { isRead: false, userId: req.user.id };
+    if (employeeId) base.userId = employeeId;
+    if (performedById) base.performedBy = performedById;
+    if (projectId) base.projectId = projectId;
+
+    const mk = async (typePrefixes) => {
+      const filter = { ...base };
+      filter.type = { $in: typePrefixes };
+      return Notification.countDocuments(filter);
+    };
+
+    // Using `type` enum values from notificationModel.js.
+    const projectTypes = [
+      "projectCreated",
+      "projectUpdated",
+      "projectDeleted",
+      "projectAssigned",
+    ];
+    const taskTypes = [
+      "taskCreated",
+      "taskUpdated",
+      "taskDeleted",
+      "taskAssigned",
+      "taskStatusChanged",
+      "taskDeadlineUpdated",
+      "taskCommentAdded",
+    ];
+    const sprintTypes = [
+      "sprintCreated",
+      "sprintUpdated",
+      "sprintDeleted",
+      "storyCreated",
+      "storyUpdated",
+      "storyDeleted",
+    ];
+    const bugTypes = ["bugCreated", "bugUpdated", "bugDeleted", "bugStatusChanged"];
+
+    const [projects, tasks, sprints, bugs, notifications] = await Promise.all([
+      mk(projectTypes),
+      mk(taskTypes),
+      mk(sprintTypes),
+      mk(bugTypes),
+      Notification.countDocuments(base),
+    ]);
+
+    res.json({
+      success: true,
+      tabs: {
+        projects,
+        tasks,
+        sprints,
+        bugs,
+        notifications,
+      },
+    });
+  } catch (error) {
+    console.error("GET ADMIN SIDEBAR TAB COUNTS ERROR:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// ===================== NEW: mark admin tab read =====================
+// When admin opens a tab, we mark the corresponding unread notifications as read
+// so sidebar badge count decreases immediately.
+export const markAdminSidebarTabRead = async (req, res) => {
+  try {
+    const {
+      employeeId,
+      performedById,
+      projectId,
+      tab = "notifications",
+    } = req.body || {};
+
+    // Base filter (only unread notifications)
+    const filter = {
+      isRead: false,
+      userId: req.user.id,
+    };
+
+    if (employeeId) filter.userId = employeeId;
+    if (performedById) filter.performedBy = performedById;
+    if (projectId) filter.projectId = projectId;
+
+    // Notification category mapping
+    const tabFilters = {
+      projects: /^project/i,
+      tasks: /^task/i,
+      sprints: /^sprint/i,
+      bugs: /^bug/i,
+      users: /^user/i,
+      reports: /^report/i,
+    };
+
+    // Apply category filter
+    if (tab !== "notifications" && tab !== "all") {
+      const regex = tabFilters[tab];
+
+      if (!regex) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid notification tab.",
+        });
+      }
+
+      filter.type = regex;
+    }
+
+    const result = await Notification.updateMany(filter, {
+      $set: {
+        isRead: true,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `${tab} notifications marked as read.`,
+      updatedCount: result.modifiedCount || 0,
+    });
+  } catch (error) {
+    console.error("MARK ADMIN TAB READ ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to mark notifications as read.",
+      error: error.message,
+    });
+  }
+};
 
 

@@ -51,6 +51,35 @@ router.post("/", protect, allowRoles("HR"), async (req, res) => {
     };
     const user = await User.create(userData);
 
+    // Notifications for approval workflow
+    // - Trusted domain: auto-approved notification
+    // - Otherwise: approval request notification (Pending)
+    try {
+      // Inline import to avoid circular deps concerns
+      const createNotification = (
+        await import("../utils/createNotification.js")
+      ).default;
+
+      await createNotification({
+        title: isTrustedDomain(email)
+          ? "Your account is approved"
+          : "Approval request submitted",
+        message: isTrustedDomain(email)
+          ? `Hello ${name}, your account was automatically approved. You can now log in.`
+          : `Hello ${name}, your account request has been submitted for admin approval.`,
+        type: isTrustedDomain(email) ? "userApproved" : "approvalUpdated",
+        targetUserIds: [user._id],
+        includeNonApprovedTargets: true,
+        performedBy: req.user.id,
+        metadata: {
+          approvalSource: isTrustedDomain(email) ? "Automatic" : "AdminReview",
+          approvalStatus: userData.approvalStatus,
+        },
+      });
+    } catch (e) {
+      console.error("User-creation notification failed:", e?.message || e);
+    }
+
     res.json(userData);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -95,6 +124,7 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
       return res.status(400).json({ message: "Invalid role" });
     }
 
+    const previousRole = user.role;
     const hasChanges =
       name !== user.name || email !== user.email || role !== user.role;
     if (hasChanges) {
@@ -110,6 +140,14 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
     if (password) user.password = password;
 
     const updatedUser = await user.save();
+
+    if (updatedUser.role !== previousRole) {
+      global.io?.to(`user_${updatedUser._id}`).emit("user:role-changed", {
+        userId: updatedUser._id.toString(),
+        previousRole,
+        newRole: updatedUser.role,
+      });
+    }
 
     // Sanitize response
     const userResponse = updatedUser.toObject();

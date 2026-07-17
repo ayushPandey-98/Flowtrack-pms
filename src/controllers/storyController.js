@@ -135,13 +135,18 @@ export const createStory = async (req, res) => {
       const { getNotificationTargets } =
         await import("../utils/notificationTargets.js");
 
-      const projectId = story?.sprintId?.projectId?._id || story?.sprintId?.projectId;
-      const targetUserIds = await getNotificationTargets(projectId, null, "storyCreated");
+      const projectId =
+        story?.sprintId?.projectId?._id || story?.sprintId?.projectId;
+      const targetUserIds = await getNotificationTargets(
+        projectId,
+        null,
+        "storyCreated",
+      );
 
       await createNotification({
         title: `New Story Created: ${story.title}`,
         message: `${req.user.name} created story "${story.title}" in sprint "${story.sprintId?.name || "Sprint"}"`,
-        type: "taskUpdated",
+        type: "storyCreated",
         activityType: "create",
         targetUserIds,
         projectId,
@@ -159,13 +164,11 @@ export const createStory = async (req, res) => {
       console.warn("Story create notification failed:", notifError.message);
     }
 
-    res
-      .status(201)
-      .json({
-        success: true,
-        message: "Story created successfully",
-        story: { ...story.toObject(), createdByName },
-      });
+    res.status(201).json({
+      success: true,
+      message: "Story created successfully",
+      story: { ...story.toObject(), createdByName },
+    });
   } catch (error) {
     console.error("STORY CREATE ERROR:", error.message);
     res.status(500).json({ success: false, error: error.message });
@@ -280,12 +283,9 @@ export const updateStory = async (req, res) => {
     if (!allowedRoles.includes(userRole)) {
       return res.status(403).json({
         success: false,
-        message:
-          "Access denied. Your role is not allowed to update stories.",
+        message: "Access denied. Your role is not allowed to update stories.",
       });
     }
-
-
 
     const { id } = req.params;
 
@@ -299,7 +299,8 @@ export const updateStory = async (req, res) => {
     // Admin/PM can update any story.
     // QA/Developer can update only their own stories.
     if (!["ADMIN", "PM"].includes(userRole)) {
-      const createdById = story?.createdBy?.toString?.() || story?.createdBy?.toString;
+      const createdById =
+        story?.createdBy?.toString?.() || story?.createdBy?.toString;
       const requesterId = req.user?.id?.toString?.() || req.user?.id;
 
       if (!createdById || !requesterId || createdById !== requesterId) {
@@ -309,7 +310,6 @@ export const updateStory = async (req, res) => {
         });
       }
     }
-
 
     const sprint = await Sprint.findById(story.sprintId).populate(
       "projectId",
@@ -384,13 +384,18 @@ export const updateStory = async (req, res) => {
       const { getNotificationTargets } =
         await import("../utils/notificationTargets.js");
 
-      const projectId = story?.sprintId?.projectId?._id || story?.sprintId?.projectId;
-      const targetUserIds = await getNotificationTargets(projectId, null, "storyUpdated");
+      const projectId =
+        story?.sprintId?.projectId?._id || story?.sprintId?.projectId;
+      const targetUserIds = await getNotificationTargets(
+        projectId,
+        null,
+        "storyUpdated",
+      );
 
       await createNotification({
         title: `Story Updated: ${story.title}`,
         message: `${req.user.name} updated story "${story.title}"`,
-        type: "taskUpdated",
+        type: "storyUpdated",
         activityType: "update",
         targetUserIds,
         projectId,
@@ -464,12 +469,16 @@ export const deleteStory = async (req, res) => {
         await import("../utils/notificationTargets.js");
 
       const projectId = sprint?.projectId?._id || sprint?.projectId;
-      const targetUserIds = await getNotificationTargets(projectId, null, "storyDeleted");
+      const targetUserIds = await getNotificationTargets(
+        projectId,
+        null,
+        "storyDeleted",
+      );
 
       await createNotification({
         title: `Story Deleted: ${story.title}`,
         message: `${req.user.name} deleted story "${story.title}"`,
-        type: "taskDeleted",
+        type: "storyDeleted",
         activityType: "delete",
         targetUserIds,
         projectId,
@@ -534,12 +543,10 @@ export const getStoryComments = async (req, res) => {
 
     const hasAccess = await checkSprintAccess(req, sprint);
     if (!hasAccess) {
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "Access denied to this sprint's project",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "Access denied to this sprint's project",
+      });
     }
 
     res.status(200).json({ success: true, comments: story.comments || [] });
@@ -580,12 +587,10 @@ export const addStoryComment = async (req, res) => {
 
     const hasAccess = await checkSprintAccess(req, sprint);
     if (!hasAccess) {
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "Access denied to this sprint's project",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "Access denied to this sprint's project",
+      });
     }
 
     story.comments = story.comments || [];

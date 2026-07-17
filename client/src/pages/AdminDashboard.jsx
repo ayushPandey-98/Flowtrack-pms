@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { API, DATA_MUTATED_EVENT } from "../services/api";
 
 import { useAuth } from "../context/AuthContext";
-import { NotificationProvider } from "../context/NotificationContext";
+
 import NotificationBell from "../components/NotificationBell";
 import ProjectsPage from "./ProjectPage";
 import EmployeesPage from "./EmployeePage";
@@ -22,6 +22,7 @@ import ReportsPage from "./ReportsPage";
 import BugReportPage from "./BugReportPage";
 import KeepAliveTab from "../components/KeepAliveTab";
 import RoleGuideFaq from "./RoleGuideFaq";
+import useAdminSidebarTabCounts from "../hooks/useAdminSidebarTabCounts";
 
 import {
   getActivityClass,
@@ -32,11 +33,15 @@ import {
   getNotificationMessage,
   getNotificationSummary,
   getProjectName,
+  formatTimeAgo,
 } from "../utils/notificationDisplay.js";
 import RoleGuideFaqTabs from "./RoleGuideFaqTabs.jsx";
+import ThemeToggle from "../components/ThemeToggle";
+import AdminClientTab from "../components/AdminClientTab";
+// import AdminOverview from "../components/AdminOverview.jsx";
 
-// ── Donut Chart ───────────────────────────────────────────────────────────────
-function DonutChart({ value, total, label, color = "#0f172a" }) {
+// â”€â”€ Donut Chart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function DonutChart({ value, total, label, color = "#00a21d" }) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   const r = 32;
   const cx = 40;
@@ -52,7 +57,8 @@ function DonutChart({ value, total, label, color = "#0f172a" }) {
           cy={cy}
           r={r}
           fill="none"
-          stroke="#f1f5f9"
+          className="donut-chart__track"
+          stroke="currentColor"
           strokeWidth="8"
         />
         <circle
@@ -73,7 +79,8 @@ function DonutChart({ value, total, label, color = "#0f172a" }) {
           textAnchor="middle"
           fontSize="14"
           fontWeight="700"
-          fill="#0f172a"
+          className="donut-chart__value"
+          fill="currentColor"
         >
           {pct}%
         </text>
@@ -84,7 +91,7 @@ function DonutChart({ value, total, label, color = "#0f172a" }) {
   );
 }
 
-// ── Horizontal bar ────────────────────────────────────────────────────────────
+// â”€â”€ Horizontal bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function HBar({ label, count, total, color }) {
   const pct = total > 0 ? (count / total) * 100 : 0;
   return (
@@ -103,35 +110,43 @@ function HBar({ label, count, total, color }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [clientGroupDraft, setClientGroupDraft] = useState(null);
+  const [clientResumeProject, setClientResumeProject] = useState(null);
+  const [projectCreateRequest, setProjectCreateRequest] = useState(null);
+  const [projectOpenRequest, setProjectOpenRequest] = useState(null);
   const [stats, setStats] = useState({
     projects: [],
     employees: [],
     tasks: [],
     taskSummary: {},
     bugs: [],
+    sprints: [],
+    clientGroups: [],
   });
 
-  const [loading, setLoading] = useState(true);
   const [metricsLoading, setMetricsLoading] = useState(true);
-  metricsLoading; // keep state for UI loader (eslint)
+  const [employeeLoading, setEmployeeLoading] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
+  const [pageSearchRequest, setPageSearchRequest] = useState(null);
   // NOTE: notificationFilter is used by the normal (non-admin) notification flow.
   // Admin notifications use adminStatusFilter.
   const [notificationFilter] = useState("all");
-
 
   // Admin notifications (all employees) state
   const [adminNotifications, setAdminNotifications] = useState([]);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminPagination, setAdminPagination] = useState({
     page: 1,
-    // keep existing backend pagination but default to a large limit for “show all” UX
+    // keep existing backend pagination but default to a large limit for â€œshow allâ€ UX
     limit: 1000,
     total: 0,
     totalPages: 0,
@@ -145,7 +160,11 @@ export default function AdminDashboard() {
   // Fetch admin notifications:
   // - when filters/search change -> reset list (replace)
   // - when clicking Load more -> append manually (no reset fetch triggered)
-  const fetchAdminNotificationsPage = async ({ page, limit, append = false }) => {
+  const fetchAdminNotificationsPage = async ({
+    page,
+    limit,
+    append = false,
+  }) => {
     const res = await adminNotificationAPI.getAdminNotifications({
       page,
       limit,
@@ -156,13 +175,16 @@ export default function AdminDashboard() {
       q: adminQuery || undefined,
     });
 
-    const data =
-      res?.data?.data || res?.data?.notifications || res?.data || [];
+    const data = res?.data?.data || res?.data?.notifications || res?.data || [];
 
     const pagination = res?.data?.pagination;
 
     setAdminNotifications((prev) =>
-      append ? [...prev, ...(Array.isArray(data) ? data : [])] : Array.isArray(data) ? data : [],
+      append
+        ? [...prev, ...(Array.isArray(data) ? data : [])]
+        : Array.isArray(data)
+          ? data
+          : [],
     );
 
     if (pagination) {
@@ -237,7 +259,6 @@ export default function AdminDashboard() {
     };
   }, [adminEmployeeId, adminProjectId, adminStatusFilter, adminQuery]);
 
-
   const {
     notifications,
 
@@ -253,34 +274,77 @@ export default function AdminDashboard() {
   }, []);
 
   const fetchStats = async () => {
-    try {
-      setLoading(true);
+    setEmployeeLoading(true);
+    setProjectsLoading(true);
+    setMetricsLoading(true);
 
-      const [projectRes, employeeRes, summaryRes, bugRes] = await Promise.all([
-        API.get("/projects").catch(() => ({ data: [] })),
-        API.get("/users").catch(() => ({ data: { data: [] } })),
-        API.get("/tasks/summary").catch(() => ({ data: {} })),
-        API.get("/bugs").catch(() => ({ data: [] })),
-      ]);
+    const projectRequest = API.get("/projects")
+      .catch(() => ({ data: [] }))
+      .then((res) => {
+        const projects = res.data?.data || res.data || [];
+        setStats((current) => ({
+          ...current,
+          projects: Array.isArray(projects) ? projects : [],
+        }));
+      })
+      .finally(() => setProjectsLoading(false));
 
-      const projects = projectRes.data?.data || projectRes.data || [];
-      const employees = employeeRes.data?.data ?? employeeRes.data ?? [];
-      const taskSummary = summaryRes.data?.data || summaryRes.data || {};
-      const bugs = bugRes.data?.data || bugRes.data || [];
+    const employeeRequest = API.get("/users")
+      .catch(() => ({ data: { data: [] } }))
+      .then((res) => {
+        const employees = res.data?.data ?? res.data ?? [];
+        setStats((current) => ({
+          ...current,
+          employees: Array.isArray(employees) ? employees : [],
+        }));
+      })
+      .finally(() => setEmployeeLoading(false));
 
-      setStats({
-        projects: Array.isArray(projects) ? projects : [],
-        employees: Array.isArray(employees) ? employees : [],
-        tasks: [],
-        taskSummary,
-        bugs: Array.isArray(bugs) ? bugs : [],
+    const clientGroupRequest = API.get("/client-groups", { cache: false })
+      .catch(() => ({ data: { data: [] } }))
+      .then((res) => {
+        const clientGroups = res.data?.data || res.data || [];
+        setStats((current) => ({
+          ...current,
+          clientGroups: Array.isArray(clientGroups) ? clientGroups : [],
+        }));
       });
-    } catch (err) {
-      console.error("Error fetching stats:", err);
-    } finally {
-      setLoading(false);
-      setMetricsLoading(false);
-    }
+    const taskRequest = API.get("/tasks/summary")
+      .catch(() => ({ data: {} }))
+      .then((res) => {
+        const taskSummary = res.data?.data || res.data || {};
+        setStats((current) => ({ ...current, taskSummary }));
+      });
+
+    const bugRequest = API.get("/bugs")
+      .catch(() => ({ data: [] }))
+      .then((res) => {
+        const bugs = res.data?.data || res.data || [];
+        setStats((current) => ({
+          ...current,
+          bugs: Array.isArray(bugs) ? bugs : [],
+        }));
+      });
+
+    const sprintRequest = API.get("/sprints")
+      .catch(() => ({ data: [] }))
+      .then((res) => {
+        const sprints = res.data?.data || res.data || [];
+        setStats((current) => ({
+          ...current,
+          sprints: Array.isArray(sprints) ? sprints : [],
+        }));
+      });
+
+    await Promise.all([
+      projectRequest,
+      employeeRequest,
+      taskRequest,
+      bugRequest,
+      sprintRequest,
+      clientGroupRequest,
+    ]);
+    setMetricsLoading(false);
   };
   // metricsLoading will be turned off in finally above
   useEffect(() => {
@@ -389,8 +453,182 @@ export default function AdminDashboard() {
         : 0,
   };
 
+  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({
+    employeeId: adminEmployeeId || undefined,
+    projectId: adminProjectId || undefined,
+  });
+
+  // If admin opens a tab, mark corresponding unread as read and then refresh badge counts.
+  useEffect(() => {
+    const shouldMark =
+      activeTab === "projects" ||
+      activeTab === "tasks" ||
+      activeTab === "sprints" ||
+      activeTab === "bugs" ||
+      activeTab === "notifications";
+
+    if (!shouldMark) return;
+
+    let cancelled = false;
+
+    const run = async () => {
+      try {
+        await adminNotificationAPI.markAdminTabRead({
+          tab: activeTab,
+          employeeId: adminEmployeeId || undefined,
+          performedById: undefined,
+          projectId: adminProjectId || undefined,
+        });
+      } catch (e) {
+        console.error("Failed to mark admin tab notifications as read", e);
+      } finally {
+        if (!cancelled) fetchTabCounts();
+      }
+    };
+
+    run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeTab,
+    adminEmployeeId,
+    adminProjectId,
+    fetchTabCounts,
+    tabCounts[activeTab],
+  ]);
+
+  const globalSearchResults = useMemo(() => {
+    const query = globalQuery.trim().toLowerCase();
+    if (query.length < 2) return [];
+
+    const matches = (values) =>
+      values.some((value) =>
+        String(value || "")
+          .toLowerCase()
+          .includes(query),
+      );
+    const startsWithQuery = (value) =>
+      String(value || "")
+        .toLowerCase()
+        .startsWith(query);
+
+    const users = (stats.employees || [])
+      .filter((item) => matches([item.name, item.email, item.role]))
+      .map((item) => ({
+        key: "user-" + (item._id || item.id),
+        type: "user",
+        tab: "employees",
+        title: item.name || "Unnamed user",
+        subtitle: [item.email, item.role].filter(Boolean),
+        userTab:
+          item.approvalStatus === "Rejected"
+            ? "rejected"
+            : item.approvalStatus === "Pending"
+              ? "pending"
+              : "approved",
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const projects = (stats.projects || [])
+      .filter((item) => matches([item.name, item.description]))
+      .map((item) => ({
+        key: "project-" + item._id,
+        type: "project",
+        tab: "projects",
+        title: item.name || "Unnamed project",
+        subtitle: [item.status, item.priority].filter(Boolean).join("  •  "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const clientGroups = (stats.clientGroups || [])
+      .filter((item) =>
+        matches([
+          item.name,
+          item.description,
+          item.status,
+          item.createdBy?.name,
+          item.createdBy?.email,
+          ...(item.projects || []).map((project) => project.name),
+        ]),
+      )
+      .map((item) => ({
+        key: "client-group-" + item._id,
+        id: item._id,
+        type: "clientGroup",
+        tab: "clients",
+        title: item.name || "Unnamed account",
+        subtitle: [
+          item.status || "Active",
+          `${item.projects?.length || 0} projects`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+    const sprints = (stats.sprints || [])
+      .filter((item) => matches([item.name, item.goal, item.projectId?.name]))
+      .map((item) => ({
+        key: "sprint-" + item._id,
+        type: "sprint",
+        tab: "sprints",
+        title: item.name || "Unnamed sprint",
+        subtitle: [item.projectId?.name, item.status].filter(Boolean),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const bugs = (stats.bugs || [])
+      .filter((item) =>
+        matches([
+          item.title,
+          item.description,
+          item.projectId?.name,
+          item.project?.name,
+          item.taskId?.projectId?.name,
+        ]),
+      )
+      .map((item) => ({
+        key: "bug-" + item._id,
+        type: "bug",
+        tab: "bugs",
+        title: item.title || "Untitled bug",
+        subtitle: [
+          item.projectId?.name ||
+            item.project?.name ||
+            item.taskId?.projectId?.name,
+          item.status,
+        ].filter(Boolean),
+        priority: startsWithQuery(item.title) ? 0 : 1,
+      }));
+
+    return [...users, ...clientGroups, ...projects, ...sprints, ...bugs]
+      .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title))
+      .slice(0, 12);
+  }, [
+    globalQuery,
+    stats.bugs,
+    stats.clientGroups,
+    stats.employees,
+    stats.projects,
+    stats.sprints,
+  ]);
+
+  const openGlobalSearchResult = (result) => {
+    setPageSearchRequest({
+      type: result.type,
+      id: result.id,
+      query: result.title,
+      userTab: result.userTab,
+      requestId: Date.now(),
+    });
+    setGlobalQuery(result.title);
+    setGlobalSearchFocused(false);
+    setActiveTab(result.tab);
+  };
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: Icons.Dashboard },
+    { id: "clients", label: "Accounts", icon: Icons.Users },
 
     { id: "projects", label: "Projects", icon: Icons.Projects },
     { id: "tasks", label: "Tasks", icon: Icons.Tasks },
@@ -410,7 +648,6 @@ export default function AdminDashboard() {
       style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
       className="flex min-h-screen bg-slate-50"
     >
-      {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <aside
         className={`fixed left-0 top-0 h-screen bg-slate-900 border-r border-slate-800 flex flex-col z-50 transition-all duration-300 ${
           sidebarOpen ? "w-56" : "w-16"
@@ -436,7 +673,6 @@ export default function AdminDashboard() {
             )}
           </div>
 
-          {/* Toggle */}
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
@@ -498,12 +734,30 @@ export default function AdminDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                <span className="shrink-0 text-slate-300 group-hover:text-white">
-                  <item.icon />
-                </span>
+                <div className="relative shrink-0">
+                  <span className="shrink-0 text-slate-300 group-hover:text-white">
+                    <item.icon />
+                  </span>
+
+                  {/* instagram-style badge (even in collapsed mode) */}
+                  {!active &&
+                    ((id === "projects" && tabCounts.projects > 0) ||
+                      (id === "tasks" && tabCounts.tasks > 0) ||
+                      (id === "sprints" && tabCounts.sprints > 0) ||
+                      (id === "bugs" && tabCounts.bugs > 0) ||
+                      (id === "notifications" &&
+                        tabCounts.notifications > 0)) && (
+                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+                      </span>
+                    )}
+                </div>
 
                 {sidebarOpen && (
-                  <span className="text-xs font-medium">{label}</span>
+                  <span className="text-xs font-medium flex items-center gap-2">
+                    <span>{label}</span>
+                  </span>
                 )}
               </button>
             );
@@ -529,7 +783,6 @@ export default function AdminDashboard() {
         </div>
       </aside>
 
-      {/* ── Main ────────────────────────────────────────────────────────── */}
       <div
         className={`flex-1 min-h-screen flex flex-col bg-slate-50 transition-all duration-300 ease-in-out ${
           sidebarOpen ? "ml-56" : "ml-16"
@@ -539,6 +792,7 @@ export default function AdminDashboard() {
           <div>
             <h1 className="text-base font-bold text-slate-800">
               {activeTab === "dashboard" && "System Overview"}
+              {activeTab === "clients" && "Accounts"}
               {activeTab === "projects" && "Projects"}
               {activeTab === "tasks" && "All Tasks"}
               {activeTab === "bugs" && "Bug Reports"}
@@ -559,19 +813,121 @@ export default function AdminDashboard() {
               })}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="relative mx-6 flex-1 max-w-xl">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <Icons.Search />
+            </span>
+            <input
+              type="search"
+              value={globalQuery}
+              onChange={(event) => setGlobalQuery(event.target.value)}
+              onFocus={() => setGlobalSearchFocused(true)}
+              onBlur={() =>
+                setTimeout(() => setGlobalSearchFocused(false), 150)
+              }
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && globalSearchResults[0]) {
+                  event.preventDefault();
+                  openGlobalSearchResult(globalSearchResults[0]);
+                }
+                if (event.key === "Escape") setGlobalSearchFocused(false);
+              }}
+              placeholder="Search users, accounts, projects, sprints, bugs..."
+              aria-label="Search users, accounts, projects, sprints, and bug reports"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100"
+            />
+            {globalQuery && (
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setGlobalQuery("");
+                  setPageSearchRequest((current) =>
+                    current
+                      ? {
+                          ...current,
+                          query: "",
+                          requestId: Date.now(),
+                        }
+                      : null,
+                  );
+                }}
+                aria-label="Clear global search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <Icons.X />
+              </button>
+            )}
+
+            {globalSearchFocused && globalQuery.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-12 z-50 max-h-[420px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+                {globalSearchResults.length > 0 ? (
+                  <>
+                    <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      Search results
+                    </div>
+                    {globalSearchResults.map((result) => (
+                      <button
+                        key={result.key}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => openGlobalSearchResult(result)}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                          {result.type === "user" && <Icons.Employees />}
+                          {result.type === "project" && <Icons.Projects />}
+                          {result.type === "clientGroup" && <Icons.Folder />}
+                          {result.type === "sprint" && <Icons.Sprints />}
+                          {result.type === "bug" && <Icons.Bug />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold text-slate-800">
+                            {result.title}
+                          </span>
+
+                          <span className="mt-0.5 block truncate text-[11px] text-slate-400">
+                            {result.subtitle || `Open ${result.tab}`}
+                          </span>
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                          {result.type === "clientGroup"
+                            ? "account"
+                            : result.type}
+                        </span>
+                      </button>
+                    ))}
+                    <p className="border-t border-slate-100 px-3 pb-1 pt-2 text-[10px] text-slate-400">
+                      Press Enter to open the first result
+                    </p>
+                  </>
+                ) : (
+                  <div className="px-4 py-8 text-center">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No matching records
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Try a user, project, sprint, or bug name.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3">
             <NotificationBell />
+            <ThemeToggle />
             <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
               <Icons.Shield />
               <span className="font-medium text-slate-700">{user?.name}</span>
-              <span className="text-slate-300">·</span>
+
               <span className="text-red-600 font-semibold">Admin</span>
             </div>
           </div>
         </header>
 
         <main className="flex-1 p-6 overflow-auto">
-          {/* ── DASHBOARD ──────────────────────────────────────────────── */}
           {activeTab === "dashboard" && (
             <div className="space-y-4 w-full">
               {/* Top metrics */}
@@ -584,6 +940,7 @@ export default function AdminDashboard() {
                     dark: true,
                     Ic: Icons.Projects,
                     iconCls: "bg-white/10 text-white/60",
+                    loading: metricsLoading,
                   },
                   {
                     label: "Total Users",
@@ -592,6 +949,7 @@ export default function AdminDashboard() {
                     dark: false,
                     Ic: Icons.Employees,
                     iconCls: "bg-blue-50 text-blue-500",
+                    loading: employeeLoading,
                   },
                   {
                     label: "Total Tasks",
@@ -600,6 +958,7 @@ export default function AdminDashboard() {
                     dark: false,
                     Ic: Icons.Activity,
                     iconCls: "bg-emerald-50 text-emerald-500",
+                    loading: metricsLoading,
                   },
                   {
                     label: "Bug Count",
@@ -608,6 +967,7 @@ export default function AdminDashboard() {
                     dark: false,
                     Ic: Icons.Bug,
                     iconCls: "bg-red-50 text-red-500",
+                    loading: metricsLoading,
                   },
                 ].map((card, i) => (
                   <div
@@ -637,14 +997,21 @@ export default function AdminDashboard() {
                         card.dark ? "text-white" : "text-slate-800"
                       }`}
                     >
-                      {card.value}
+                      {card.loading ? (
+                        <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500">
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
+                          Loading
+                        </span>
+                      ) : (
+                        card.value
+                      )}
                     </p>
                     <p
                       className={`text-[11px] ${
                         card.dark ? "text-slate-500" : "text-slate-400"
                       }`}
                     >
-                      {card.sub}
+                      {card.loading ? "Fetching dashboard data..." : card.sub}
                     </p>
                   </div>
                 ))}
@@ -657,52 +1024,65 @@ export default function AdminDashboard() {
                   <p className="text-[12px] font-bold text-slate-700 mb-3">
                     Task Completion
                   </p>
-                  <div className="flex items-center gap-4">
-                    <DonutChart
-                      value={m.doneTasks}
-                      total={m.totalTasks}
-                      label="tasks done"
-                    />
-                    <div className="flex-1 space-y-2">
-                      {[
-                        { label: "Done", val: m.doneTasks, color: "#0f172a" },
-                        {
-                          label: "Active",
-                          val: m.progressTasks,
-                          color: "#3b82f6",
-                        },
-                        { label: "Todo", val: m.todoTasks, color: "#cbd5e1" },
-                        {
-                          label: "Overdue",
-                          val: m.overdueTasks,
-                          color: "#ef4444",
-                        },
-                      ].map((d, i) => (
-                        <div
-                          key={i}
-                          className="flex items-center gap-2 text-[11px]"
-                        >
-                          <span
-                            className="w-2 h-2 rounded-sm shrink-0"
-                            style={{ backgroundColor: d.color }}
-                          />
-                          <span className="text-slate-400 flex-1">
-                            {d.label}
-                          </span>
-                          <span className="font-bold text-slate-700">
-                            {d.val}
-                          </span>
-                        </div>
-                      ))}
+                  {metricsLoading ? (
+                    <div className="flex h-[112px] items-center justify-center gap-2 text-xs font-semibold text-slate-400">
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
+                      Loading task chart...
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-4">
+                      <DonutChart
+                        value={m.doneTasks}
+                        total={m.totalTasks}
+                        label="tasks done"
+                      />
+                      <div className="flex-1 space-y-2">
+                        {[
+                          { label: "Done", val: m.doneTasks, color: "#0f172a" },
+                          {
+                            label: "Active",
+                            val: m.progressTasks,
+                            color: "#3b82f6",
+                          },
+                          { label: "Todo", val: m.todoTasks, color: "#cbd5e1" },
+                          {
+                            label: "Overdue",
+                            val: m.overdueTasks,
+                            color: "#ef4444",
+                          },
+                        ].map((d, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center gap-2 text-[11px]"
+                          >
+                            <span
+                              className="w-2 h-2 rounded-sm shrink-0"
+                              style={{ backgroundColor: d.color }}
+                            />
+                            <span className="text-slate-400 flex-1">
+                              {d.label}
+                            </span>
+                            <span className="font-bold text-slate-700">
+                              {d.val}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Projects by status */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                <div className="relative bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                   <p className="text-[12px] font-bold text-slate-700 mb-3">
                     Projects by Status
                   </p>
+                  {metricsLoading && (
+                    <div className="absolute inset-x-4 bottom-4 top-10 z-10 flex items-center justify-center gap-2 rounded-lg bg-white/90 text-xs font-semibold text-slate-400">
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-500" />
+                      Loading project chart...
+                    </div>
+                  )}
                   <div className="space-y-3">
                     {[
                       {
@@ -769,10 +1149,16 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* Bugs by status */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                <div className="relative bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                   <p className="text-[12px] font-bold text-slate-700 mb-3">
                     Bugs by Status
                   </p>
+                  {metricsLoading && (
+                    <div className="absolute inset-x-4 bottom-4 top-10 z-10 flex items-center justify-center gap-2 rounded-lg bg-white/90 text-xs font-semibold text-slate-400">
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-red-500" />
+                      Loading bug chart...
+                    </div>
+                  )}
                   <div className="space-y-3">
                     {[
                       {
@@ -914,9 +1300,6 @@ export default function AdminDashboard() {
                         className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 transition-all group"
                       >
                         <span>{link.label}</span>
-                        <span className="text-slate-300 group-hover:text-indigo-400 transition-colors">
-                          →
-                        </span>
                       </button>
                     ))}
                   </div>
@@ -933,11 +1316,11 @@ export default function AdminDashboard() {
                     onClick={() => setActiveTab("projects")}
                     className="text-[11px] text-slate-400 hover:text-indigo-500 transition-colors"
                   >
-                    View all →
+                    View all
                   </button>
                 </div>
 
-                {loading ? (
+                {projectsLoading ? (
                   <div className="flex items-center justify-center py-8">
                     <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
                   </div>
@@ -1001,255 +1384,290 @@ export default function AdminDashboard() {
           )}
           {/* Project */}
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectsPage />
+            <ProjectsPage
+              searchRequest={pageSearchRequest}
+              createRequest={projectCreateRequest}
+              openProjectRequest={projectOpenRequest}
+              onProjectCreated={(project) => {
+                setClientResumeProject(project);
+                setActiveTab("clients");
+                fetchStats();
+              }}
+            />
           </KeepAliveTab>
           {/* Sprint Page */}
           <KeepAliveTab active={activeTab === "sprints"}>
-            <SprintPage />
+            <SprintPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
           {/* Notification Tab Page (Admin: all notifications) */}
           {activeTab === "notifications" && (
-            <div
-              className="max-w-6xl space-y-4"
+            <section
+              className="w-full space-y-3"
               style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
             >
-              {/* ── Page header ───────────────────────────────────────────────── */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-900">
-                      Notifications
-                    </h2>
-                    {unreadCount > 0 && (
-                      <span className="text-[11px] font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full animate-pulse">
-                        {unreadCount} new
-                      </span>
-                    )}
+              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:px-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+                        <Icons.Activity />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900">
+                          Activity center
+                        </h2>
+                        <p className="text-[11px] text-slate-400">
+                          Monitor work updates across every employee and
+                          project.
+                        </p>
+                      </div>
+                      {adminNotifications.some((item) => !item.isRead) && (
+                        <span className="rounded-full bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600">
+                          {
+                            adminNotifications.filter((item) => !item.isRead)
+                              .length
+                          }{" "}
+                          unread
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {unreadCount > 0
-                      ? `${unreadCount} unread — stay on top of your updates`
-                      : "You're all caught up — no new activity"}
-                  </p>
-                </div>
 
-                {/* Actions */}
-                <div className="flex items-center gap-2">
-                  {unreadCount > 0 && (
-                    <button
-                      onClick={async () => {
-                        await markAsRead({ all: true });
-                        toast.success("All notifications marked as read");
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition"
-                    >
-                      {/* check-all icon */}
-                      <svg
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                  <div className="flex flex-wrap items-center gap-2">
+                    {adminNotifications.some((item) => !item.isRead) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await markAsRead({ all: true });
+                          setAdminNotifications((current) =>
+                            current.map((item) => ({
+                              ...item,
+                              isRead: true,
+                            })),
+                          );
+                          toast.success("All notifications marked as read");
+                          fetchTabCounts();
+                        }}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
                       >
-                        <path d="M18 6L7 17l-5-5" />
-                        <path d="M22 10l-7 7-3-3" />
-                      </svg>
-                      Mark all read
-                    </button>
-                  )}
-                  <button
-                    onClick={() =>
-                      fetchNotifications({
-                        unreadOnly: notificationFilter === "unread",
-                        readOnly: notificationFilter === "read",
-                      })
-                    }
-                    disabled={notifLoading}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition disabled:opacity-50"
-                  >
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      style={{
-                        animation: notifLoading
-                          ? "spin 0.8s linear infinite"
-                          : undefined,
+                        <Icons.Check />
+                        Mark all read
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          setAdminLoading(true);
+                          await fetchAdminNotificationsPage({
+                            page: 1,
+                            limit: adminPagination.limit || 20,
+                          });
+                        } finally {
+                          setAdminLoading(false);
+                        }
                       }}
+                      disabled={adminLoading}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
                     >
-                      <polyline points="23 4 23 10 17 10" />
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                    </svg>
-                    Refresh
-                  </button>
+                      <span
+                        className={
+                          adminLoading
+                            ? "inline-flex animate-spin"
+                            : "inline-flex"
+                        }
+                      >
+                        <Icons.Refresh />
+                      </span>
+                      Refresh
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* ── Summary strip ─────────────────────────────────────────────── */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {(() => {
                   const list = Array.isArray(adminNotifications)
                     ? adminNotifications
                     : [];
-                  const total = list.length;
-                  const unread = list.filter((n) => !n.isRead).length;
-                  const read = total - unread;
-
-                  const today = list.filter((n) => {
-                    const d = new Date(n.createdAt);
-                    const t = new Date();
-                    return d.toDateString() === t.toDateString();
+                  const total = adminPagination.total || list.length;
+                  const unread = list.filter((item) => !item.isRead).length;
+                  const read = list.length - unread;
+                  const today = list.filter((item) => {
+                    const date = new Date(item.createdAt);
+                    return date.toDateString() === new Date().toDateString();
                   }).length;
 
                   return [
                     {
-                      label: "Total",
+                      label: "Total activity",
                       value: total,
-                      text: "text-white",
-                      sub: "text-slate-300",
-                      bg: "bg-slate-900 border-slate-800",
+                      note: "All matching records",
+                      dot: "bg-slate-900",
                     },
                     {
                       label: "Unread",
                       value: unread,
-                      text: "text-red-600",
-                      sub: "text-slate-500",
-                      bg: "bg-white border-slate-200",
+                      note: "Needs attention",
+                      dot: "bg-red-500",
                     },
                     {
                       label: "Read",
                       value: read,
-                      text: "text-emerald-600",
-                      sub: "text-slate-500",
-                      bg: "bg-white border-slate-200",
+                      note: "Reviewed on this page",
+                      dot: "bg-emerald-500",
                     },
                     {
                       label: "Today",
                       value: today,
-                      text: "text-blue-600",
-                      sub: "text-slate-500",
-                      bg: "bg-white border-slate-200",
+                      note: "New today",
+                      dot: "bg-blue-500",
                     },
-                  ].map((s, i) => (
+                  ].map((item) => (
                     <div
-                      key={i}
-                      className={`min-w-[130px] flex-1 rounded-2xl border px-4 py-3 shadow-sm transition hover:shadow-md ${s.bg}`}
+                      key={item.label}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm"
                     >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className={`text-[11px] font-medium ${s.sub}`}>
-                            {s.label}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                            {item.label}
                           </p>
-                          <h3 className={`text-2xl font-bold mt-1 ${s.text}`}>
-                            {s.value}
-                          </h3>
+                          <p className="mt-1 text-xl font-bold leading-none text-slate-800">
+                            {item.value}
+                          </p>
                         </div>
-
-                        <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                            s.label === "Total" ? "bg-white/10" : "bg-slate-100"
-                          }`}
-                        >
-                          <div
-                            className={`w-2.5 h-2.5 rounded-full ${
-                              s.label === "Unread"
-                                ? "bg-red-500"
-                                : s.label === "Read"
-                                  ? "bg-emerald-500"
-                                  : s.label === "Today"
-                                    ? "bg-blue-500"
-                                    : "bg-white"
-                            }`}
-                          />
-                        </div>
+                        <span
+                          className={
+                            "h-2.5 w-2.5 shrink-0 rounded-full " + item.dot
+                          }
+                        />
                       </div>
+                      <p className="mt-2 truncate text-[10px] text-slate-400">
+                        {item.note}
+                      </p>
                     </div>
                   ));
                 })()}
               </div>
 
-              {/* Admin search + filters */}
               <AdminNotificationSearch
                 employees={stats.employees || []}
                 projects={stats.projects || []}
                 employeeId={adminEmployeeId}
-                onEmployeeId={(val) => {
-                  setAdminEmployeeId(val || "");
-                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                onEmployeeId={(value) => {
+                  setAdminEmployeeId(value || "");
+                  setAdminPagination((current) => ({
+                    ...current,
+                    page: 1,
+                  }));
                 }}
                 projectId={adminProjectId}
-                onProjectId={(val) => {
-                  setAdminProjectId(val || "");
-                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                onProjectId={(value) => {
+                  setAdminProjectId(value || "");
+                  setAdminPagination((current) => ({
+                    ...current,
+                    page: 1,
+                  }));
                 }}
                 statusFilter={adminStatusFilter}
-                onStatusFilter={(val) => {
-                  setAdminStatusFilter(val);
-                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                onStatusFilter={(value) => {
+                  setAdminStatusFilter(value);
+                  setAdminPagination((current) => ({
+                    ...current,
+                    page: 1,
+                  }));
                 }}
                 query={adminQuery}
-                onQuery={(val) => {
-                  setAdminQuery(val);
-                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                onQuery={(value) => {
+                  setAdminQuery(value);
+                  setAdminPagination((current) => ({
+                    ...current,
+                    page: 1,
+                  }));
                 }}
                 onClear={() => {
                   setAdminEmployeeId("");
                   setAdminProjectId("");
                   setAdminStatusFilter("all");
                   setAdminQuery("");
-                  setAdminPagination((p) => ({ ...p, page: 1 }));
+                  setAdminPagination((current) => ({
+                    ...current,
+                    page: 1,
+                  }));
                 }}
               />
 
-              {/* ── Loading ───────────────────────────────────────────────────── */}
-              {adminLoading && (
-                <div className="bg-white rounded-xl border border-slate-200 py-16 text-center">
-                  <div className="w-5 h-5 border-2 border-slate-200 border-t-slate-900 rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-xs text-slate-400">
-                    Loading notifications…
-                  </p>
-                </div>
-              )}
-
-              {/* ── Empty state ───────────────────────────────────────────────── */}
-              {!adminLoading && adminNotifications.length === 0 && (
-                <div className="bg-white rounded-xl border border-slate-200 py-16 text-center">
-                  <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-3 text-slate-300">
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                    </svg>
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex flex-col gap-1 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-slate-700">
+                      Notification feed
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      Newest activity appears first.
+                    </p>
                   </div>
-                  <p className="text-sm font-semibold text-slate-700">
-                    No notifications found
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Try changing filters/search.
+                  <p className="text-[10px] font-medium text-slate-400">
+                    Showing {adminNotifications.length}
+                    {adminPagination.total > adminNotifications.length
+                      ? " of " + adminPagination.total
+                      : ""}{" "}
+                    records
                   </p>
                 </div>
-              )}
 
-              {/* ── Notification list ─────────────────────────────────────────── */}
-              {!adminLoading && adminNotifications.length > 0 && (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="divide-y divide-slate-50">
+                {adminLoading && adminNotifications.length === 0 && (
+                  <div className="divide-y divide-slate-100">
+                    {[0, 1, 2, 3, 4].map((item) => (
+                      <div
+                        key={item}
+                        className="flex animate-pulse gap-3 px-4 py-3"
+                      >
+                        <div className="h-9 w-9 shrink-0 rounded-xl bg-slate-100" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-3 w-1/3 rounded bg-slate-100" />
+                          <div className="h-2.5 w-4/5 rounded bg-slate-100" />
+                          <div className="h-2 w-1/2 rounded bg-slate-50" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {!adminLoading && adminNotifications.length === 0 && (
+                  <div className="flex flex-col items-center px-4 py-14 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                      <Icons.Activity />
+                    </div>
+                    <p className="mt-3 text-sm font-bold text-slate-700">
+                      No notifications found
+                    </p>
+                    <p className="mt-1 max-w-sm text-xs text-slate-400">
+                      No activity matches the current search and filters.
+                    </p>
+                    {(adminQuery ||
+                      adminEmployeeId ||
+                      adminProjectId ||
+                      adminStatusFilter !== "all") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminEmployeeId("");
+                          setAdminProjectId("");
+                          setAdminStatusFilter("all");
+                          setAdminQuery("");
+                        }}
+                        className="mt-4 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {adminNotifications.length > 0 && (
+                  <div className="divide-y divide-slate-100">
                     {adminNotifications.map((notification) => {
                       const actorName = getActorName(notification);
                       const entityLabel = getEntityLabel(notification);
@@ -1263,309 +1681,260 @@ export default function AdminDashboard() {
                       const newStatus = notification.metadata?.newStatus;
                       const oldDueDate = notification.metadata?.oldDueDate;
                       const newDueDate = notification.metadata?.newDueDate;
-                      const actorInitial =
-                        actorName?.charAt(0)?.toUpperCase() || "S";
-
-                      /* Icon color per type */
-                      const typeStyle = notification.type?.startsWith("task")
-                        ? { bg: "bg-blue-500", icon: "📋" }
-                        : notification.type?.startsWith("project")
-                          ? { bg: "bg-violet-500", icon: "📁" }
-                          : notification.type?.startsWith("team")
-                            ? { bg: "bg-emerald-500", icon: "👥" }
-                            : { bg: "bg-slate-600", icon: "⚡" };
+                      const type = notification.type || "";
+                      const NotificationTypeIcon = type.startsWith("task")
+                        ? Icons.Tasks
+                        : type.startsWith("project")
+                          ? Icons.Projects
+                          : type.startsWith("sprint")
+                            ? Icons.Sprints
+                            : type.startsWith("bug")
+                              ? Icons.Bug
+                              : type.startsWith("team") ||
+                                  type.startsWith("user")
+                                ? Icons.Employees
+                                : Icons.Activity;
+                      const iconClass = type.startsWith("task")
+                        ? "bg-blue-50 text-blue-600"
+                        : type.startsWith("project")
+                          ? "bg-violet-50 text-violet-600"
+                          : type.startsWith("sprint")
+                            ? "bg-amber-50 text-amber-600"
+                            : type.startsWith("bug")
+                              ? "bg-red-50 text-red-600"
+                              : type.startsWith("team") ||
+                                  type.startsWith("user")
+                                ? "bg-emerald-50 text-emerald-600"
+                                : "bg-slate-100 text-slate-600";
 
                       return (
-                        <div
+                        <article
                           key={notification._id}
-                          className={`group relative px-4 py-4 transition-colors hover:bg-slate-50 ${isUnread ? "bg-blue-50/30" : ""}`}
+                          className={
+                            "group relative px-3 py-3 transition hover:bg-slate-50 sm:px-4 " +
+                            (isUnread ? "bg-blue-50/30" : "")
+                          }
                         >
-                          {/* Unread left bar */}
                           {isUnread && (
-                            <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-blue-500 rounded-r-full" />
+                            <span className="absolute bottom-2 left-0 top-2 w-0.5 rounded-r-full bg-blue-500" />
                           )}
 
-                          <div className="flex items-start gap-3 pl-2">
-                            {/* Type icon */}
+                          <div className="flex items-start gap-2.5 sm:gap-3">
                             <div
-                              className={`w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm shrink-0 ${isUnread ? typeStyle.bg : "bg-slate-200"}`}
+                              className={
+                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " +
+                                iconClass
+                              }
                             >
-                              {/* SVG icons per type */}
-                              {notification.type?.startsWith("task") && (
-                                <svg
-                                  width="15"
-                                  height="15"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <line x1="8" y1="6" x2="21" y2="6" />
-                                  <line x1="8" y1="12" x2="21" y2="12" />
-                                  <line x1="8" y1="18" x2="21" y2="18" />
-                                  <polyline points="3 6 4 7 6 5" />
-                                  <polyline points="3 12 4 13 6 11" />
-                                  <polyline points="3 18 4 19 6 17" />
-                                </svg>
-                              )}
-                              {notification.type?.startsWith("project") && (
-                                <svg
-                                  width="15"
-                                  height="15"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                                </svg>
-                              )}
-                              {notification.type?.startsWith("team") && (
-                                <svg
-                                  width="15"
-                                  height="15"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                                  <circle cx="9" cy="7" r="4" />
-                                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                                </svg>
-                              )}
-                              {!notification.type?.startsWith("task") &&
-                                !notification.type?.startsWith("project") &&
-                                !notification.type?.startsWith("team") && (
-                                  <svg
-                                    width="15"
-                                    height="15"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  >
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                                  </svg>
-                                )}
+                              <NotificationTypeIcon />
                             </div>
 
-                            <div className="w-8 h-8 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-[11px] font-bold text-slate-700 shrink-0">
-                              {actorInitial}
-                            </div>
-
-                            {/* Content */}
-                            <div className="flex-1 min-w-0">
-                              {/* Top row: badge + breadcrumb + time */}
-                              <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                                {notification.activityType && (
-                                  <span
-                                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${getActivityClass(notification.activityType)}`}
-                                  >
-                                    {getActivityLabel(
-                                      notification.activityType,
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {notification.activityType && (
+                                      <span
+                                        className={
+                                          "rounded-full px-1.5 py-0.5 text-[9px] font-bold " +
+                                          getActivityClass(
+                                            notification.activityType,
+                                          )
+                                        }
+                                      >
+                                        {getActivityLabel(
+                                          notification.activityType,
+                                        )}
+                                      </span>
                                     )}
-                                  </span>
-                                )}
-                                {(entityLabel || projectName) && (
-                                  <span className="text-[11px] text-slate-400">
-                                    {entityLabel}
-                                    {projectName ? ` · ${projectName}` : ""}
-                                  </span>
-                                )}
-                                <span className="ml-auto text-[10px] text-slate-400 flex items-center gap-1">
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
+                                    <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                      {entityLabel}
+                                    </span>
+                                    {isUnread && (
+                                      <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                                    )}
+                                  </div>
+                                  <h3
+                                    className={
+                                      "mt-1 break-words text-[13px] leading-5 " +
+                                      (isUnread
+                                        ? "font-bold text-slate-900"
+                                        : "font-semibold text-slate-700")
+                                    }
                                   >
-                                    <circle cx="12" cy="12" r="10" />
-                                    <polyline points="12 6 12 12 16 14" />
-                                  </svg>
-                                  {new Date(
-                                    notification.createdAt,
-                                  ).toLocaleString("en-US", {
-                                    month: "short",
-                                    day: "numeric",
-                                    hour: "numeric",
-                                    minute: "2-digit",
-                                  })}
-                                </span>
+                                    {notification.title || "Activity update"}
+                                  </h3>
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-2 text-[10px] text-slate-400">
+                                  <span
+                                    title={new Date(
+                                      notification.createdAt,
+                                    ).toLocaleString()}
+                                  >
+                                    {formatTimeAgo(notification.createdAt)}
+                                  </span>
+                                  {isUnread && (
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await markAsRead({
+                                          notificationId: notification._id,
+                                        });
+                                        setAdminNotifications((current) =>
+                                          current.map((item) =>
+                                            item._id === notification._id
+                                              ? { ...item, isRead: true }
+                                              : item,
+                                          ),
+                                        );
+                                        fetchTabCounts();
+                                      }}
+                                      title="Mark as read"
+                                      aria-label="Mark notification as read"
+                                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200 bg-white text-emerald-600 transition hover:bg-emerald-50"
+                                    >
+                                      <Icons.Check />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
-                              {/* Title */}
-                              <p
-                                className={`text-sm font-semibold leading-snug mb-1 ${isUnread ? "text-slate-900" : "text-slate-700"}`}
-                              >
-                                {notification.title}
-                              </p>
-
-                              {/* Actor */}
-                              {actorName && (
-                                <p className="text-[11px] text-slate-400 mb-1.5">
-                                  by{" "}
-                                  <span className="font-semibold text-slate-600">
-                                    {actorName}
-                                  </span>
-                                </p>
-                              )}
-
-                              {/* Message */}
                               {message && (
-                                <p className="text-xs text-slate-500 leading-relaxed mb-2">
+                                <p className="mt-1 break-words text-[11px] leading-4.5 text-slate-500">
                                   {message}
                                 </p>
                               )}
 
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-2">
-                                {entityName && (
-                                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2">
-                                    <p className="text-[10px] font-bold uppercase text-slate-400">
-                                      Item
-                                    </p>
-                                    <p className="text-[11px] font-semibold text-slate-700 truncate">
-                                      {entityName}
-                                    </p>
-                                  </div>
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                {actorName && (
+                                  <span className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1 text-[10px] text-slate-500">
+                                    By{" "}
+                                    <strong className="font-semibold text-slate-700">
+                                      {actorName}
+                                    </strong>
+                                  </span>
                                 )}
-                                {projectName && (
-                                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2">
-                                    <p className="text-[10px] font-bold uppercase text-slate-400">
-                                      Project
-                                    </p>
-                                    <p className="text-[11px] font-semibold text-slate-700 truncate">
+                                {entityName && (
+                                  <span className="max-w-full rounded-md border border-slate-100 bg-slate-50 px-2 py-1 text-[10px] text-slate-500">
+                                    Item:{" "}
+                                    <strong className="font-semibold text-slate-700">
+                                      {entityName}
+                                    </strong>
+                                  </span>
+                                )}
+                                {projectName && projectName !== entityName && (
+                                  <span className="max-w-full rounded-md border border-slate-100 bg-slate-50 px-2 py-1 text-[10px] text-slate-500">
+                                    Project:{" "}
+                                    <strong className="font-semibold text-slate-700">
                                       {projectName}
-                                    </p>
-                                  </div>
+                                    </strong>
+                                  </span>
                                 )}
                                 {changes && (
-                                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2">
-                                    <p className="text-[10px] font-bold uppercase text-slate-400">
-                                      Changes
-                                    </p>
-                                    <p className="text-[11px] font-semibold text-slate-700 truncate">
-                                      {changes}
-                                    </p>
-                                  </div>
+                                  <span className="max-w-full break-words rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700">
+                                    Changes: {String(changes)}
+                                  </span>
+                                )}
+                                {oldStatus && newStatus && (
+                                  <span className="rounded-md border border-violet-100 bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">
+                                    {oldStatus} → {newStatus}
+                                  </span>
+                                )}
+                                {(oldDueDate || newDueDate) && (
+                                  <span className="rounded-md border border-amber-100 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">
+                                    Due:{" "}
+                                    {newDueDate
+                                      ? new Date(
+                                          newDueDate,
+                                        ).toLocaleDateString()
+                                      : "Removed"}
+                                  </span>
                                 )}
                               </div>
 
-                              {(oldStatus ||
-                                newStatus ||
-                                oldDueDate ||
-                                newDueDate) && (
-                                <div className="flex flex-wrap gap-2 mb-2 text-[11px]">
-                                  {oldStatus && newStatus && (
-                                    <span className="rounded-full bg-purple-50 text-purple-700 px-2 py-1 font-semibold">
-                                      {oldStatus} to {newStatus}
-                                    </span>
-                                  )}
-                                  {newDueDate && (
-                                    <span className="rounded-full bg-amber-50 text-amber-700 px-2 py-1 font-semibold">
-                                      Due{" "}
-                                      {new Date(
-                                        newDueDate,
-                                      ).toLocaleDateString()}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Summary */}
-                              {summary && (
-                                <p className="text-[11px] text-slate-500 leading-relaxed">
+                              {summary && summary !== message && (
+                                <p className="mt-1.5 break-words text-[10px] leading-4 text-slate-400">
                                   {summary}
                                 </p>
                               )}
                             </div>
-
-                            {/* Mark read button */}
-                            {isUnread && (
-                              <button
-                                onClick={() =>
-                                  markAsRead({
-                                    notificationId: notification._id,
-                                  })
-                                }
-                                title="Mark as read"
-                                className="shrink-0 opacity-0 group-hover:opacity-100 transition-all w-7 h-7 flex items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 border border-emerald-200"
-                              >
-                                <svg
-                                  width="12"
-                                  height="12"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                              </button>
-                            )}
                           </div>
-                        </div>
+                        </article>
                       );
                     })}
                   </div>
+                )}
 
-                  {/* Footer inside the card */}
-                  <div className="px-4 py-3 border-t border-slate-100 bg-slate-50">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                      <p className="text-[11px] text-slate-400">
-                        Showing {adminNotifications.length} items
-                      </p>
+                {adminNotifications.length > 0 && (
+                  <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-[10px] text-slate-400">
+                      Page {adminPagination.page || 1}
+                      {adminPagination.totalPages > 0
+                        ? " of " + adminPagination.totalPages
+                        : ""}
+                    </p>
 
-                      {/* Load more */}
-                      {adminPagination.totalPages > adminPagination.page && (
-                        <button
-                          onClick={async () => {
-                            const nextPage = adminPagination.page + 1;
-                            try {
-                              setAdminLoading(true);
-                              await fetchAdminNotificationsPage({
-                                page: nextPage,
-                                limit: 20,
-                                append: true,
-                              });
-                            } finally {
-                              setAdminLoading(false);
-                            }
-                          }}
-                          disabled={adminLoading}
-                          className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 transition disabled:opacity-50"
-                        >
-                          {adminLoading ? "Loading..." : "Load more"}
-                        </button>
-                      )}
-
-                    </div>
+                    {adminPagination.totalPages > adminPagination.page && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextPage = adminPagination.page + 1;
+                          try {
+                            setAdminLoading(true);
+                            await fetchAdminNotificationsPage({
+                              page: nextPage,
+                              limit: adminPagination.limit || 20,
+                              append: true,
+                            });
+                          } finally {
+                            setAdminLoading(false);
+                          }
+                        }}
+                        disabled={adminLoading}
+                        className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                      >
+                        {adminLoading && (
+                          <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-200 border-t-slate-700" />
+                        )}
+                        {adminLoading ? "Loading..." : "Load more"}
+                      </button>
+                    )}
                   </div>
-                </div>
-              )}
-
-              {/* Spin keyframe */}
-              <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
-            </div>
+                )}
+              </div>
+            </section>
           )}
+          {activeTab === "clients" && (
+            <AdminClientTab
+              projects={stats.projects}
+              searchRequest={pageSearchRequest}
+              draft={clientGroupDraft}
+              resumeProject={clientResumeProject}
+              onDraftChange={setClientGroupDraft}
+              onCreateProject={(draft) => {
+                setClientGroupDraft(draft);
+                setClientResumeProject(null);
+                setProjectCreateRequest({ requestId: Date.now() });
+                setActiveTab("projects");
+              }}
+              onViewProject={(project) => {
+                setProjectOpenRequest({
+                  projectId: project._id,
+                  requestId: Date.now(),
+                });
+                setActiveTab("projects");
+              }}
+              onGroupCreated={() => {
+                setClientGroupDraft(null);
+                setClientResumeProject(null);
+              }}
+            />
+          )}
+
           {/* Employees  */}
           <KeepAliveTab active={activeTab === "employees"}>
-            <EmployeesPage />
+            <EmployeesPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
 
           {/* Reports */}
@@ -1585,15 +1954,15 @@ export default function AdminDashboard() {
             />
           </KeepAliveTab>
 
-          {/* ── TASKS TAB ───────────────────────────────────────────────── */}
+          {/* â”€â”€ TASKS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           {/* {activeTab === "tasks" && <TasksPage />} */}
           <KeepAliveTab active={activeTab === "tasks"}>
             <TasksPage onTaskUpdated={fetchStats} />
           </KeepAliveTab>
 
-          {/* ── BUGS TAB (uses shared page) ───────────────────────────── */}
+          {/* â”€â”€ BUGS TAB (uses shared page) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <KeepAliveTab active={activeTab === "bugs"}>
-            <BugReportPage />
+            <BugReportPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
 
           {/* Guide & FAQ */}
@@ -1603,7 +1972,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* ── SETTINGS ───────────────────────────────────────────────── */}
+          {/* â”€â”€ SETTINGS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           {activeTab === "settings" && (
             <div className="max-w-5xl space-y-5">
               <RoleSettingsView

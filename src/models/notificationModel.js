@@ -30,6 +30,9 @@ const notificationSchema = new mongoose.Schema(
         "sprintCreated",
         "sprintUpdated",
         "sprintDeleted",
+        "storyCreated",
+        "storyUpdated",
+        "storyDeleted",
         // Task activities
         "taskCreated",
         "taskUpdated",

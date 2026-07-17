@@ -24,12 +24,36 @@ const buildUniqueTargetUserIds = async ({
 };
 
 const canManageProject = (user, project) => {
-  return (
-    user.role === "ADMIN" ||
-    user.id.toString() === project.createdBy?.toString() ||
-    user.id.toString() === project.projectLead?.toString() ||
-    user.id.toString() === project.projectLead?._id?.toString()
-  );
+  const userId = user?.id?.toString?.();
+
+  // Admins can always manage
+  if (user?.role === "ADMIN") return true;
+
+  if (!userId) return false;
+
+  const toIdString = (v) => {
+    if (!v) return null;
+    // ObjectId or string
+    if (typeof v === "string") return v;
+    if (typeof v?.toString === "function") return v.toString();
+    return null;
+  };
+
+  const isCreator = toIdString(project?.createdBy) === userId;
+
+  const projectLeadId =
+    toIdString(project?.projectLead) || toIdString(project?.projectLead?._id);
+
+  const isLead = projectLeadId === userId;
+
+  // PM can manage if they are the project lead OR already in teamMembers.
+  // teamMembers may contain ObjectIds OR populated user objects.
+  const isTeamMember = (project?.teamMembers || []).some((member) => {
+    const memberId = toIdString(member) || toIdString(member?._id);
+    return memberId === userId;
+  });
+
+  return Boolean(isCreator || isLead || isTeamMember);
 };
 
 const canAccessProjectDirectly = (user, project) => {
@@ -79,36 +103,6 @@ const getProjectWithBasicPopulate = (projectId) =>
     .populate("projectLead", "name email role")
     .populate("teamMembers", "name email role");
 
-const sanitizeClonedSprint = (sprint, newProjectId) => ({
-  name: sprint.name,
-  goal: sprint.goal,
-  status: sprint.status,
-  startDate: sprint.startDate,
-  endDate: sprint.endDate,
-  projectId: newProjectId,
-  createdBy: sprint.createdBy,
-});
-
-const sanitizeClonedTask = (task, newProjectId) => ({
-  title: task.title,
-  description: task.description,
-  status: "TODO",
-  priority: task.priority,
-  type: task.type,
-  projectId: newProjectId,
-  sprintId: task.sprintId || null,
-  assignees: task.assignees || [],
-  dueDate: task.dueDate || null,
-  estimatedHours: task.estimatedHours || null,
-  storyPoints: task.storyPoints || null,
-  tags: task.tags || [],
-  attachments: task.attachments || [],
-  comments: task.comments || [],
-  checklist: task.checklist || [],
-  createdBy: task.createdBy,
-  assignedAt: new Date(),
-});
-
 /* -------------------------------------------------------------------------- */
 /*                               CREATE PROJECT                               */
 /* -------------------------------------------------------------------------- */
@@ -124,6 +118,7 @@ export const createProject = async (req, res) => {
       endDate,
       projectLead,
       teamMembers,
+      attachments,
     } = req.body;
 
     if (!isPMOrAdmin(req.user)) {
@@ -147,6 +142,7 @@ export const createProject = async (req, res) => {
       endDate: endDate ? new Date(endDate) : null,
       projectLead: projectLead || null,
       teamMembers: teamMembers || [],
+      attachments: attachments || [],
       createdBy: req.user.id,
     });
 
@@ -281,8 +277,6 @@ export const getProjectEmployees = async (req, res) => {
       return res.status(403).json({ message: "Access denied" });
     }
 
-
-
     const project = await Project.findById(projectId)
       .populate("projectLead", "name email role")
       .populate("teamMembers", "name email role");
@@ -292,14 +286,16 @@ export const getProjectEmployees = async (req, res) => {
     }
 
     // PMs can only access employees from projects they are associated with
-    const roleForPMCheck = req.user?.role?.toString?.().trim?.().toUpperCase?.();
+    const roleForPMCheck = req.user?.role
+      ?.toString?.()
+      .trim?.()
+      .toUpperCase?.();
 
     if (roleForPMCheck === "PM" && !canPMAccessProject(req.user, project)) {
       return res.status(403).json({
         message: "Access denied. You are not assigned to this project.",
       });
     }
-
 
     // Include all users associated with the project (teamMembers + projectLead).
     // Treat ADMIN like an employee for task assignment so other admins can still see them in assignees.
@@ -308,15 +304,10 @@ export const getProjectEmployees = async (req, res) => {
       // De-dupe by _id
       .filter(
         (m, idx, arr) =>
-          idx ===
-          arr.findIndex(
-            (x) => x._id?.toString() === m._id?.toString(),
-          ),
+          idx === arr.findIndex((x) => x._id?.toString() === m._id?.toString()),
       );
 
-
     res.json({
-
       message: "Project employees fetched successfully",
       data: employees,
     });
@@ -360,6 +351,9 @@ export const updateProject = async (req, res) => {
     if (updateData.endDate) project.endDate = new Date(updateData.endDate);
     if (updateData.projectLead) project.projectLead = updateData.projectLead;
     if (updateData.teamMembers) project.teamMembers = updateData.teamMembers;
+    if (Array.isArray(updateData.attachments)) {
+      project.attachments = updateData.attachments;
+    }
 
     await project.save();
 
@@ -478,8 +472,40 @@ export const updateTeamMembers = async (req, res) => {
       return res.status(400).json({ message: "User not found" });
     }
 
-    if (!canManageProject(req.user, project)) {
-      return res.status(403).json({ message: "Not authorized" });
+    // PM team management rule (id-safe for ObjectId/string/populated):
+    // - ADMIN: always
+    // - PM: allowed if PM is creator OR projectLead OR already in teamMembers
+    const pmId = req.user?.id?.toString?.();
+    const pmIsCreator = pmId && project?.createdBy?.toString?.() === pmId;
+
+    const pmIsLead =
+      (pmId && project?.projectLead?.toString?.() === pmId) ||
+      (pmId && project?.projectLead?._id?.toString?.() === pmId);
+
+    const pmIsTeamMember = (project?.teamMembers || []).some((m) => {
+      const mid = m?._id?.toString?.() || m?.toString?.();
+      return pmId && mid === pmId;
+    });
+
+    const isAllowed =
+      req.user?.role === "ADMIN" || pmIsCreator || pmIsLead || pmIsTeamMember;
+
+    if (!isAllowed) {
+      return res.status(403).json({
+        message: "Not authorized",
+        debug: {
+          actor: { id: req.user?.id, role: req.user?.role },
+          project: {
+            id: project?._id,
+            createdBy: project?.createdBy,
+            projectLead: project?.projectLead,
+            teamMembers: (project?.teamMembers || []).map((m) => m?._id || m),
+          },
+          requestedTo: userId,
+          pmId,
+          computed: { pmIsCreator, pmIsLead, pmIsTeamMember },
+        },
+      });
     }
 
     const alreadyMember = project.teamMembers.some(
@@ -539,23 +565,28 @@ export const updateTeamMembers = async (req, res) => {
 
 export const getProjects = async (req, res) => {
   try {
+    const { q, status, priority } = req.query;
+
+    const nameQuery = q?.toString?.().trim?.();
+    const statusQuery = status?.toString?.().trim?.();
+    const priorityQuery = priority?.toString?.().trim?.();
+
     let projects;
 
-    if (req.user.role === "ADMIN") {
-      projects = await Project.find()
-        .populate("projectLead", "name email role")
-        .populate("teamMembers", "name email role");
-    } else if (req.user.role === "PM") {
-      projects = await Project.find({
-        $or: [
-          { createdBy: req.user.id },
-          { projectLead: req.user.id },
-          { teamMembers: req.user.id },
-        ],
-      })
-        .populate("projectLead", "name role")
-        .populate("teamMembers", "name role");
-    } else {
+    // Base RBAC filter (keep existing access rules)
+    const isAdmin = req.user.role === "ADMIN";
+    const isPM = req.user.role === "PM";
+
+    // Build a MongoDB filter that we can apply before populate
+    const baseFilter = {};
+
+    if (isPM) {
+      baseFilter.$or = [
+        { createdBy: req.user.id },
+        { projectLead: req.user.id },
+        { teamMembers: req.user.id },
+      ];
+    } else if (!isAdmin) {
       const [userTaskProjects, teamProjects] = await Promise.all([
         Task.distinct("projectId", { assignees: req.user.id }),
         Project.find({ teamMembers: req.user.id }).distinct("_id"),
@@ -565,16 +596,173 @@ export const getProjects = async (req, res) => {
         ...new Set([...userTaskProjects, ...teamProjects]),
       ];
 
-      projects = await Project.find({
-        _id: { $in: uniqueProjectIds },
-      })
+      baseFilter._id = {
+        $in: uniqueProjectIds,
+      };
+    }
+
+    const hasAnyFilter = Boolean(nameQuery || statusQuery || priorityQuery);
+
+    // If any filter needs team lead text search, use aggregation (because teamLead is a populated field)
+    if (hasAnyFilter) {
+      const pipeline = [];
+
+      // RBAC first
+      if (Object.keys(baseFilter).length > 0) {
+        pipeline.push({
+          $match: baseFilter,
+        });
+      }
+
+      // Apply direct filters
+      if (statusQuery && statusQuery !== "ALL") {
+        pipeline.push({ $match: { status: statusQuery } });
+      }
+
+      if (priorityQuery && priorityQuery !== "ALL") {
+        pipeline.push({ $match: { priority: priorityQuery } });
+      }
+
+      const needsLeadLookup = Boolean(nameQuery);
+
+      // If we need to search by lead, do a lookup first so we can match lead fields.
+      if (needsLeadLookup) {
+        pipeline.push(
+          {
+            $lookup: {
+              from: "users",
+              localField: "projectLead",
+              foreignField: "_id",
+              as: "projectLeadDoc",
+            },
+          },
+          {
+            $unwind: {
+              path: "$projectLeadDoc",
+              preserveNullAndEmptyArrays: true,
+            },
+          },
+        );
+      } else {
+        // keep aggregation output structure consistent
+        pipeline.push({ $addFields: { projectLeadDoc: null } });
+      }
+
+      // Apply nameQuery
+      // UI passes q=... and placeholder says “Search project, team lead...”, so q should match both:
+      // - project name
+      // - project lead name/email
+      if (nameQuery) {
+        const regex = new RegExp(nameQuery, "i");
+        pipeline.push({
+          $match: {
+            $or: [
+              { name: { $regex: regex } },
+              { "projectLeadDoc.name": { $regex: regex } },
+              { "projectLeadDoc.email": { $regex: regex } },
+            ],
+          },
+        });
+      }
+
+      // Apply leadQuery (if provided explicitly)
+
+      // Populate teamMembers (for UI badges + lead display we keep the existing shape)
+      pipeline.push(
+        {
+          $lookup: {
+            from: "users",
+            localField: "teamMembers",
+            foreignField: "_id",
+            as: "teamMembersDocs",
+          },
+        },
+        {
+          $project: {
+            name: 1,
+            description: 1,
+            status: 1,
+            priority: 1,
+            startDate: 1,
+            endDate: 1,
+            projectLead: 1,
+            teamMembers: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            attachments: 1,
+            createdBy: 1,
+            projectLeadDoc: 1,
+            teamMembersDocs: 1,
+          },
+        },
+      );
+
+      projects = await Project.aggregate(pipeline);
+
+      // Normalize aggregation result into the same structure used in frontend
+      projects = projects.map((p) => {
+        const leadObj = p.projectLeadDoc
+          ? {
+              _id: p.projectLeadDoc._id,
+              name: p.projectLeadDoc.name,
+              email: p.projectLeadDoc.email,
+              role: p.projectLeadDoc.role,
+            }
+          : p.projectLeadDoc;
+
+        const membersDocs = Array.isArray(p.teamMembersDocs)
+          ? p.teamMembersDocs
+          : [];
+        const memberObjs = membersDocs.map((m) => ({
+          _id: m._id,
+          name: m.name,
+          email: m.email,
+          role: m.role,
+        }));
+
+        return {
+          _id: p._id,
+          name: p.name,
+          description: p.description,
+          status: p.status,
+          priority: p.priority,
+          startDate: p.startDate,
+          endDate: p.endDate,
+          attachments: p.attachments,
+          createdBy: p.createdBy,
+          projectLead: leadObj,
+          teamMembers: memberObjs,
+        };
+      });
+
+      return res.json(projects);
+    }
+
+    // No filters: keep old logic (fastest)
+    if (isAdmin) {
+      projects = await Project.find()
+        .populate("projectLead", "name email role")
+        .populate("teamMembers", "name email role");
+    } else if (isPM) {
+      projects = await Project.find(baseFilter)
+        .populate("projectLead", "name role")
+        .populate("teamMembers", "name role");
+    } else {
+      projects = await Project.find(baseFilter)
         .populate("projectLead", "name role")
         .populate("teamMembers", "name role");
     }
 
     res.json(projects);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error("========== PROJECT SEARCH ERROR ==========");
+    console.error(error);
+    console.error(error.stack);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -648,128 +836,6 @@ export const deleteProject = async (req, res) => {
     res.json({ message: "Project and associated data deleted successfully" });
   } catch (error) {
     console.error("DELETE PROJECT ERROR:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-};
-
-/* -------------------------------------------------------------------------- */
-/*                                CLONE PROJECT                               */
-/* -------------------------------------------------------------------------- */
-
-export const cloneProject = async (req, res) => {
-  const { id: sourceProjectId } = req.params;
-  const {
-    name: newName,
-    startDate,
-    endDate,
-    copySprints = true,
-    copyTasks = true,
-    copyMembers = true,
-  } = req.body;
-
-  try {
-    if (!isPMOrAdmin(req.user) && req.user.role !== "ADMIN") {
-      return res.status(403).json({
-        message: "Only Admins and Project Managers can clone projects",
-      });
-    }
-
-    if (!newName?.trim()) {
-      return res.status(400).json({ message: "New project name is required" });
-    }
-
-    if (startDate && endDate && new Date(startDate) >= new Date(endDate)) {
-      return res
-        .status(400)
-        .json({ message: "End date must be after start date" });
-    }
-
-    const sourceProject = await Project.findById(sourceProjectId)
-      .populate("projectLead", "name role")
-      .populate("teamMembers", "name role");
-
-    if (!sourceProject) {
-      return res.status(404).json({ message: "Source project not found" });
-    }
-
-    const isAuthorized =
-      req.user.role === "ADMIN" ||
-      req.user.id.toString() === sourceProject.createdBy.toString() ||
-      req.user.id.toString() === sourceProject.projectLead?._id?.toString();
-
-    if (!isAuthorized) {
-      return res.status(403).json({
-        message: "Not authorized to clone this project",
-      });
-    }
-
-    const clonedProject = await Project.create({
-      name: newName.trim(),
-      description: sourceProject.description,
-      status: "Planning",
-      priority: sourceProject.priority,
-      startDate: startDate ? new Date(startDate) : sourceProject.startDate,
-      endDate: endDate ? new Date(endDate) : sourceProject.endDate,
-      projectLead: copyMembers ? sourceProject.projectLead?._id : null,
-      teamMembers: copyMembers
-        ? sourceProject.teamMembers.map((m) => m._id)
-        : [],
-      createdBy: req.user.id,
-    });
-
-    const clonedCounts = { sprints: 0, tasks: 0 };
-
-    let sprintIdMap = new Map();
-
-    if (copySprints) {
-      const sourceSprints = await Sprint.find({ projectId: sourceProjectId });
-
-      if (sourceSprints.length > 0) {
-        const preparedSprints = sourceSprints.map((sprint) => {
-          const newId = new mongoose.Types.ObjectId();
-          sprintIdMap.set(sprint._id.toString(), newId);
-
-          return {
-            _id: newId,
-            ...sanitizeClonedSprint(sprint, clonedProject._id),
-          };
-        });
-
-        await Sprint.insertMany(preparedSprints);
-        clonedCounts.sprints = preparedSprints.length;
-      }
-    }
-
-    if (copyTasks) {
-      const sourceTasks = await Task.find({ projectId: sourceProjectId });
-
-      if (sourceTasks.length > 0) {
-        const preparedTasks = sourceTasks.map((task) => ({
-          _id: new mongoose.Types.ObjectId(),
-          ...sanitizeClonedTask(task, clonedProject._id),
-          sprintId:
-            copySprints && task.sprintId
-              ? sprintIdMap.get(task.sprintId.toString()) || null
-              : null,
-        }));
-
-        await Task.insertMany(preparedTasks);
-        clonedCounts.tasks = preparedTasks.length;
-      }
-    }
-
-    await clonedProject.populate([
-      { path: "projectLead", select: "name email role" },
-      { path: "teamMembers", select: "name email role" },
-    ]);
-
-    res.status(201).json({
-      message: "Project cloned successfully",
-      project: clonedProject,
-      clonedCounts,
-    });
-  } catch (error) {
-    console.error("CLONE PROJECT ERROR:", error);
     res.status(500).json({ error: error.message });
   }
 };

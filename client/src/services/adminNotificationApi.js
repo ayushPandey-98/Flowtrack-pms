@@ -38,5 +38,42 @@ export const adminNotificationAPI = {
         projectId,
       },
     }),
+
+  // GET /api/notifications/admin/tabs-counts
+getAdminSidebarTabsCounts: ({
+  employeeId,
+ performedById,
+  projectId,
+  noCache = true,
+} = {}) =>
+  API.get(
+    "/notifications/admin/tabs-counts",
+    {
+      params: {
+        employeeId,
+        performedById,
+        projectId,
+      },
+      cache: !noCache,
+      noCache,
+    }
+  ),
+
+  // POST /api/notifications/admin/mark-tab-read
+  markAdminTabRead: ({ tab, employeeId, performedById, projectId } = {}) =>
+    API.post(
+      "/notifications/admin/mark-tab-read",
+      {
+        tab,
+        employeeId,
+        performedById,
+        projectId,
+      },
+      // Reading a notification changes no project/task data. Do not make
+      // dashboards reload their lists for this request.
+      { suppressNotify: true },
+    ),
 };
+
+
 

@@ -22,7 +22,12 @@ export const createNotification = async (options = {}) => {
 
       performedBy = null,
       metadata = {},
+
+      // By default we only notify Approved users (existing behavior).
+      // For approval workflows we need to notify Pending/Rejected users too.
+      includeNonApprovedTargets = false,
     } = options;
+
 
     // =====================================================
     // Validation
@@ -44,10 +49,13 @@ export const createNotification = async (options = {}) => {
     // Specific Users
     // =====================================================
     if (Array.isArray(targetUserIds) && targetUserIds.length > 0) {
-      const users = await User.find({
+      const userFilter = {
         _id: { $in: targetUserIds },
-        approvalStatus: "Approved",
-      }).select("_id role");
+      };
+      if (!includeNonApprovedTargets) userFilter.approvalStatus = "Approved";
+
+      const users = await User.find(userFilter).select("_id role");
+
 
       userIds = users.map((u) => u._id);
 
@@ -62,10 +70,13 @@ export const createNotification = async (options = {}) => {
     // Role Based Users
     // =====================================================
     else if (Array.isArray(roleTargets) && roleTargets.length > 0) {
-      const users = await User.find({
+      const userFilter = {
         role: { $in: roleTargets },
-        approvalStatus: "Approved",
-      }).select("_id role");
+      };
+      if (!includeNonApprovedTargets) userFilter.approvalStatus = "Approved";
+
+      const users = await User.find(userFilter).select("_id role");
+
 
       userIds = users.map((u) => u._id);
 

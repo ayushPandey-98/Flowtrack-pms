@@ -148,7 +148,7 @@ function confirmToast({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function EmployeesPage() {
+export default function EmployeesPage({ searchRequest }) {
   const { refreshUser, user: authUser } = useAuth();
   const navigate = useNavigate();
 
@@ -162,6 +162,15 @@ export default function EmployeesPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const isSearchingRef = useMemo(() => ({ current: false }), []);
+
+  useEffect(() => {
+    if (searchRequest?.type !== "user") return;
+    setActiveTab(searchRequest.userTab || "approved");
+    setSearch(searchRequest.query || "");
+    setShowViewModal(false);
+    setShowEditModal(false);
+    setSelectedUser(null);
+  }, [searchRequest]);
 
   useEffect(() => {
     if (!search.trim()) {
@@ -760,11 +769,11 @@ export default function EmployeesPage() {
                   const isRejected = activeTab === "rejected";
                   const isEdited = activeTab === "edited";
 
-                  const col4 = isRejected
-                    ? u.rejectedByName || "Admin"
-                    : isEdited
-                      ? u.editedByName || "Admin"
-                      : u.signupDate || "—";
+const col4 = isRejected
+  ? u.rejectedBy || u.rejectedByName || "Unknown"
+  : isEdited
+    ? u.editedBy || u.editedByName || "Unknown"
+    : u.signupDate || "—";
 
                   return (
                     <tr
@@ -1037,15 +1046,25 @@ export default function EmployeesPage() {
                   required
                 />
               </Field>
-              <Field label="Email">
+              {/* <Field label="Email">
                 <input
                   type="email"
+                  disabled={selectedUser.provider === "microsoft"}
                   className={inputCls}
                   value={editForm.email}
                   onChange={(e) =>
                     setEditForm({ ...editForm, email: e.target.value })
                   }
                   required
+                />
+              </Field> */}
+              <Field label="Email">
+                <input
+                  type="email"
+                  value={editForm.email}
+                  disabled
+                  readOnly
+                  className={`${inputCls} cursor-not-allowed bg-slate-100 text-slate-500`}
                 />
               </Field>
               <Field label="Role">

@@ -179,7 +179,7 @@ function StatCard({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function BugReportPage() {
+export default function BugReportPage({ searchRequest }) {
   const { user } = useAuth();
   const role = user?.role;
 
@@ -195,6 +195,16 @@ export default function BugReportPage() {
   const [projectSearch, setProjectSearch] = useState("");
   const [filterSeverity, setFilterSeverity] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
+
+  useEffect(() => {
+    if (searchRequest?.type !== "bug") return;
+    setBugSearch(searchRequest.query || "");
+    setProjectSearch("");
+    setFilterSeverity("ALL");
+    setFilterStatus("ALL");
+    setSelectedBug(null);
+    setShowBugModal(false);
+  }, [searchRequest]);
 
   const [selectedBug, setSelectedBug] = useState(null);
   const [showBugModal, setShowBugModal] = useState(false);
@@ -775,18 +785,19 @@ export default function BugReportPage() {
 
       {/* ── Report Bug Form ── */}
       {canReportBug && showForm && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-purple-50/40 px-4 py-4 sm:px-6">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-slate-900 flex items-center justify-center">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
                 <Icons.Bug />
               </div>
               <div>
-                <p className="text-[13px] font-bold text-slate-900">
+                <p className="text-sm font-bold text-slate-900">
                   Report New Bug
                 </p>
-                <p className="text-[11px] text-slate-400">
-                  Fill in the details below
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Describe the issue clearly so the team can reproduce and
+                  resolve it faster.
                 </p>
               </div>
             </div>
@@ -801,7 +812,7 @@ export default function BugReportPage() {
             </button>
           </div>
 
-          <form onSubmit={handleReportBug} className="p-5 space-y-4">
+          <form onSubmit={handleReportBug} className="space-y-5 p-4 sm:p-6">
             {formError && (
               <div className="flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-[12px] text-red-700">
                 <svg
@@ -823,9 +834,9 @@ export default function BugReportPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {/* Title */}
-              <div>
+              <div className="md:col-span-2">
                 <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                   Bug Title <span className="text-red-500">*</span>
                 </label>
@@ -839,7 +850,7 @@ export default function BugReportPage() {
                     setNewBug((p) => ({ ...p, title: e.target.value }))
                   }
                   placeholder="e.g. Login button broken on mobile"
-                  className="w-full h-9 border border-slate-200 bg-white px-3 rounded-lg text-[13px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 placeholder-slate-400 transition"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[13px] font-medium text-slate-800 transition placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
                 />
               </div>
 
@@ -854,7 +865,7 @@ export default function BugReportPage() {
                   onChange={(e) =>
                     setNewBug((p) => ({ ...p, severity: e.target.value }))
                   }
-                  className={`w-full h-9 px-3 rounded-lg border text-[12.5px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition ${
+                  className={`h-11 w-full rounded-xl border px-3.5 text-[12.5px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-slate-900 ${
                     newBug.severity === "CRITICAL"
                       ? "border-red-200 bg-red-50 text-red-700"
                       : newBug.severity === "HIGH"
@@ -882,7 +893,7 @@ export default function BugReportPage() {
                   onChange={(e) =>
                     setNewBug((p) => ({ ...p, status: e.target.value }))
                   }
-                  className={`w-full h-9 px-3 rounded-lg border text-[12.5px] font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 transition ${
+                  className={`h-11 w-full rounded-xl border px-3.5 text-[12.5px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-slate-900 ${
                     newBug.status === "RESOLVED"
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                       : newBug.status === "IN_PROGRESS"
@@ -900,11 +911,11 @@ export default function BugReportPage() {
               </div>
 
               {/* Attachments */}
-              <div>
+              <div className="md:col-span-2">
                 <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                   Attachments
                 </label>
-                <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5">
+                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 transition hover:border-slate-400 hover:bg-white">
                   <input
                     type="file"
                     accept=".xlsx,.xls,.csv"
@@ -947,6 +958,21 @@ export default function BugReportPage() {
                       setNewBug((p) => ({ ...p, attachments }));
                     }}
                   />
+                  {newBug.attachments?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2">
+                      {newBug.attachments.map((attachment, index) => (
+                        <span
+                          key={`${attachment.fileName}-${index}`}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-purple-100 bg-purple-50 px-2 py-1 text-[10px] font-semibold text-purple-700"
+                        >
+                          <Icons.File />
+                          <span className="max-w-[240px] truncate">
+                            {attachment.fileName}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <p className="mt-1 text-[10px] text-slate-400">
                     .xlsx · .xls · .csv
                   </p>
@@ -954,28 +980,28 @@ export default function BugReportPage() {
               </div>
 
               {/* Description */}
-              <div className="col-span-2">
+              <div className="md:col-span-2">
                 <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                   Description
                 </label>
                 <textarea
-                  rows={3}
+                  rows={5}
                   disabled={submitting}
-                  maxLength={500}
+                  maxLength={2000}
                   value={newBug.description}
                   onChange={(e) =>
                     setNewBug((p) => ({ ...p, description: e.target.value }))
                   }
                   placeholder="Steps to reproduce, expected vs actual behaviour..."
-                  className="w-full resize-none border border-slate-200 bg-white px-3 py-2 rounded-lg text-[13px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 placeholder-slate-400 transition"
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-[13px] leading-relaxed text-slate-800 transition placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
                 />
                 <div className="text-right text-[10px] text-slate-400 mt-0.5">
-                  {newBug.description?.length || 0}/500
+                  {newBug.description?.length || 0}/2000
                 </div>
               </div>
 
               {/* Related task */}
-              <div className="col-span-2">
+              <div className="md:col-span-2">
                 <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                   Related Task <span className="text-red-500">*</span>
                 </label>
@@ -988,10 +1014,10 @@ export default function BugReportPage() {
                     value={taskSearch}
                     onChange={(e) => setTaskSearch(e.target.value)}
                     placeholder="Search tasks..."
-                    className="w-full h-9 pl-7 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 placeholder-slate-400 transition"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3.5 text-[13px] text-slate-700 transition placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
                   />
                 </div>
-                <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                <div className="max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-inner">
                   {taskLoading ? (
                     <div className="flex items-center gap-2 p-3 text-[12px] text-slate-400">
                       <div className="w-3.5 h-3.5 border-2 border-slate-300 border-r-slate-700 rounded-full animate-spin" />{" "}
@@ -1048,7 +1074,7 @@ export default function BugReportPage() {
             </div>
 
             {/* Form footer */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 disabled={submitting}

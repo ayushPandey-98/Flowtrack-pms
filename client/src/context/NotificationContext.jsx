@@ -246,18 +246,68 @@ export const NotificationProvider = ({ children }) => {
       toast.custom(
         (t) => (
           <div
-            className="group pointer-events-auto w-[340px] max-w-[calc(100vw-20px)] cursor-pointer"
+            className="group relative w-[340px] max-w-[calc(100vw-20px)] cursor-pointer pointer-events-auto"
             onClick={() => toast.dismiss(t)}
           >
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl transition-all duration-200 group-hover:shadow-2xl">
-              <div className="flex items-start gap-3">
+            <div className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-xl transition-all duration-200 hover:shadow-2xl">
+              {/* Hover Close Button */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toast.dismiss(t);
+                }}
+                className="
+        absolute
+        left-1/2
+        top-1/2
+        z-20
+        flex
+        h-8
+        w-8
+        -translate-x-1/2
+        -translate-y-1/2
+        items-center
+        justify-center
+        rounded-full
+        bg-slate-900/90
+        text-white
+        backdrop-blur-sm
+        shadow-xl
+        opacity-0
+        scale-50
+        transition-all
+        duration-200
+        group-hover:opacity-100
+        group-hover:scale-100
+        hover:bg-red-600
+      "
+              >
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M6 6L18 18M18 6L6 18"
+                  />
+                </svg>
+              </button>
+
+              {/* Dark overlay on hover */}
+              <div className="absolute inset-0 rounded-2xl bg-black/5 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+
+              <div className="relative flex gap-3">
                 {/* Icon */}
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow">
                   <svg
                     className="h-5 w-5"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth={2}
+                    strokeWidth="2"
                     viewBox="0 0 24 24"
                   >
                     <path
@@ -268,29 +318,27 @@ export const NotificationProvider = ({ children }) => {
                   </svg>
                 </div>
 
+                {/* Content */}
                 <div className="min-w-0 flex-1">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <h4 className="truncate text-[13px] font-semibold text-slate-900">
                       {title}
                     </h4>
 
-                    <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-700">
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-700">
                       {action || "Update"}
                     </span>
                   </div>
 
-                  {/* Message */}
                   {(message || summary) && (
                     <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500">
                       {message || summary}
                     </p>
                   )}
 
-                  {/* Footer */}
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex items-center justify-between">
                     {actor ? (
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5">
                         <div className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[9px] font-bold text-slate-700">
                           {actor.charAt(0).toUpperCase()}
                         </div>

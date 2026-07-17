@@ -3,25 +3,35 @@ import {
   register,
   login,
   getUserStatus,
+} from "../controllers/authController.js";
+
+import { validateLogin, validateRegister } from "../validators/authValidator.js";
+
+
+import {
   getPendingUsers,
   approveUser,
   rejectUser,
-  azureAuth,
-  azureCallback,
-  getMicrosoftLoginLogs,
-  getMicrosoftLoginErrors,
   getRejectedUsers,
   getEditedUsers,
   reApproveUser,
   updateUser,
-} from "../controllers/authController.js";
+} from "../controllers/approvalController.js";
+
+import {
+  azureAuth,
+  azureCallback,
+  getMicrosoftLoginLogs,
+  getMicrosoftLoginErrors,
+} from "../controllers/azureAuthController.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
 
 const router = express.Router();
 
-router.post("/register", register);
-router.post("/login", login);
+router.post("/register", validateRegister, register);
+router.post("/login", validateLogin, login);
+
 router.get("/status/:email", getUserStatus);
 
 // Admin approval endpoints

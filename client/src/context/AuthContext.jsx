@@ -8,6 +8,7 @@ import {
   useMemo,
 } from "react";
 import io from "socket.io-client";
+import { clearApiGetCache } from "../services/api.js";
 
 const AuthContext = createContext();
 
@@ -18,6 +19,11 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const [socket, setSocket] = useState(null);
   const socketRef = useRef(null);
+  const userRef = useRef(null);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const login = useCallback((userData, authToken, options = {}) => {
     const currentUserStr = localStorage.getItem("user");
@@ -130,8 +136,24 @@ export const AuthProvider = ({ children }) => {
       const freshUser = data?.user;
       if (!freshUser) return;
 
+      const previousRole = userRef.current?.role;
+
       setUser(freshUser);
       localStorage.setItem("user", JSON.stringify(freshUser));
+
+      if (previousRole && previousRole !== freshUser.role) {
+        clearApiGetCache();
+        window.dispatchEvent(
+          new CustomEvent("flowtrack:auth-role-changed", {
+            detail: { previousRole, newRole: freshUser.role },
+          }),
+        );
+        window.dispatchEvent(
+          new CustomEvent("flowtrack:data-mutated", {
+            detail: { reason: "role-changed", timestamp: Date.now() },
+          }),
+        );
+      }
 
       return freshUser;
     } catch {
@@ -143,7 +165,22 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     if (!token) return;
     refreshUser();
-  }, [token]);
+  }, [token, refreshUser]);
+
+  // Keep permissions current across tabs and provide a fallback if a socket
+  // reconnect briefly misses the role-change event.
+  useEffect(() => {
+    if (!token) return;
+
+    const onFocus = () => refreshUser();
+    const intervalId = window.setInterval(refreshUser, 30000);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [token, refreshUser]);
 
   // Listen for admin-triggered role updates so dashboard updates instantly
   useEffect(() => {
@@ -186,6 +223,10 @@ export const AuthProvider = ({ children }) => {
       socketRef.current = io(`${import.meta.env.VITE_API_URL}`, {
         auth: { token },
       });
+
+      socketRef.current.on("user:role-changed", () => {
+        refreshUser();
+      });
       setSocket(socketRef.current);
       console.log("Socket: Connected once on valid token");
     }
@@ -197,7 +238,7 @@ export const AuthProvider = ({ children }) => {
       }
       setSocket(null);
     };
-  }, [token]);
+  }, [token, refreshUser]);
 
   const logout = useCallback((options = {}) => {
     setUser(null);

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { API } from "../services/api";
 import Icons from "../components/Icons";
+import ThemeToggle from "../components/ThemeToggle";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 
@@ -236,11 +237,14 @@ export default function BusinessUserDashboard() {
               })}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
             <Icons.Eye />
             <span className="font-medium text-slate-700">{user?.name}</span>
             <span className="text-slate-300">·</span>
             <span className="text-indigo-600 font-semibold">Business User</span>
+            </div>
           </div>
         </header>
 

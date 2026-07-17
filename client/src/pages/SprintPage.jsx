@@ -66,7 +66,7 @@ function StatPill({ label, value, color }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function SprintPage() {
+export default function SprintPage({ searchRequest }) {
   const { user, hasRole } = useAuth();
   const dispatch = useAppDispatch();
   const sprints = useAppSelector(selectSprints);
@@ -82,6 +82,14 @@ export default function SprintPage() {
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [mutationVersion, setMutationVersion] = useState(0);
+
+  useEffect(() => {
+    if (searchRequest?.type !== "sprint") return;
+    setSearch(searchRequest.query || "");
+    setFilterStatus("All");
+    setFilterProject("All");
+    setSelectedSprint(null);
+  }, [searchRequest]);
 
   const [form, setForm] = useState({
     name: "",
@@ -266,7 +274,7 @@ export default function SprintPage() {
       </div>
 
       {/* ── Summary cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-4 lg:grid-cols-4 gap-3">
         {[
           {
             label: "Total",

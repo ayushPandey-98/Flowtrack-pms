@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getTask, addTaskComment } from "../services/api";
 import TaskViewModal from "../components/TaskViewModal";
 import CreateTaskModal from "../components/CreateTaskModal";
@@ -20,6 +20,9 @@ import Icons from "../components/Icons";
 import QaAssignModal from "../components/QaAssignModal";
 import KeepAliveTab from "../components/KeepAliveTab";
 import RoleGuideFaq from "./RoleGuideFaq";
+import useAdminSidebarTabCounts from "../hooks/useAdminSidebarTabCounts";
+import { adminNotificationAPI } from "../services/adminNotificationApi";
+import ThemeToggle from "../components/ThemeToggle";
 
 // ── Donut Chart ───────────────────────────────────────────────────────────────
 function DonutChart({ completed, total }) {
@@ -37,7 +40,8 @@ function DonutChart({ completed, total }) {
           cy={cy}
           r={r}
           fill="none"
-          stroke="#f1f5f9"
+          className="donut-chart__track"
+          stroke="currentColor"
           strokeWidth="10"
         />
         <circle
@@ -45,7 +49,7 @@ function DonutChart({ completed, total }) {
           cy={cy}
           r={r}
           fill="none"
-          stroke="#0f172a"
+          stroke="#00a21d"
           strokeWidth="10"
           strokeDasharray={circ}
           strokeDashoffset={offset}
@@ -60,7 +64,8 @@ function DonutChart({ completed, total }) {
           textAnchor="middle"
           fontSize="14"
           fontWeight="700"
-          fill="#0f172a"
+          className="donut-chart__value"
+          fill="currentColor"
         >
           {pct}%
         </text>
@@ -163,6 +168,8 @@ export default function DeveloperDashboard() {
   const [userProjects, setUserProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dashboardTasksLoading, setDashboardTasksLoading] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
   const [tasksLoading, setTasksLoading] = useState(false);
 
   // View modal states
@@ -177,6 +184,29 @@ export default function DeveloperDashboard() {
   const [updatingTask, setUpdatingTask] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [taskSearch, setTaskSearch] = useState("");
+  const [sprints, setSprints] = useState([]);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
+  const [pageSearchRequest, setPageSearchRequest] = useState(null);
+  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({});
+
+  useEffect(() => {
+    if (!["projects", "tasks", "sprints"].includes(activeTab)) return;
+    let cancelled = false;
+    const clearOpenedTab = async () => {
+      try {
+        await adminNotificationAPI.markAdminTabRead({ tab: activeTab });
+      } catch (error) {
+        console.error("Failed to clear Developer notification dot", error);
+      } finally {
+        if (!cancelled) fetchTabCounts();
+      }
+    };
+    clearOpenedTab();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, fetchTabCounts, tabCounts[activeTab]]);
 
   // keep eslint happy for legacy code paths
   void updatingTask;
@@ -412,39 +442,53 @@ export default function DeveloperDashboard() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const projectsRes = await API.get("/projects");
-        const allProjects = projectsRes.data;
-        setProjects(allProjects);
+        setProjectsLoading(true);
+        setDashboardTasksLoading(true);
 
-        // Filter projects where user is a team member
-        const userAssignedProjects = allProjects.filter((project) =>
-          project.teamMembers?.some(
-            (member) =>
-              (typeof member === "object" ? member._id : member) === user?._id,
-          ),
-        );
-        setUserProjects(userAssignedProjects);
-
-        try {
-          const tasksRes = await API.get("/tasks");
-          const allTasks = tasksRes.data?.data || tasksRes.data || [];
-          // Filter user's assigned tasks (multi-assignee support)
-          const employeeTasks = allTasks.filter((task) => {
-            const assigneeIds =
-              task.assignees?.map((a) => (typeof a === "object" ? a._id : a)) ||
-              [];
-
-            const createdById =
-              typeof task.createdBy === "object"
-                ? task.createdBy?._id
-                : task.createdBy;
-
-            return assigneeIds.includes(user?._id) || createdById === user?._id;
-          });
-          setTasks(employeeTasks);
-        } catch {
-          setTasks([]);
-        }
+        await Promise.allSettled([
+          API.get("/projects")
+            .then((res) => {
+              const allProjects = res.data || [];
+              setProjects(allProjects);
+              setUserProjects(
+                allProjects.filter((project) =>
+                  project.teamMembers?.some(
+                    (member) =>
+                      (typeof member === "object" ? member._id : member) === user?._id,
+                  ),
+                ),
+              );
+            })
+            .catch(() => {
+              setProjects([]);
+              setUserProjects([]);
+            })
+            .finally(() => setProjectsLoading(false)),
+          API.get("/sprints")
+            .then((res) => {
+              const data = res.data?.data || res.data || [];
+              setSprints(Array.isArray(data) ? data : []);
+            })
+            .catch(() => setSprints([])),
+          API.get("/tasks")
+            .then((res) => {
+              const allTasks = res.data?.data || res.data || [];
+              setTasks(
+                allTasks.filter((task) => {
+                  const assigneeIds = task.assignees?.map((a) =>
+                    typeof a === "object" ? a._id : a,
+                  ) || [];
+                  const createdById =
+                    typeof task.createdBy === "object"
+                      ? task.createdBy?._id
+                      : task.createdBy;
+                  return assigneeIds.includes(user?._id) || createdById === user?._id;
+                }),
+              );
+            })
+            .catch(() => setTasks([]))
+            .finally(() => setDashboardTasksLoading(false)),
+        ]);
       } catch (err) {
         console.error("❌ Error fetching data:", err);
       } finally {
@@ -562,6 +606,92 @@ export default function DeveloperDashboard() {
         : 0,
   };
 
+  const globalSearchResults = useMemo(() => {
+    const query = globalQuery.trim().toLowerCase();
+    if (query.length < 2) return [];
+
+    const matches = (values) =>
+      values.some((value) => String(value || "").toLowerCase().includes(query));
+    const startsWithQuery = (value) =>
+      String(value || "").toLowerCase().startsWith(query);
+
+    const projectResults = projects
+      .filter((item) => matches([item.name, item.description]))
+      .map((item) => ({
+        key: "project-" + item._id,
+        type: "project",
+        tab: "projects",
+        title: item.name || "Unnamed project",
+        subtitle: [item.status, item.priority].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const sprintResults = sprints
+      .filter((item) => matches([item.name, item.goal, item.projectId?.name]))
+      .map((item) => ({
+        key: "sprint-" + item._id,
+        type: "sprint",
+        tab: "sprints",
+        title: item.name || "Unnamed sprint",
+        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const taskResults = tasks
+      .filter((item) =>
+        matches([
+          item.title,
+          item.description,
+          item.projectId?.name,
+          item.status,
+          item.priority,
+        ]),
+      )
+      .map((item) => ({
+        key: "task-" + item._id,
+        type: "task",
+        tab: "tasks",
+        title: item.title || "Untitled task",
+        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.title) ? 0 : 1,
+      }));
+
+    return [...projectResults, ...sprintResults, ...taskResults]
+      .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title))
+      .slice(0, 12);
+  }, [globalQuery, projects, sprints, tasks]);
+
+  const openGlobalSearchResult = (result) => {
+    if (result.type === "task") {
+      setTaskSearch(result.title);
+      setFilterTaskStatus("ALL");
+      setFilterPriority("ALL");
+      setTaskPage(1);
+      setShowViewModal(false);
+      setSelectedTask(null);
+    } else {
+      setPageSearchRequest({
+        type: result.type,
+        query: result.title,
+        requestId: Date.now(),
+      });
+    }
+    setGlobalQuery(result.title);
+    setGlobalSearchFocused(false);
+    setActiveTab(result.tab);
+  };
+
+  const clearGlobalSearch = () => {
+    setGlobalQuery("");
+    if (pageSearchRequest?.type) {
+      setPageSearchRequest({
+        ...pageSearchRequest,
+        query: "",
+        requestId: Date.now(),
+      });
+    }
+    setTaskSearch("");
+  };
   const navItems = [
     { id: "dashboard", label: "Dashboard", Icon: Icons.Dashboard },
     { id: "projects", label: "My Projects", Icon: Icons.Projects },
@@ -661,7 +791,19 @@ export default function DeveloperDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                <NavIcon />
+                <span className="relative inline-flex shrink-0">
+                  <NavIcon />
+                  {activeTab !== id && tabCounts[id] > 0 && (
+                    <span
+                      className="absolute -right-1.5 -top-1.5 flex h-2.5 w-2.5"
+                      title={`${tabCounts[id]} unread ${label.toLowerCase()} updates`}
+                      aria-label={`${tabCounts[id]} unread ${label.toLowerCase()} updates`}
+                    >
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-slate-900" />
+                    </span>
+                  )}
+                </span>
 
                 {sidebarOpen && (
                   <div className="flex items-center gap-1.5">
@@ -725,8 +867,95 @@ export default function DeveloperDashboard() {
               })}
             </p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="relative mx-6 flex-1 max-w-xl">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <Icons.Search />
+            </span>
+            <input
+              type="search"
+              value={globalQuery}
+              onChange={(event) => setGlobalQuery(event.target.value)}
+              onFocus={() => setGlobalSearchFocused(true)}
+              onBlur={() =>
+                setTimeout(() => setGlobalSearchFocused(false), 150)
+              }
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && globalSearchResults[0]) {
+                  event.preventDefault();
+                  openGlobalSearchResult(globalSearchResults[0]);
+                }
+                if (event.key === "Escape") setGlobalSearchFocused(false);
+              }}
+              placeholder="Search projects, sprints, tasks..."
+              aria-label="Search projects, sprints, and tasks"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100"
+            />
+            {globalQuery && (
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clearGlobalSearch}
+                aria-label="Clear global search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <Icons.X />
+              </button>
+            )}
+
+            {globalSearchFocused && globalQuery.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-12 z-50 max-h-[420px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+                {globalSearchResults.length > 0 ? (
+                  <>
+                    <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      Search results
+                    </div>
+                    {globalSearchResults.map((result) => (
+                      <button
+                        key={result.key}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => openGlobalSearchResult(result)}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                          {result.type === "project" && <Icons.Projects />}
+                          {result.type === "sprint" && <Icons.Sprints />}
+                          {result.type === "task" && <Icons.Tasks />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold text-slate-800">
+                            {result.title}
+                          </span>
+                          <span className="block truncate text-[11px] text-slate-400">
+                            {result.subtitle || "Open " + result.tab}
+                          </span>
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                          {result.type}
+                        </span>
+                      </button>
+                    ))}
+                    <p className="border-t border-slate-100 px-3 pb-1 pt-2 text-[10px] text-slate-400">
+                      Press Enter to open the first result
+                    </p>
+                  </>
+                ) : (
+                  <div className="px-4 py-8 text-center">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No matching records
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Try a project, sprint, or task name.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-4">
             <NotificationBell />
+            <ThemeToggle />
             <div className="flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
               <Icons.User />
               <span className="font-medium text-slate-700">{user?.name}</span>
@@ -741,7 +970,7 @@ export default function DeveloperDashboard() {
         {/* Content */}
         <main className="flex-1 p-6 overflow-auto">
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
-          {activeTab === "dashboard" && (
+            {activeTab === "dashboard" && (
             <div className="space-y-4 w-full">
               {/* Metric cards */}
               <div className="grid grid-cols-4 gap-3">
@@ -753,6 +982,7 @@ export default function DeveloperDashboard() {
                     dark: true,
                     Icon: Icons.Tasks,
                     iconCls: "bg-white/10 text-white/60",
+                    loading: dashboardTasksLoading,
                   },
                   {
                     label: "Completed",
@@ -762,6 +992,7 @@ export default function DeveloperDashboard() {
                     Icon: Icons.Check,
                     iconCls: "bg-emerald-50 text-emerald-500",
                     valCls: "text-slate-800",
+                    loading: dashboardTasksLoading,
                   },
                   {
                     label: "In Progress",
@@ -771,6 +1002,7 @@ export default function DeveloperDashboard() {
                     Icon: Icons.Clock,
                     iconCls: "bg-blue-50 text-blue-500",
                     valCls: "text-slate-800",
+                    loading: dashboardTasksLoading,
                   },
                   {
                     label: "Overdue",
@@ -780,6 +1012,7 @@ export default function DeveloperDashboard() {
                     Icon: Icons.Alert,
                     iconCls: "bg-red-50 text-red-500",
                     valCls: "text-slate-800",
+                    loading: dashboardTasksLoading,
                   },
                 ].map((card, i) => (
                   <div
@@ -809,14 +1042,18 @@ export default function DeveloperDashboard() {
                         card.dark ? "text-white" : "text-slate-800"
                       }`}
                     >
-                      {card.value}
+                      {card.loading ? (
+                        <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                      ) : (
+                        card.value
+                      )}
                     </p>
                     <p
                       className={`text-[11px] ${
                         card.dark ? "text-slate-500" : "text-slate-400"
                       }`}
                     >
-                      {card.sub}
+                      {card.loading ? "Loading..." : card.sub}
                     </p>
                   </div>
                 ))}
@@ -930,7 +1167,13 @@ export default function DeveloperDashboard() {
                 </div>
 
                 {/* Projects summary */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                <div className="relative bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                  {projectsLoading && (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl bg-white/95">
+                      <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600" />
+                      <span className="mt-2 text-[11px] font-semibold text-slate-400">Loading projects...</span>
+                    </div>
+                  )}
                   <p className="text-[12px] font-bold text-slate-700 mb-3">
                     Projects
                   </p>
@@ -1093,11 +1336,11 @@ export default function DeveloperDashboard() {
 
           {/* ── PROJECTS ───────────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectsPage onRefresh={() => {}} />
+            <ProjectsPage onRefresh={() => {}} searchRequest={pageSearchRequest} />
           </KeepAliveTab>
           {/* Sprint */}
           <KeepAliveTab active={activeTab === "sprints"}>
-            <SprintPage />
+            <SprintPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
           {/* ── TASKS ───────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "tasks"}>
@@ -1680,6 +1923,7 @@ export default function DeveloperDashboard() {
               {/* QA Assign Modal */}
               <QaAssignModal
                 isOpen={showQaAssignModal}
+                suppressNotify
                 onClose={() => {
                   setShowQaAssignModal(false);
                   setQaAssignTask(null);
@@ -1689,12 +1933,18 @@ export default function DeveloperDashboard() {
                 onAssigned={(updatedTask) => {
                   setQaAssignSuccess(updatedTask);
 
-                  // Close modal and refresh developer list
+                  // Close modal and update only the affected task.
                   setShowQaAssignModal(false);
                   setQaAssignTask(null);
                   setQaAssignSuccess(updatedTask);
 
-                  refreshMyTasks();
+                  setTasks((current) =>
+                    current.map((task) =>
+                      task._id === updatedTask._id
+                        ? { ...task, ...updatedTask }
+                        : task,
+                    ),
+                  );
 
                   toast.success("Task moved to QA Testing");
                 }}

@@ -1,24 +1,36 @@
 import { API } from "./api.js";
 
   // Project-specific API calls
-  export const projectAPI = {
-    // Get sprints for a specific project (for Timeline tab)
-    getProjectSprints: async (projectId) => {
-      const response = await API.get(`/sprints?projectId=${projectId}`);
-      return response.data;
-    },
+export const projectAPI = {
+  // Get sprints for a specific project (for Timeline tab)
+  getProjectSprints: async (projectId) => {
+    const response = await API.get(`/sprints?projectId=${projectId}`);
+    return response.data;
+  },
 
-    // Get tasks for a specific project (for ProjectDetail Tasks tab)
-    getProjectTasks: async (projectId, params = {}) => {
-      const query = new URLSearchParams({
-        projectId,
-        ...Object.fromEntries(
-          Object.entries(params).filter(([, value]) => value !== undefined),
-        ),
-      });
-      const response = await API.get(`/tasks?${query.toString()}`);
-      return response.data;
-    },
+  // Search projects with filters (name, team lead, status, priority)
+  searchProjects: async (params = {}) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(
+        Object.entries(params).filter(([, v]) => v !== undefined && v !== ""),
+      ),
+    );
+    const response = await API.get(`/projects/search?${query.toString()}`);
+    return response.data;
+  },
+
+
+  // Get tasks for a specific project (for ProjectDetail Tasks tab)
+  getProjectTasks: async (projectId, params = {}) => {
+    const query = new URLSearchParams({
+      projectId,
+      ...Object.fromEntries(
+        Object.entries(params).filter(([, value]) => value !== undefined),
+      ),
+    });
+    const response = await API.get(`/tasks?${query.toString()}`);
+    return response.data;
+  },
 
   // Get employees for a project (for task assignment)
   getProjectEmployees: async (projectId) => {
@@ -38,7 +50,6 @@ import { API } from "./api.js";
     return response.data;
   },
 
-
   // Update team members
   updateTeamMember: async (projectId, { action, userId }) => {
     const response = await API.patch(`/projects/${projectId}/team-members`, {
@@ -48,12 +59,26 @@ import { API } from "./api.js";
     return response.data;
   },
 
-  // Clone project
-  cloneProject: async (projectId, data) => {
-    const response = await API.post(`/projects/${projectId}/clone`, data);
+  // Upload project attachments (ADMIN/PM)
+  uploadProjectAttachments: async (projectId, files) => {
+    const formData = new FormData();
+    (files || []).forEach((f) => {
+      formData.append("files", f);
+    });
+
+    // NOTE: API wrapper uses JSON by default; axios detects FormData automatically.
+    const response = await API.post(
+      `/projects/${projectId}/attachments`,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+
     return response.data;
   },
 };
+
 
 
 

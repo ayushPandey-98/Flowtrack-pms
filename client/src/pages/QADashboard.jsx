@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
@@ -20,6 +20,9 @@ import ReportsPage from "./ReportsPage";
 import BugReportPage from "./BugReportPage";
 import KeepAliveTab from "../components/KeepAliveTab";
 import RoleGuideFaq from "./RoleGuideFaq";
+import useAdminSidebarTabCounts from "../hooks/useAdminSidebarTabCounts";
+import { adminNotificationAPI } from "../services/adminNotificationApi";
+import ThemeToggle from "../components/ThemeToggle";
 
 // ── Severity config ───────────────────────────────────────────────────────────
 const SEVERITY = {
@@ -231,13 +234,14 @@ export default function QADashboard() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [bugs, setBugs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [filterSeverity, setFilterSeverity] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [tasks, setTasks] = useState([]);
-  const [taskLoading, setTaskLoading] = useState(false);
+  const [taskLoading, setTaskLoading] = useState(true);
   const [taskSearch, setTaskSearch] = useState("");
   const [newTask, setNewTask] = useState({
     title: "",
@@ -274,6 +278,29 @@ export default function QADashboard() {
   const [newTaskComment, setNewTaskComment] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sprints, setSprints] = useState([]);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
+  const [pageSearchRequest, setPageSearchRequest] = useState(null);
+  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({});
+
+  useEffect(() => {
+    if (!["projects", "tasks", "sprints", "bugs"].includes(activeTab)) return;
+    let cancelled = false;
+    const clearOpenedTab = async () => {
+      try {
+        await adminNotificationAPI.markAdminTabRead({ tab: activeTab });
+      } catch (error) {
+        console.error("Failed to clear QA notification dot", error);
+      } finally {
+        if (!cancelled) fetchTabCounts();
+      }
+    };
+    clearOpenedTab();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, fetchTabCounts, tabCounts[activeTab]]);
 
   // Bug detail modal state
   const [selectedBug, setSelectedBug] = useState(null);
@@ -283,8 +310,20 @@ export default function QADashboard() {
     window.history.replaceState(null, "", window.location.href);
   }, []);
 
+  // Prevent the expanded sidebar from covering tablet and mobile content.
+  useEffect(() => {
+    const collapseSidebarForViewport = () => {
+      if (window.innerWidth < 1024) setSidebarOpen(false);
+    };
+
+    collapseSidebarForViewport();
+    window.addEventListener("resize", collapseSidebarForViewport);
+    return () => window.removeEventListener("resize", collapseSidebarForViewport);
+  }, []);
+
   const fetchProjects = async () => {
     try {
+      setProjectsLoading(true);
       const res = await API.get("/projects");
 
       const projectData =
@@ -303,6 +342,17 @@ export default function QADashboard() {
     } catch {
       setProjects([]);
       setUserProjects([]);
+    } finally {
+      setProjectsLoading(false);
+    }
+  };
+  const fetchSprints = async () => {
+    try {
+      const res = await API.get("/sprints");
+      const sprintData = res.data?.data || res.data || [];
+      setSprints(Array.isArray(sprintData) ? sprintData : []);
+    } catch {
+      setSprints([]);
     }
   };
   const fetchTasks = async () => {
@@ -363,6 +413,7 @@ export default function QADashboard() {
 
   useEffect(() => {
     fetchProjects();
+    fetchSprints();
     fetchTasks();
     fetchBugs();
   }, []);
@@ -370,6 +421,7 @@ export default function QADashboard() {
   useEffect(() => {
     const handleDataMutation = () => {
       fetchProjects();
+      fetchSprints();
       fetchTasks();
       fetchBugs();
     };
@@ -734,6 +786,118 @@ export default function QADashboard() {
     }
   };
 
+  const globalSearchResults = useMemo(() => {
+    const query = globalQuery.trim().toLowerCase();
+    if (query.length < 2) return [];
+
+    const matches = (values) =>
+      values.some((value) => String(value || "").toLowerCase().includes(query));
+    const startsWithQuery = (value) =>
+      String(value || "").toLowerCase().startsWith(query);
+
+    const projectResults = projects
+      .filter((item) => matches([item.name, item.description]))
+      .map((item) => ({
+        key: "project-" + item._id,
+        type: "project",
+        tab: "projects",
+        title: item.name || "Unnamed project",
+        subtitle: [item.status, item.priority].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const sprintResults = sprints
+      .filter((item) => matches([item.name, item.goal, item.projectId?.name]))
+      .map((item) => ({
+        key: "sprint-" + item._id,
+        type: "sprint",
+        tab: "sprints",
+        title: item.name || "Unnamed sprint",
+        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
+
+    const taskResults = tasks
+      .filter((item) =>
+        matches([
+          item.title,
+          item.description,
+          item.projectId?.name,
+          item.status,
+          item.priority,
+        ]),
+      )
+      .map((item) => ({
+        key: "task-" + item._id,
+        type: "task",
+        tab: "tasks",
+        title: item.title || "Untitled task",
+        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        priority: startsWithQuery(item.title) ? 0 : 1,
+      }));
+
+    const bugResults = bugs
+      .filter((item) =>
+        matches([
+          item.title,
+          item.description,
+          item.projectId?.name,
+          item.project?.name,
+          item.taskId?.projectId?.name,
+        ]),
+      )
+      .map((item) => ({
+        key: "bug-" + item._id,
+        type: "bug",
+        tab: "bugs",
+        title: item.title || "Untitled bug",
+        subtitle: [
+          item.projectId?.name ||
+            item.project?.name ||
+            item.taskId?.projectId?.name,
+          item.status,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        priority: startsWithQuery(item.title) ? 0 : 1,
+      }));
+
+    return [...projectResults, ...sprintResults, ...taskResults, ...bugResults]
+      .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title))
+      .slice(0, 12);
+  }, [bugs, globalQuery, projects, sprints, tasks]);
+
+  const openGlobalSearchResult = (result) => {
+    if (result.type === "task") {
+      setTaskSearch(result.title);
+      setFilterTaskStatus("ALL");
+      setFilterPriority("ALL");
+      setTaskPage(1);
+      setShowViewModal(false);
+      setSelectedTask(null);
+    } else {
+      setPageSearchRequest({
+        type: result.type,
+        query: result.title,
+        requestId: Date.now(),
+      });
+    }
+    setGlobalQuery(result.title);
+    setGlobalSearchFocused(false);
+    setActiveTab(result.tab);
+  };
+
+  const clearGlobalSearch = () => {
+    setGlobalQuery("");
+    if (pageSearchRequest?.type) {
+      setPageSearchRequest({
+        ...pageSearchRequest,
+        query: "",
+        requestId: Date.now(),
+      });
+    }
+    setTaskSearch("");
+  };
   const navItems = [
     { id: "dashboard", label: "Dashboard", Ic: Icons.Dashboard },
     { id: "projects", label: "Projects", Ic: Icons.Projects },
@@ -810,7 +974,7 @@ export default function QADashboard() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-2 py-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
           {navItems.map(({ id, label, Ic }) => {
             const active = activeTab === id;
 
@@ -828,7 +992,19 @@ export default function QADashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                {Ic ? <Ic /> : <span className="text-red-500">Missing</span>}
+                <span className="relative inline-flex shrink-0">
+                  {Ic ? <Ic /> : <span className="text-red-500">Missing</span>}
+                  {activeTab !== id && tabCounts[id] > 0 && (
+                    <span
+                      className="absolute -right-1.5 -top-1.5 flex h-2.5 w-2.5"
+                      title={`${tabCounts[id]} unread ${label.toLowerCase()} updates`}
+                      aria-label={`${tabCounts[id]} unread ${label.toLowerCase()} updates`}
+                    >
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-slate-900" />
+                    </span>
+                  )}
+                </span>
                 {sidebarOpen && (
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-medium">{label}</span>
@@ -870,8 +1046,8 @@ export default function QADashboard() {
           sidebarOpen ? "ml-56" : "ml-16"
         }`}
       >
-        <header className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between sticky top-0 z-10">
-          <div>
+        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-3 py-3 sm:px-5 lg:flex-nowrap lg:px-6 lg:py-3.5">
+          <div className="min-w-0 shrink-0">
             <h1 className="text-base font-bold text-slate-800">
               {activeTab === "dashboard" && "QA Overview"}
 
@@ -892,8 +1068,96 @@ export default function QADashboard() {
               })}
             </p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="relative order-3 w-full lg:order-none lg:mx-4 lg:flex-1 lg:max-w-xl xl:mx-6">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <Icons.Search />
+            </span>
+            <input
+              type="search"
+              value={globalQuery}
+              onChange={(event) => setGlobalQuery(event.target.value)}
+              onFocus={() => setGlobalSearchFocused(true)}
+              onBlur={() =>
+                setTimeout(() => setGlobalSearchFocused(false), 150)
+              }
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && globalSearchResults[0]) {
+                  event.preventDefault();
+                  openGlobalSearchResult(globalSearchResults[0]);
+                }
+                if (event.key === "Escape") setGlobalSearchFocused(false);
+              }}
+              placeholder="Search projects, sprints, tasks, bug reports..."
+              aria-label="Search projects, sprints, tasks, and bug reports"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100"
+            />
+            {globalQuery && (
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clearGlobalSearch}
+                aria-label="Clear global search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <Icons.X />
+              </button>
+            )}
+
+            {globalSearchFocused && globalQuery.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-12 z-50 max-h-[420px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+                {globalSearchResults.length > 0 ? (
+                  <>
+                    <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      Search results
+                    </div>
+                    {globalSearchResults.map((result) => (
+                      <button
+                        key={result.key}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => openGlobalSearchResult(result)}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                          {result.type === "project" && <Icons.Projects />}
+                          {result.type === "sprint" && <Icons.Sprints />}
+                          {result.type === "task" && <Icons.Tasks />}
+                          {result.type === "bug" && <Icons.Bug />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold text-slate-800">
+                            {result.title}
+                          </span>
+                          <span className="block truncate text-[11px] text-slate-400">
+                            {result.subtitle || "Open " + result.tab}
+                          </span>
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                          {result.type}
+                        </span>
+                      </button>
+                    ))}
+                    <p className="border-t border-slate-100 px-3 pb-1 pt-2 text-[10px] text-slate-400">
+                      Press Enter to open the first result
+                    </p>
+                  </>
+                ) : (
+                  <div className="px-4 py-8 text-center">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No matching records
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Try a project, sprint, task, or bug name.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
             <NotificationBell />
+            <ThemeToggle />
             <div className="flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
               <Icons.User />
               <span className="font-medium text-slate-700">{user?.name}</span>
@@ -903,7 +1167,7 @@ export default function QADashboard() {
           </div>
         </header>
 
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
           {error && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-xs mb-4">
               <Icons.Alert />
@@ -916,13 +1180,13 @@ export default function QADashboard() {
 
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
 
-          {activeTab === "dashboard" && (
+            {activeTab === "dashboard" && (
             <div
-              className="space-y-4 max-w-6xl"
+              className="mx-auto w-full max-w-[1600px] space-y-4"
               style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
             >
               {/* ── Metric cards ──────────────────────────────────────────────── */}
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   {
                     label: "Assigned Projects",
@@ -930,6 +1194,7 @@ export default function QADashboard() {
                     sub: "overall projects",
                     Icon: Icons.Folder,
                     dark: true,
+                    loading: projectsLoading,
                   },
                   {
                     label: "Total Bugs",
@@ -937,12 +1202,14 @@ export default function QADashboard() {
                     sub: "reported bugs",
                     Icon: Icons.Bug,
                     warn: counts.open > 0,
+                    loading,
                   },
                   {
                     label: "Total Tasks",
                     value: taskCounts.total,
                     sub: "assigned tasks",
                     Icon: Icons.Tasks,
+                    loading: taskLoading,
                   },
                   {
                     label: "Open Issues",
@@ -950,6 +1217,7 @@ export default function QADashboard() {
                     sub: "need attention",
                     Icon: Icons.Alert,
                     warn: counts.open + counts.progress > 0,
+                    loading,
                   },
                 ].map((card) => (
                   <div
@@ -977,12 +1245,16 @@ export default function QADashboard() {
                     <p
                       className={`text-3xl font-bold ${card.dark ? "text-white" : card.warn ? "text-red-600" : "text-slate-900"}`}
                     >
-                      {card.value}
+                      {card.loading ? (
+                        <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                      ) : (
+                        card.value
+                      )}
                     </p>
                     <p
                       className={`text-[11px] mt-0.5 ${card.dark ? "text-slate-400" : "text-slate-400"}`}
                     >
-                      {card.sub}
+                      {card.loading ? "Loading..." : card.sub}
                     </p>
                   </div>
                 ))}
@@ -1480,16 +1752,16 @@ export default function QADashboard() {
           )}
           {/* Bug Report Tab */}
           <KeepAliveTab active={activeTab === "bugs"}>
-            <BugReportPage />
+            <BugReportPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
           {/* Sprint */}
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectPage onRefresh={() => {}} />
+            <ProjectPage onRefresh={() => {}} searchRequest={pageSearchRequest} />
           </KeepAliveTab>
 
           {/* Sprint */}
           <KeepAliveTab active={activeTab === "sprints"}>
-            <SprintPage />
+            <SprintPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
 
           {/* ── MY TASKS TAB ───────────────────────────────────────────────── */}

@@ -14,7 +14,13 @@ function Field({ label, required, children }) {
   );
 }
 
-export default function QaAssignModal({ isOpen, onClose, task, onAssigned }) {
+export default function QaAssignModal({
+  isOpen,
+  onClose,
+  task,
+  onAssigned,
+  suppressNotify = false,
+}) {
   const [qaTesters, setQaTesters] = useState([]);
   const [loading, setLoading] = useState(false);
   const [qaTesterId, setQaTesterId] = useState("");
@@ -97,9 +103,11 @@ export default function QaAssignModal({ isOpen, onClose, task, onAssigned }) {
 
     try {
       setLoading(true);
-      const res = await API.post(`/tasks/${task._id}/qa-assign`, {
-        qaTesterId,
-      });
+      const res = await API.post(
+        `/tasks/${task._id}/qa-assign`,
+        { qaTesterId },
+        suppressNotify ? { suppressNotify: true } : {},
+      );
 
       const updated = res?.data?.data || res?.data;
       onAssigned?.(updated);

@@ -39,6 +39,18 @@ const projectSchema = new mongoose.Schema(
       },
     ],
 
+    attachments: [
+      {
+        fileName: { type: String },
+        storedName: { type: String },
+        fileMime: { type: String },
+        fileSize: { type: Number },
+        fileUrl: { type: String },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
+
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -46,5 +58,6 @@ const projectSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
 
 export default mongoose.model("Project", projectSchema);

@@ -316,7 +316,7 @@ export function BugDetailModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
@@ -324,12 +324,12 @@ export function BugDetailModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="relative flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[90vh]">
         {/* Severity color strip */}
         <div className={`h-1 w-full ${sev.bar} shrink-0`} />
 
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 shrink-0">
+        <div className="shrink-0 border-b border-slate-100 bg-gradient-to-r from-white to-slate-50 px-4 py-4 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-1.5">
@@ -370,8 +370,8 @@ export function BugDetailModal({
         </div>
 
         {/* Tabs */}
-        <div className="px-5 pt-3 pb-0 border-b border-slate-100 shrink-0">
-          <div className="flex gap-1">
+        <div className="shrink-0 overflow-x-auto border-b border-slate-100 px-4 pb-0 pt-3 sm:px-6">
+          <div className="flex min-w-max gap-1">
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -392,7 +392,7 @@ export function BugDetailModal({
         <div className="flex-1 overflow-y-auto">
           {/* ── DETAILS TAB ── */}
           {activeTab === "details" && (
-            <div className="p-5 space-y-4">
+            <div className="space-y-5 p-4 sm:p-6">
               {/* Description */}
               <div>
                 <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
@@ -410,7 +410,7 @@ export function BugDetailModal({
               </div>
 
               {/* Detail grid */}
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <DetailTile label="Reporter">
                   <div className="flex items-center gap-2">
                     <div className="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-[9px] font-bold text-white shrink-0">
@@ -471,7 +471,7 @@ export function BugDetailModal({
 
           {/* ── ATTACHMENTS TAB ── */}
           {activeTab === "attachments" && (
-            <div className="p-5">
+            <div className="p-4 sm:p-6">
               {hasAttachments ? (
                 <div className="space-y-2.5">
                   {bug.attachments.map((att, idx) => {
@@ -575,7 +575,7 @@ export function BugDetailModal({
 
           {/* ── EDIT TAB ── */}
           {activeTab === "edit" && canEdit && (
-            <div className="p-5 space-y-4">
+            <div className="space-y-4 p-4 sm:p-6">
               <div>
                 <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                   Title
@@ -608,7 +608,7 @@ export function BugDetailModal({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                     Severity
@@ -681,7 +681,7 @@ export function BugDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 shrink-0 flex items-center justify-between gap-2">
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="text-[10px] font-mono text-slate-400 truncate"></span>
           <div className="flex items-center gap-2">
             {canDelete && (

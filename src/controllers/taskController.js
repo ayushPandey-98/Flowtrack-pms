@@ -3,6 +3,8 @@ import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
 import mongoose from "mongoose";
+export { searchTasksGlobal, getTaskSummary } from "./task/taskSearchController.js";
+
 
 const matchesSearchQuery = (task, query) => {
   const q = query.trim();
@@ -175,8 +177,15 @@ const paginateTasks = (tasks, page, limit) => {
     pagination: { page, limit, pages, total },
   };
 };
-
 // ================= CREATE TASK =================
+const emitTaskRealtime = (payload) => {
+  try {
+    global.io?.emit("task:changed", payload);
+  } catch {
+    // no-op
+  }
+};
+
 export const createTask = async (req, res) => {
   try {
     if (
@@ -328,6 +337,14 @@ export const createTask = async (req, res) => {
       },
     });
 
+    emitTaskRealtime({
+      action: "created",
+      taskId: task._id,
+      projectId: task.projectId?._id || task.projectId,
+      occurredAt: Date.now(),
+      performedBy: req.user.id,
+    });
+
     res.status(201).json({
       message: "Task created successfully",
       data: task,
@@ -337,202 +354,6 @@ export const createTask = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
-// ================= GLOBAL TASK SEARCH =================
-export const searchTasksGlobal = async (req, res) => {
-  try {
-    const { q } = req.query;
-    const filter = await buildAccessibleTaskFilter(req);
-    const { page, limit, skip } = parsePaginationParams(req);
-
-    let tasks = await Task.find({
-      ...filter,
-      ...getCreatedAtRangeMatch(
-        req.query.createdAtRange || req.query.filterCreated,
-      ),
-      ...buildOverdueMatch(req.query.overdue),
-    })
-      .populate("assignees", "name email role")
-      .populate("projectId", "name")
-      .populate("createdBy", "name email")
-      .sort({ createdAt: -1 });
-
-    tasks = filterTasksBySearch(tasks, q);
-    // overdue + createdAtRange are now applied in the DB query above
-    // (kept this comment to avoid UI regressions)
-    const paged = paginateTasks(tasks, page, limit);
-
-    res.json({
-      success: true,
-      data: paged.tasks,
-      pagination: paged.pagination,
-    });
-  } catch (error) {
-    console.error("GLOBAL TASK SEARCH ERROR:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-};
-
-// ================= TASK SUMMARY =================
-export const getTaskSummary = async (req, res) => {
-  try {
-    const { q, status, priority, projectId } = req.query;
-
-    // Base RBAC filter (project/assignee access)
-    const filter = await buildAccessibleTaskFilter(req);
-
-    if (status && status !== "ALL") filter.status = status;
-    if (priority && priority !== "ALL") filter.priority = priority;
-    if (projectId) filter.projectId = projectId;
-
-    if (
-      typeof filter.projectId === "string" &&
-      mongoose.Types.ObjectId.isValid(filter.projectId)
-    ) {
-      filter.projectId = new mongoose.Types.ObjectId(filter.projectId);
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const pipeline = [];
-
-    // RBAC + optional filters
-    pipeline.push({ $match: filter });
-
-    // Optional search (q) using aggregation + lookups
-    if (q?.trim()) {
-      const regex = new RegExp(q.trim(), "i");
-
-      pipeline.push(
-        {
-          $lookup: {
-            from: "users",
-            localField: "assignees",
-            foreignField: "_id",
-            as: "assigneesDocs",
-          },
-        },
-        {
-          $lookup: {
-            from: "projects",
-            localField: "projectId",
-            foreignField: "_id",
-            as: "projectDocs",
-          },
-        },
-        {
-          $lookup: {
-            from: "users",
-            localField: "createdBy",
-            foreignField: "_id",
-            as: "createdByDocs",
-          },
-        },
-        {
-          $match: {
-            $or: [
-              { title: { $regex: regex } },
-              { description: { $regex: regex } },
-              { "projectDocs.name": { $regex: regex } },
-              { "createdByDocs.name": { $regex: regex } },
-              { "createdByDocs.email": { $regex: regex } },
-              {
-                $expr: {
-                  $gt: [
-                    {
-                      $size: {
-                        $filter: {
-                          input: "$assigneesDocs",
-                          as: "a",
-                          cond: {
-                            $or: [
-                              {
-                                $regexMatch: {
-                                  input: "$$a.name",
-                                  regex: regex,
-                                },
-                              },
-                              {
-                                $regexMatch: {
-                                  input: "$$a.email",
-                                  regex: regex,
-                                },
-                              },
-                            ],
-                          },
-                        },
-                      },
-                    },
-                    0,
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      );
-    }
-
-    // Aggregate counts in DB
-    pipeline.push({
-      $group: {
-        _id: null,
-        total: { $sum: 1 },
-        todo: {
-          $sum: { $cond: [{ $eq: ["$status", "TODO"] }, 1, 0] },
-        },
-        progress: {
-          $sum: {
-            $cond: [{ $eq: ["$status", "IN_PROGRESS"] }, 1, 0],
-          },
-        },
-        qaTesting: {
-          $sum: {
-            $cond: [{ $eq: ["$status", "QA_TESTING"] }, 1, 0],
-          },
-        },
-        done: {
-          $sum: { $cond: [{ $eq: ["$status", "DONE"] }, 1, 0] },
-        },
-        overdue: {
-          $sum: {
-            $cond: [
-              {
-                $and: [
-                  { $ne: ["$dueDate", null] },
-                  { $ne: ["$status", "DONE"] },
-                  { $lt: ["$dueDate", today] },
-                ],
-              },
-              1,
-              0,
-            ],
-          },
-        },
-      },
-    });
-
-    const result = await Task.aggregate(pipeline);
-    const summary = result?.[0] || {
-      total: 0,
-      todo: 0,
-      progress: 0,
-      qaTesting: 0,
-      done: 0,
-      overdue: 0,
-    };
-
-    res.json({
-      success: true,
-      data: summary,
-    });
-  } catch (error) {
-    console.error("TASK SUMMARY ERROR:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-};
-
 // ================= GET ALL TASKS =================
 export const getTasks = async (req, res) => {
   try {
@@ -555,13 +376,7 @@ export const getTasks = async (req, res) => {
       pagination = paged.pagination;
     } else {
       const total = await Task.countDocuments(filter);
-      // tasks = await Task.find(filter)
-      //   .populate("assignees", "name email role")
-      //   .populate("projectId", "name")
-      //   .populate("createdBy", "name email")
-      //   .sort({ createdAt: -1 })
-      //   .skip(skip)
-      //   .limit(limit);
+     
       let query = Task.find(filter)
         .populate("assignees", "name email role")
         .populate("projectId", "name")
@@ -596,7 +411,6 @@ export const getTasks = async (req, res) => {
     });
   }
 };
-
 // ================= GET TASK BY ID =================
 export const getTaskById = async (req, res) => {
   try {
@@ -641,7 +455,6 @@ export const getTaskById = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
 // ================= UPDATE TASK =================
 export const updateTask = async (req, res) => {
   try {
@@ -884,6 +697,15 @@ export const updateTask = async (req, res) => {
       console.warn("Update notification failed:", notifError.message);
     }
 
+    emitTaskRealtime({
+      action: "updated",
+      taskId: task._id,
+      projectId: task.projectId?._id || task.projectId,
+      occurredAt: Date.now(),
+      performedBy: req.user.id,
+      newStatus: req.body?.status,
+    });
+
     res.json({
       message: "Task updated successfully",
       data: task,
@@ -893,7 +715,80 @@ export const updateTask = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+// ================= DELETE TASK =================
+export const deleteTask = async (req, res) => {
+  try {
+    const { id } = req.params;
 
+    const task = await Task.findById(id);
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found",
+      });
+    }
+
+    const isCreator = task.createdBy?.toString() === req.user.id;
+
+    if (req.user.role !== "ADMIN" && req.user.role !== "PM" && !isCreator) {
+      return res.status(403).json({
+        message: "Access denied: Only ADMIN, PM or creator can delete",
+      });
+    }
+
+    // 🔔 NOTIFY before delete: PM/ADMIN + assignees + project team
+    await task.populate([
+      { path: "assignees", select: "_id" },
+      { path: "projectId", select: "name projectLead createdBy teamMembers" },
+    ]);
+
+    const project = await Project.findById(task.projectId).select(
+      "name projectLead createdBy teamMembers",
+    );
+
+    const targetUserIds = new Set();
+
+    // Assignees
+    task.assignees.forEach((a) => targetUserIds.add(a._id));
+
+    // PM/ADMIN + project lead/creator/team
+    if (project.projectLead) targetUserIds.add(project.projectLead);
+    targetUserIds.add(project.createdBy);
+    project.teamMembers.forEach((m) => targetUserIds.add(m._id));
+
+    const { default: createNotification } =
+      await import("../utils/createNotification.js");
+    await createNotification({
+      title: `Task Deleted: ${task.title}`,
+      message: `${req.user.name} deleted task "${task.title}" from project "${project.name}"`,
+      type: "taskDeleted",
+      activityType: "delete",
+      targetUserIds: Array.from(targetUserIds).filter(Boolean),
+      taskId: task._id,
+      projectId: project._id,
+      performedBy: req.user.id,
+      metadata: { deletedBy: req.user.name },
+    });
+
+    emitTaskRealtime({
+      action: "deleted",
+      taskId: task._id,
+      projectId: task.projectId?._id || task.projectId,
+      occurredAt: Date.now(),
+      performedBy: req.user.id,
+    });
+
+    await Task.findByIdAndDelete(id);
+
+    res.json({
+      message: "Task deleted successfully",
+    });
+
+  } catch (error) {
+    console.error("TASK DELETE ERROR:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+};
 // ================= ADD COMMENT =================
 export const addComment = async (req, res) => {
   try {
@@ -965,451 +860,6 @@ export const addComment = async (req, res) => {
   }
 };
 
-// ================= IMPORT TASKS =================
-export const importTasks = async (req, res) => {
-  try {
-    if (req.user.role !== "ADMIN" && req.user.role !== "PM") {
-      return res.status(403).json({
-        message: "Access denied: Only Admin and PM can import tasks",
-      });
-    }
-
-    const { projectId, tasks: taskRows, defaultAssigneeId } = req.body;
-
-    if (!projectId) {
-      return res.status(400).json({ message: "Project ID is required" });
-    }
-
-    if (!Array.isArray(taskRows) || taskRows.length === 0) {
-      return res.status(400).json({ message: "No task rows provided" });
-    }
-
-    const project = await Project.findById(projectId);
-    if (!project) {
-      return res.status(404).json({ message: "Project not found" });
-    }
-
-    // Collect all assignee names and emails from rows for batch lookup
-    const allIdentifiers = new Set();
-    taskRows.forEach((row) => {
-      if (row.assignees) {
-        row.assignees
-          .split(",")
-          .map((e) => e.trim())
-          .filter(Boolean)
-          .forEach((e) => allIdentifiers.add(e));
-      }
-    });
-
-    const identifierToUser = new Map();
-    if (allIdentifiers.size > 0) {
-      // Try to match by name OR email
-      const allUsers = await User.find({}).select("_id email name role");
-
-      for (const identifier of allIdentifiers) {
-        const identifierLower = identifier.toLowerCase();
-
-        // Try exact name match first (case-insensitive)
-        let matchedUser = allUsers.find(
-          (u) => u.name && u.name.toLowerCase() === identifierLower,
-        );
-
-        // If not found by name, try email match
-        if (!matchedUser) {
-          matchedUser = allUsers.find(
-            (u) => u.email && u.email.toLowerCase() === identifierLower,
-          );
-        }
-
-        if (matchedUser) {
-          identifierToUser.set(identifier, matchedUser);
-        }
-      }
-    }
-
-    // Validate default assignee if provided
-    let defaultUser = null;
-    if (defaultAssigneeId) {
-      defaultUser = await User.findById(defaultAssigneeId).select(
-        "_id email name role",
-      );
-    }
-
-    const results = [];
-    const createdTasks = [];
-
-    const { default: createNotification } =
-      await import("../utils/createNotification.js");
-    const { getNotificationTargets } =
-      await import("../utils/notificationTargets.js");
-
-    const parseImportDate = (value) => {
-      // Accept:
-      // - Date objects
-      // - YYYY-MM-DD strings
-      // - Excel serial date numbers (and also numeric strings)
-      // - Other date strings parsable by JS Date
-      if (value === null || value === undefined || value === "") return null;
-
-      if (value instanceof Date) {
-        const d = new Date(value);
-        return isNaN(d.getTime()) ? null : d;
-      }
-
-      if (typeof value === "number") {
-        const d = new Date(Math.round((value - 25569) * 86400 * 1000));
-        return isNaN(d.getTime()) ? null : d;
-      }
-
-      const str = String(value).trim();
-      if (!str) return null;
-
-      // Excel serial sometimes comes as string
-      if (/^\d+(\.\d+)?$/.test(str)) {
-        const num = Number(str);
-        const d = new Date(Math.round((num - 25569) * 86400 * 1000));
-        return isNaN(d.getTime()) ? null : d;
-      }
-
-      // YYYY-MM-DD (avoid timezone parsing quirks by appending midnight UTC)
-      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-        const d = new Date(str + "T00:00:00.000Z");
-        return isNaN(d.getTime()) ? null : d;
-      }
-
-      const d = new Date(str);
-      return isNaN(d.getTime()) ? null : d;
-    };
-
-    const projectStart = project?.startDate
-      ? parseImportDate(project.startDate)
-      : null;
-
-    for (let i = 0; i < taskRows.length; i++) {
-      const row = taskRows[i];
-      const rowNum = i + 1;
-      const errors = [];
-
-      if (!row.title || !row.title.trim()) {
-        errors.push("Title is required");
-      }
-      if (!row.dueDate) {
-        errors.push("DueDate is required");
-      }
-
-      // Validate start date format and relationships
-      let startDateObj = null;
-      if (row.startDate) {
-        startDateObj = parseImportDate(row.startDate);
-        if (!startDateObj) {
-          errors.push("Invalid StartDate format. Use YYYY-MM-DD");
-        } else if (projectStart && startDateObj < projectStart) {
-          errors.push(
-            `StartDate cannot be before project start date (${projectStart.toLocaleDateString()})`,
-          );
-        }
-      }
-
-      let dueDateObj = null;
-      if (row.dueDate) {
-        dueDateObj = parseImportDate(row.dueDate);
-        if (!dueDateObj) {
-          errors.push("Invalid DueDate format. Use YYYY-MM-DD");
-        } else if (startDateObj && dueDateObj < startDateObj) {
-          errors.push("DueDate must be on or after StartDate");
-        }
-      }
-
-      let createdDateObj = null;
-      if (row.createdDate) {
-        createdDateObj = parseImportDate(row.createdDate);
-        if (!createdDateObj) {
-          errors.push("Invalid Created Date format. Use YYYY-MM-DD");
-        }
-      }
-
-      // Resolve assignees (skip missing users, allow empty list)
-      const assigneeIds = [];
-      if (row.assignees) {
-        const identifiers = row.assignees
-          .split(",")
-          .map((e) => e.trim())
-          .filter(Boolean);
-
-        for (const identifier of identifiers) {
-          const u = identifierToUser.get(identifier);
-          if (u && u.role !== "ADMIN" && u.role !== "PM") {
-            assigneeIds.push(u._id.toString());
-          }
-        }
-      }
-
-      // Deduplicate assignees
-      const uniqueAssigneeIds = [...new Set(assigneeIds)];
-
-      // Fallback to default assignee if provided and valid
-      let finalAssignees = uniqueAssigneeIds;
-      if (
-        finalAssignees.length === 0 &&
-        defaultUser &&
-        defaultUser.role !== "ADMIN" &&
-        defaultUser.role !== "PM"
-      ) {
-        finalAssignees = [defaultUser._id.toString()];
-      }
-
-      // Validate priority
-      const priority = ["Low", "Medium", "High"].includes(row.priority)
-        ? row.priority
-        : "Medium";
-
-      // Validate status
-      const status = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"].includes(
-        row.status,
-      )
-        ? row.status
-        : "TODO";
-
-      if (errors.length > 0) {
-        console.log(`Row ${rowNum}: Validation errors:`, errors);
-        results.push({
-          row: rowNum,
-          title: row.title || "",
-          status: "error",
-          errors,
-        });
-        continue;
-      }
-
-      try {
-        const task = await Task.create({
-          title: row.title.trim(),
-          description: (row.description || "").trim(),
-          projectId,
-          assignees: finalAssignees,
-          createdBy: req.user.id,
-          priority,
-          startDate: startDateObj,
-          dueDate: dueDateObj,
-          status,
-          assignedAt: new Date(),
-          ...(createdDateObj ? { createdAt: createdDateObj } : {}),
-        });
-
-        await task.populate([
-          { path: "assignees", select: "name email role _id" },
-          { path: "projectId", select: "name" },
-          { path: "createdBy", select: "name email" },
-        ]);
-
-        // Notification
-        try {
-          const targetUserIds = await getNotificationTargets(
-            projectId,
-            task._id,
-            "taskCreated",
-          );
-
-          await createNotification({
-            title: `New Task Created: ${task.title}`,
-            message: `${req.user.name} created "${task.title}" in "${project.name}" via import`,
-            type: "taskCreated",
-            activityType: "create",
-            targetUserIds,
-            taskId: task._id,
-            projectId,
-            performedBy: req.user.id,
-            metadata: {
-              priority: task.priority,
-              dueDate: task.dueDate,
-              status: task.status,
-              source: "excel_import",
-            },
-          });
-        } catch (notifErr) {
-          console.warn("Import notification failed:", notifErr.message);
-        }
-
-        createdTasks.push(task);
-        results.push({
-          row: rowNum,
-          title: task.title,
-          status: "success",
-          taskId: task._id,
-        });
-      } catch (createErr) {
-        results.push({
-          row: rowNum,
-          title: row.title || "",
-          status: "error",
-          errors: [createErr.message || "Failed to create task"],
-        });
-      }
-    }
-
-    res.status(201).json({
-      message: `Import complete: ${createdTasks.length} of ${taskRows.length} tasks created`,
-      successCount: createdTasks.length,
-      errorCount: taskRows.length - createdTasks.length,
-      results,
-      data: createdTasks,
-    });
-  } catch (error) {
-    console.error("TASK IMPORT ERROR:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-};
-
-// ================= EXPORT TASKS (EXCEL) =================
-export const exportTasksExcel = async (req, res) => {
-  try {
-    const { q, status, priority, projectId } = req.query;
-
-    // RBAC filter (same rules as UI list)
-    const filter = await buildAccessibleTaskFilter(req);
-
-    if (status && status !== "ALL") filter.status = status;
-    if (priority && priority !== "ALL") filter.priority = priority;
-    if (projectId) filter.projectId = projectId;
-
-    let tasks = await Task.find(filter)
-      .populate("assignees", "name email role")
-      .populate("projectId", "name")
-      .populate("createdBy", "name email")
-      .sort({ createdAt: -1 });
-
-    if (q?.trim()) {
-      tasks = tasks.filter((task) => matchesSearchQuery(task, q));
-    }
-
-    const rows = tasks.map((task) => {
-      const assigneeNames = (task.assignees || [])
-        .map((a) => a.name)
-        .filter(Boolean);
-      const projectName = task.projectId?.name || "";
-      const created = task.createdAt
-        ? new Date(task.createdAt).toLocaleDateString("en-US")
-        : "";
-      const due = task.dueDate
-        ? new Date(task.dueDate).toLocaleDateString("en-US")
-        : "";
-
-      return {
-        Task: task.title || "",
-        Project: projectName,
-        Assignee: assigneeNames.length
-          ? assigneeNames.join(", ")
-          : "Unassigned",
-        Priority: task.priority || "",
-        Created: created,
-        Due: due,
-        Status:
-          task.status === "IN_PROGRESS"
-            ? "In Progress"
-            : task.status === "QA_TESTING"
-              ? "QA Testing"
-              : task.status === "DONE"
-                ? "Done"
-                : "Todo",
-      };
-    });
-
-    const xlsx = await loadXlsx();
-    if (!xlsx) {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Excel export failed: missing dependency 'xlsx' on server. Redeploy after installing backend dependencies.",
-      });
-    }
-
-    const worksheet = xlsx.utils.json_to_sheet(rows);
-    const workbook = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(workbook, worksheet, "Tasks");
-
-    const file = xlsx.write(workbook, { bookType: "xlsx", type: "buffer" });
-
-    res.setHeader(
-      "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    );
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename=tasks_export_${new Date().toISOString().slice(0, 10)}.xlsx`,
-    );
-
-    res.status(200).send(file);
-  } catch (error) {
-    console.error("TASK EXPORT ERROR:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-};
-
-// ================= DELETE TASK =================
-export const deleteTask = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const task = await Task.findById(id);
-
-    if (!task) {
-      return res.status(404).json({
-        message: "Task not found",
-      });
-    }
-
-    const isCreator = task.createdBy?.toString() === req.user.id;
-
-    if (req.user.role !== "ADMIN" && req.user.role !== "PM" && !isCreator) {
-      return res.status(403).json({
-        message: "Access denied: Only ADMIN, PM or creator can delete",
-      });
-    }
-
-    // 🔔 NOTIFY before delete: PM/ADMIN + assignees + project team
-    await task.populate([
-      { path: "assignees", select: "_id" },
-      { path: "projectId", select: "name projectLead createdBy teamMembers" },
-    ]);
-
-    const project = await Project.findById(task.projectId).select(
-      "name projectLead createdBy teamMembers",
-    );
-
-    const targetUserIds = new Set();
-
-    // Assignees
-    task.assignees.forEach((a) => targetUserIds.add(a._id));
-
-    // PM/ADMIN + project lead/creator/team
-    if (project.projectLead) targetUserIds.add(project.projectLead);
-    targetUserIds.add(project.createdBy);
-    project.teamMembers.forEach((m) => targetUserIds.add(m._id));
-
-    const { default: createNotification } =
-      await import("../utils/createNotification.js");
-    await createNotification({
-      title: `Task Deleted: ${task.title}`,
-      message: `${req.user.name} deleted task "${task.title}" from project "${project.name}"`,
-      type: "taskDeleted",
-      activityType: "delete",
-      targetUserIds: Array.from(targetUserIds).filter(Boolean),
-      taskId: task._id,
-      projectId: project._id,
-      performedBy: req.user.id,
-      metadata: { deletedBy: req.user.name },
-    });
-
-    await Task.findByIdAndDelete(id);
-
-    res.json({
-      message: "Task deleted successfully",
-    });
-  } catch (error) {
-    console.error("TASK DELETE ERROR:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-};
 export const qaAssignTester = async (req, res) => {
   try {
     const { id } = req.params;
@@ -1466,12 +916,6 @@ export const qaAssignTester = async (req, res) => {
         .json({ message: "QA tester must be in the project team" });
     }
 
-    // Role gate: route middleware allows ADMIN/PM/DEVELOPER.
-    // For QA assignment/move:
-    // - ADMIN/PM: allowed
-    // - DEVELOPER: allowed (fix): do not require assignee/creator
-    //   (QA tester must still be valid QA and in project team)
-    // - Other roles: only allowed if assignee/creator
     const requesterIsAssignee = (task.assignees || []).some(
       (a) => (a?._id || a)?.toString() === req.user.id.toString(),
     );
@@ -1581,13 +1025,21 @@ export const qaAssignTester = async (req, res) => {
       console.warn("QA assign notifications failed:", notifErr.message);
     }
 
+    emitTaskRealtime({
+      action: "status",
+      taskId: updated?._id || id,
+      projectId: updated?.projectId?._id,
+      occurredAt: Date.now(),
+      performedBy: req.user.id,
+      newStatus: "QA_TESTING",
+    });
+
     return res.json({ message: "QA assignment saved", data: updated });
   } catch (error) {
     console.error("QA ASSIGN ERROR:", error.message);
     res.status(500).json({ error: error.message });
   }
 };
-
 // GET - QA dashboard tasks (QA users only)
 export const getQaTasks = async (req, res) => {
   try {
@@ -1612,7 +1064,6 @@ export const getQaTasks = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
 const loadXlsx = async () => {
   try {
     const mod = await import("xlsx");
