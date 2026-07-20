@@ -191,6 +191,7 @@ export default function AdminDashboard() {
   const [clientResumeProject, setClientResumeProject] = useState(null);
   const [projectCreateRequest, setProjectCreateRequest] = useState(null);
   const [projectOpenRequest, setProjectOpenRequest] = useState(null);
+  const [employeeReportRequest, setEmployeeReportRequest] = useState(null);
   const [stats, setStats] = useState({
     projects: [],
     employees: [],
@@ -605,6 +606,23 @@ export default function AdminDashboard() {
         priority: startsWithQuery(item.name) ? 0 : 1,
       }));
 
+    const employeeReports = (stats.employees || [])
+      .filter(
+        (item) =>
+          ["DEVELOPER", "QA", "EMPLOYEE"].includes(item.role) &&
+          matches([item.name, item.email, item.role, "employee report"]),
+      )
+      .map((item) => ({
+        key: "employee-report-" + (item._id || item.id),
+        id: item._id || item.id,
+        type: "employeeReport",
+        tab: "reports",
+        title: `${item.name || "Unnamed employee"} Report`,
+        subtitle: [item.email, "Employee performance report"]
+          .filter(Boolean)
+          .join(" · "),
+        priority: startsWithQuery(item.name) ? 0 : 1,
+      }));
     const projects = (stats.projects || [])
       .filter((item) => matches([item.name, item.description]))
       .map((item) => ({
@@ -676,7 +694,14 @@ export default function AdminDashboard() {
         priority: startsWithQuery(item.title) ? 0 : 1,
       }));
 
-    return [...users, ...clientGroups, ...projects, ...sprints, ...bugs]
+    return [
+      ...users,
+      ...employeeReports,
+      ...clientGroups,
+      ...projects,
+      ...sprints,
+      ...bugs,
+    ]
       .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title))
       .slice(0, 12);
   }, [
@@ -689,6 +714,12 @@ export default function AdminDashboard() {
   ]);
 
   const openGlobalSearchResult = (result) => {
+    if (result.type === "employeeReport") {
+      setEmployeeReportRequest({
+        employeeId: result.id,
+        requestId: Date.now(),
+      });
+    }
     setPageSearchRequest({
       type: result.type,
       id: result.id,
@@ -906,7 +937,7 @@ export default function AdminDashboard() {
                 }
                 if (event.key === "Escape") setGlobalSearchFocused(false);
               }}
-              placeholder="Search users, accounts, projects, sprints, bugs..."
+              placeholder="Search users, accounts , projects, employee reports , sprints , bugs..."
               aria-label="Search users, accounts, projects, sprints, and bug reports"
               className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100"
             />
@@ -949,7 +980,9 @@ export default function AdminDashboard() {
                         className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                          {result.type === "user" && <Icons.Employees />}
+                          {["user", "employeeReport"].includes(result.type) && (
+                            <Icons.Employees />
+                          )}
                           {result.type === "project" && <Icons.Projects />}
                           {result.type === "clientGroup" && <Icons.Folder />}
                           {result.type === "sprint" && <Icons.Sprints />}
@@ -967,7 +1000,9 @@ export default function AdminDashboard() {
                         <span className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
                           {result.type === "clientGroup"
                             ? "account"
-                            : result.type}
+                            : result.type === "employeeReport"
+                              ? "report"
+                              : result.type}
                         </span>
                       </button>
                     ))}
@@ -2139,6 +2174,7 @@ export default function AdminDashboard() {
               projects={stats.projects}
               tasks={stats.tasks}
               bugs={stats.bugs}
+              employeeReportRequest={employeeReportRequest}
             />
           </KeepAliveTab>
 

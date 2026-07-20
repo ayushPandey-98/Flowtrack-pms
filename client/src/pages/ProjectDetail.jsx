@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { isTaskOverdue } from "../utils/taskDates";
 import { API, projectAPI, getTask, addTaskComment } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
@@ -603,7 +604,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
   };
 
   // ── Sprint Create Modal UI ─────────────────────────────────────────────
-  const SprintCreateModal = () => {
+  const renderSprintCreateModal = () => {
     if (!sprintCreateModalOpen) return null;
 
     const projectMinDateStr = project?.startDate
@@ -696,10 +697,10 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 value={sprintCreateForm.name}
                 autoFocus
                 onChange={(e) =>
-                  setSprintCreateForm({
-                    ...sprintCreateForm,
+                  setSprintCreateForm((current) => ({
+                    ...current,
                     name: e.target.value,
-                  })
+                  }))
                 }
                 placeholder="e.g. Sprint 1 – Authentication"
                 className={inputCls}
@@ -732,10 +733,10 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   min={projectMinDateStr}
                   value={sprintCreateForm.startDate}
                   onChange={(e) =>
-                    setSprintCreateForm({
-                      ...sprintCreateForm,
+                    setSprintCreateForm((current) => ({
+                      ...current,
                       startDate: e.target.value,
-                    })
+                    }))
                   }
                   className={inputCls}
                 />
@@ -754,10 +755,10 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   min={sprintCreateForm.startDate}
                   value={sprintCreateForm.endDate}
                   onChange={(e) =>
-                    setSprintCreateForm({
-                      ...sprintCreateForm,
+                    setSprintCreateForm((current) => ({
+                      ...current,
                       endDate: e.target.value,
-                    })
+                    }))
                   }
                   className={inputCls}
                 />
@@ -777,10 +778,10 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 rows="3"
                 value={sprintCreateForm.goal}
                 onChange={(e) =>
-                  setSprintCreateForm({
-                    ...sprintCreateForm,
+                  setSprintCreateForm((current) => ({
+                    ...current,
                     goal: e.target.value,
-                  })
+                  }))
                 }
                 placeholder="What does this sprint aim to achieve?"
                 className={`${inputCls} resize-none min-h-[80px]`}
@@ -1489,7 +1490,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
       </div>
 
       {/* ── Content ─────────────────────────────────────────────────────── */}
-      <SprintCreateModal />
+      {renderSprintCreateModal()}
       <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-3">
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
         {activeTab === "tasks" && (
@@ -1544,7 +1545,8 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     icon: <Icons.Clock />,
                     bg: "bg-amber-50",
                     fg: "text-amber-800",
-                  },                  {
+                  },
+                  {
                     label: "QA Testing",
                     value: qaTesting,
                     icon: <Icons.Bug />,
@@ -2224,7 +2226,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   }).length;
 
                   return (
-                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-4 gap-3">
                       {[
                         {
                           label: "Total",
@@ -2950,9 +2952,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
                                 <p
                                   className={`mt-1 text-xs font-medium ${
-                                    task.dueDate &&
-                                    new Date(task.dueDate) < new Date() &&
-                                    task.status !== "DONE"
+                                    isTaskOverdue(task)
                                       ? "text-red-500"
                                       : "text-slate-700"
                                   }`}
@@ -3435,9 +3435,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
             </div>
 
             {/* Overdue Alert */}
-            {tasks.filter(
-              (t) => new Date(t.dueDate) < today && t.status !== "DONE",
-            ).length > 0 && (
+            {tasks.filter((t) => isTaskOverdue(t)).length > 0 && (
               <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-600">
                   <Icons.Alert />
@@ -3449,13 +3447,8 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   </p>
 
                   <p className="text-xs text-red-600">
-                    {
-                      tasks.filter(
-                        (t) =>
-                          new Date(t.dueDate) < today && t.status !== "DONE",
-                      ).length
-                    }{" "}
-                    task(s) are pending beyond due date.
+                    {tasks.filter((t) => isTaskOverdue(t)).length} task(s) are
+                    pending beyond due date.
                   </p>
                 </div>
 
@@ -3505,6 +3498,25 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                       Update project details, timeline and leadership
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveProject}
+                    disabled={saving || !projectForm.name?.trim()}
+                    className="ml-auto inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-slate-800 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98] sm:px-4 sm:text-sm"
+                  >
+                    {saving ? (
+                      <>
+                        <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                        <span className="hidden sm:inline">Saving…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Icons.Save />
+                        <span className="hidden sm:inline">Update Project</span>
+                        <span className="sm:hidden">Save</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 {/* Form body */}

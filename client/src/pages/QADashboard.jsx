@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { isTaskOverdue } from "../utils/taskDates";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "../components/NotificationBell";
@@ -691,10 +692,7 @@ export default function QADashboard() {
 
     overdue: tasks.filter((t) => {
       if (!t.dueDate) return false;
-
-      const dueDate = new Date(t.dueDate);
-
-      return dueDate < new Date() && normalizeStatus(t.status) !== "DONE";
+      return isTaskOverdue({ ...t, status: normalizeStatus(t.status) });
     }).length,
   };
 
@@ -1791,7 +1789,7 @@ export default function QADashboard() {
                 </div>
               </div>
               {/* Summary Cards */}
-              <div className="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              <div className="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-6 xl:grid-cols-6">
                 {[
                   {
                     label: "Total",
@@ -2097,16 +2095,7 @@ export default function QADashboard() {
                           );
 
                           return paginatedTasks.map((task) => {
-                            const today = new Date();
-
-                            today.setHours(0, 0, 0, 0);
-
-                            const dueDate = new Date(task.dueDate);
-
-                            dueDate.setHours(0, 0, 0, 0);
-
-                            const isOverdue =
-                              dueDate < today && task.status !== "DONE";
+                            const isOverdue = isTaskOverdue(task);
 
                             const projectNameFromTask =
                               typeof task.projectId === "object"

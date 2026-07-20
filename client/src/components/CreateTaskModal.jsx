@@ -1,10 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { API } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import Icons from "./Icons";
-
-
 
 function Field({ label, required, children }) {
   return (
@@ -35,8 +33,7 @@ export default function CreateTaskModal({
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    projectId:
-      defaultProjectId || userProjects?.[0]?._id || "",
+    projectId: defaultProjectId || userProjects?.[0]?._id || "",
     priority: "Medium",
     status: "TODO",
     dueDate: "",
@@ -47,10 +44,19 @@ export default function CreateTaskModal({
   const [dueDateError, setDueDateError] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
   const isEditMode = !!editingTask;
+  const wasOpenRef = useRef(false);
+  const initializedEditingTaskIdRef = useRef(null);
 
-  // Initialize form data when editingTask changes
+  // Initialize once when the modal opens (or when switching to another task).
+  // Some callers build array props inline, so using those arrays as a reason to
+  // reset would erase the user's input on an otherwise harmless re-render.
   useEffect(() => {
-    if (editingTask) {
+    const editingTaskId = editingTask?._id || null;
+    const hasJustOpened = isOpen && !wasOpenRef.current;
+    const hasChangedEditingTask =
+      isOpen && editingTaskId !== initializedEditingTaskIdRef.current;
+
+    if (isOpen && (hasJustOpened || hasChangedEditingTask) && editingTask) {
       setFormData({
         title: editingTask.title || "",
         description: editingTask.description || "",
@@ -60,7 +66,7 @@ export default function CreateTaskModal({
         dueDate: editingTask.dueDate ? editingTask.dueDate.split("T")[0] : "",
         assignees: editingTask.assignees || [],
       });
-    } else if (isOpen) {
+    } else if (isOpen && (hasJustOpened || hasChangedEditingTask)) {
       setFormData({
         title: "",
         description: "",
@@ -71,7 +77,16 @@ export default function CreateTaskModal({
         assignees: allowAdminAssign ? defaultAssigneeIds || [] : [],
       });
     }
-  }, [editingTask, isOpen, defaultProjectId, userProjects, allowAdminAssign, defaultAssigneeIds]);
+    wasOpenRef.current = isOpen;
+    initializedEditingTaskIdRef.current = isOpen ? editingTaskId : null;
+  }, [
+    editingTask,
+    isOpen,
+    defaultProjectId,
+    userProjects,
+    allowAdminAssign,
+    defaultAssigneeIds,
+  ]);
 
   const selectedProject = Array.isArray(userProjects)
     ? userProjects.find((p) => p._id === formData.projectId)
@@ -110,7 +125,6 @@ export default function CreateTaskModal({
           : [assigneesOptions[0]._id],
       }));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowAdminAssign, defaultAssigneeIds, assigneesOptions]);
 
   const handleSubmit = async (e) => {

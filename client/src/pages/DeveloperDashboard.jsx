@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { isTaskOverdue } from "../utils/taskDates";
 import { getTask, addTaskComment } from "../services/api";
 import TaskViewModal from "../components/TaskViewModal";
 import CreateTaskModal from "../components/CreateTaskModal";
@@ -1250,7 +1251,7 @@ export default function DeveloperDashboard() {
                   <div className="divide-y divide-slate-100">
                     {tasks.slice(0, 5).map((task) => {
                       const dueDate = task.dueDate ? new Date(task.dueDate) : null;
-                      const isOverdue = dueDate && !Number.isNaN(dueDate.getTime()) && dueDate < new Date() && task.status !== "DONE";
+                      const isOverdue = isTaskOverdue(task);
                       const projectName = task.projectId?.name || task.project?.name || "No project";
                       return (
                         <button key={task._id} onClick={() => handleViewTask(task)} className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">

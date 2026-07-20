@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { isTaskOverdue } from "../utils/taskDates";
 
 import { useAuth } from "../context/AuthContext";
 import { API } from "../services/api";
@@ -55,10 +56,7 @@ function SkeletonReports() {
 
         <div className="p-5 space-y-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-10 bg-slate-100 rounded-lg skeleton"
-            />
+            <div key={i} className="h-10 bg-slate-100 rounded-lg skeleton" />
           ))}
         </div>
       </div>
@@ -115,6 +113,66 @@ function Donut({ value, total, label, size = 80, stroke = "#00a21d" }) {
 }
 
 // ── Horizontal bar ────────────────────────────────────────────────────────────
+function StatusDonut({ metrics, size = 96 }) {
+  const data = [
+    { label: "Done", value: metrics.done, color: "#10b981" },
+    { label: "In Progress", value: metrics.inProgress, color: "#3b82f6" },
+    { label: "QA Testing", value: metrics.qa, color: "#8b5cf6" },
+    { label: "On Hold", value: metrics.onHold, color: "#f59e0b" },
+    { label: "Todo", value: metrics.todo, color: "#cbd5e1" },
+  ];
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = size * 0.38;
+  const circumference = 2 * Math.PI * radius;
+  let consumed = 0;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90"
+        role="img"
+        aria-label="Task status distribution"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="#f1f5f9"
+          strokeWidth={size * 0.11}
+        />
+        {data.map((item) => {
+          const segment = total ? (item.value / total) * circumference : 0;
+          const offset = consumed;
+          consumed += segment;
+          return (
+            <circle
+              key={item.label}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              fill="none"
+              stroke={item.color}
+              strokeWidth={size * 0.11}
+              strokeDasharray={`${segment} ${circumference - segment}`}
+              strokeDashoffset={-offset}
+            />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-sm font-bold text-slate-800">
+          {metrics.rate}%
+        </span>
+        <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+          done
+        </span>
+      </div>
+    </div>
+  );
+}
 function HBar({ label, value, total, color, sub }) {
   const pct = total > 0 ? (value / total) * 100 : 0;
   return (
@@ -202,6 +260,8 @@ function Badge({ label, variant }) {
     done: "bg-emerald-50 text-emerald-700 border border-emerald-200",
     progress: "bg-blue-50 text-blue-700 border border-blue-200",
     todo: "bg-slate-50 text-slate-600 border border-slate-200",
+    hold: "bg-amber-50 text-amber-700 border border-amber-200",
+    qa: "bg-violet-50 text-violet-700 border border-violet-200",
     high: "bg-red-50 text-red-700 border border-red-200",
     medium: "bg-amber-50 text-amber-700 border border-amber-200",
     low: "bg-green-50 text-green-700 border border-green-200",
@@ -226,6 +286,7 @@ function statusVariant(s) {
       IN_PROGRESS: "progress",
       TODO: "todo",
       QA_TESTING: "qa",
+      ON_HOLD: "hold",
       Active: "active",
       Planning: "planning",
       Completed: "completed",
@@ -240,7 +301,7 @@ function priorityVariant(p) {
 function Section({ title, subtitle, icon: Icon, action, children }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+      <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           {Icon && (
             <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
@@ -269,10 +330,11 @@ function computeTaskMetrics(tasks = []) {
   const inProgress = tasks.filter((t) => t.status === "IN_PROGRESS").length;
   const todo = tasks.filter((t) => t.status === "TODO").length;
   const qa = tasks.filter((t) => t.status === "QA_TESTING").length;
+  const onHold = tasks.filter((t) => t.status === "ON_HOLD").length;
   const overdue = tasks.filter((t) => {
     if (!t.dueDate) return false;
     return (
-      new Date(new Date(t.dueDate).toDateString()) < now && t.status !== "DONE"
+      isTaskOverdue(t)
     );
   }).length;
   const highPri = tasks.filter((t) => t.priority === "High").length;
@@ -285,6 +347,7 @@ function computeTaskMetrics(tasks = []) {
     inProgress,
     todo,
     qa,
+    onHold,
     overdue,
     highPri,
     medPri,
@@ -299,6 +362,7 @@ function DeveloperReport({
   projects = [],
   bugs = [],
   currentUser,
+  employeeReportRequest,
 }) {
   const m = computeTaskMetrics(tasks);
   const [sortBy, setSortBy] = useState("name");
@@ -307,6 +371,7 @@ function DeveloperReport({
       TODO: "Todo",
       IN_PROGRESS: "In Progress",
       QA_TESTING: "QA Testing",
+      ON_HOLD: "On Hold",
       DONE: "Done",
     })[status] ||
     status ||
@@ -379,6 +444,9 @@ function DeveloperReport({
 
         "In Progress": m.inProgress,
 
+        "QA Testing": m.qa,
+
+        "On Hold": m.onHold,
         Todo: m.todo,
 
         Overdue: m.overdue,
@@ -454,7 +522,7 @@ function DeveloperReport({
     <div className="space-y-4">
       {/* Stat strip */}
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Tasks"
           value={m.total}
@@ -493,7 +561,7 @@ function DeveloperReport({
         </button>
       </div>
       {/* Charts row */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Completion donut */}
         <Section
           title="Completion Rate"
@@ -501,12 +569,13 @@ function DeveloperReport({
           icon={Icons.BarChart}
         >
           <div className="flex items-center gap-4">
-            <Donut value={m.done} total={m.total} label="done" />
+            <StatusDonut metrics={m} />
             <div className="space-y-2 flex-1">
               {[
                 { label: "Done", val: m.done, color: "#0f172a" },
                 { label: "In Progress", val: m.inProgress, color: "#3b82f6" },
                 { label: "QA Testing", val: m.qa, color: "#7c3aed" },
+                { label: "On Hold", val: m.onHold, color: "#f59e0b" },
                 { label: "Todo", val: m.todo, color: "#cbd5e1" },
                 { label: "Overdue", val: m.overdue, color: "#ef4444" },
               ].map((d, i) => (
@@ -552,6 +621,12 @@ function DeveloperReport({
               total={m.total}
               color="#7c3aed"
               sub={`${m.total > 0 ? Math.round((m.qa / m.total) * 100) : 0}%`}
+            />
+            <HBar
+              label="On Hold"
+              value={m.onHold}
+              total={m.total}
+              color="#f59e0b"
             />
             <HBar
               label="Todo"
@@ -614,7 +689,7 @@ function DeveloperReport({
           subtitle={`${bugs.length} total bugs reported`}
           icon={Icons.Bug}
         >
-          <div className="grid grid-cols-4 gap-3 mb-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
             {[
               { label: "Total", v: bugs.length, color: "#0f172a" },
               {
@@ -761,6 +836,7 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
       TODO: "Todo",
       IN_PROGRESS: "In Progress",
       QA_TESTING: "QA Testing",
+      ON_HOLD: "On Hold",
       DONE: "Done",
     })[status] ||
     status ||
@@ -799,6 +875,7 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
         Done: m.done,
         "In Progress": m.inProgress,
         "QA Testing": m.qa,
+        "On Hold": m.onHold,
         Todo: m.todo,
         Overdue: m.overdue,
         "Completion Rate": `${m.rate}%`,
@@ -919,7 +996,7 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
     <div className="space-y-4">
       {/* Stats */}
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="My Tasks"
           value={m.total}
@@ -958,7 +1035,7 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Task progress */}
         <Section
           title="QA Task Progress"
@@ -966,7 +1043,7 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
           icon={Icons.Tasks}
         >
           <div className="flex items-start gap-5 mb-4">
-            <Donut value={m.done} total={m.total} size={88} />
+            <StatusDonut metrics={m} size={88} />
             <div className="flex-1 space-y-2.5">
               <HBar
                 label="Done"
@@ -985,6 +1062,12 @@ function QAReport({ tasks = [], bugs = [], projects = [] }) {
                 value={m.qa}
                 total={m.total}
                 color="#7c3aed"
+              />
+              <HBar
+                label="On Hold"
+                value={m.onHold}
+                total={m.total}
+                color="#f59e0b"
               />
               <HBar
                 label="Todo"
@@ -1114,6 +1197,7 @@ function AdminReport({
   allProjects = [],
   allUsers = [],
   currentUser,
+  employeeReportRequest,
 }) {
   // Safety normalization
   allTasks = Array.isArray(allTasks) ? allTasks : [];
@@ -1240,6 +1324,7 @@ function AdminReport({
       TODO: "Todo",
       IN_PROGRESS: "In Progress",
       QA_TESTING: "QA Testing",
+      ON_HOLD: "On Hold",
       DONE: "Done",
     })[status] ||
     status ||
@@ -1265,6 +1350,23 @@ function AdminReport({
     ["DEVELOPER", "QA", "EMPLOYEE"].includes(u.role),
   );
 
+  useEffect(() => {
+    if (!employeeReportRequest?.employeeId) return;
+    const employee = employees.find(
+      (item) =>
+        String(item._id || item.id) ===
+        String(employeeReportRequest.employeeId),
+    );
+    if (employee) {
+      setSelectedEmp(employee);
+      setEmpSearch("");
+      setFilterRole("ALL");
+    }
+  }, [
+    employeeReportRequest?.employeeId,
+    employeeReportRequest?.requestId,
+    allUsers,
+  ]);
   const filteredEmps = employees
     .filter((e) => {
       if (filterRole !== "ALL" && e.role !== filterRole) return false;
@@ -1366,6 +1468,7 @@ function AdminReport({
         "In Progress": metrics.inProgress,
 
         "QA Testing": metrics.qa,
+        "On Hold": metrics.onHold,
 
         Todo: metrics.todo,
 
@@ -1389,6 +1492,7 @@ function AdminReport({
           "In Progress": projectMetrics.inProgress,
 
           "QA Testing": projectMetrics.qa,
+          "On Hold": projectMetrics.onHold,
 
           Todo: projectMetrics.todo,
 
@@ -1493,7 +1597,7 @@ function AdminReport({
   return (
     <div className="space-y-4">
       {/* Global overview */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Tasks"
           value={gm.total}
@@ -1522,7 +1626,7 @@ function AdminReport({
         />
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Task status chart */}
         <Section
           title="Task Overview"
@@ -1530,7 +1634,7 @@ function AdminReport({
           icon={Icons.BarChart}
         >
           <div className="flex justify-center mb-3">
-            <Donut value={gm.done} total={gm.total} size={88} />
+            <StatusDonut metrics={gm} size={88} />
           </div>
           <div className="space-y-2">
             <HBar
@@ -1550,6 +1654,12 @@ function AdminReport({
               value={gm.qa}
               total={gm.total}
               color="#7c3aed"
+            />
+            <HBar
+              label="On Hold"
+              value={gm.onHold}
+              total={gm.total}
+              color="#f59e0b"
             />
             <HBar
               label="Todo"
@@ -1689,14 +1799,66 @@ function AdminReport({
           </div>
         }
       >
+        {/* Employee report summary */}
+        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {[
+            {
+              label: "Employees",
+              value: employees.length,
+              sub: `${filteredEmps.length} shown`,
+              color: "bg-slate-900 text-white",
+            },
+            {
+              label: "Developers",
+              value: employees.filter((item) => item.role === "DEVELOPER")
+                .length,
+              sub: "engineering",
+              color: "bg-blue-50 text-blue-700",
+            },
+            {
+              label: "QA Members",
+              value: employees.filter((item) => item.role === "QA").length,
+              sub: "quality team",
+              color: "bg-violet-50 text-violet-700",
+            },
+            {
+              label: "Assigned Tasks",
+              value: allTasks.filter((task) =>
+                employees.some((employee) =>
+                  taskBelongsToEmployee(task, employee._id),
+                ),
+              ).length,
+              sub: "across employees",
+              color: "bg-emerald-50 text-emerald-700",
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className={`rounded-lg border border-slate-100 px-3 py-2.5 ${item.color}`}
+            >
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+                    {item.label}
+                  </p>
+                  <p className="mt-1 text-lg font-bold leading-none">
+                    {item.value}
+                  </p>
+                </div>
+                <p className="text-[9px] opacity-60">{item.sub}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Search bar */}
-        <div className="relative mb-4">
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+        <div className="relative mb-3">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
             <Icons.Search />
-          </div>
+          </span>
           <input
-            className="w-full border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent placeholder-slate-400 transition-all hover:border-slate-300 hover:bg-white"
-            placeholder="Search employee by name or email…"
+            className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-9 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-300 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+            placeholder="Search by employee name or email..."
             value={empSearch}
             onChange={(e) => {
               setEmpSearch(e.target.value);
@@ -1709,7 +1871,8 @@ function AdminReport({
                 setEmpSearch("");
                 setSelectedEmp(null);
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-700"
+              aria-label="Clear employee search"
             >
               <Icons.X />
             </button>
@@ -1717,73 +1880,138 @@ function AdminReport({
         </div>
 
         <div
-          className={`grid gap-4 ${selectedEmp ? "grid-cols-[280px_1fr]" : "grid-cols-1"}`}
+          className={`grid grid-cols-1 gap-3 ${selectedEmp ? "xl:grid-cols-[300px_minmax(0,1fr)]" : ""}`}
         >
           {/* Employee list */}
-          <div className="space-y-1.5 max-h-[400px] overflow-y-auto pr-1">
+          <div
+            className={`grid max-h-[430px] grid-cols-1 gap-2 overflow-y-auto pr-1 ${selectedEmp ? "" : "sm:grid-cols-2 xl:grid-cols-3"}`}
+          >
             {filteredEmps.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4 text-center">
-                No employees found
-              </p>
+              <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center">
+                <p className="text-xs font-semibold text-slate-600">
+                  No employees found
+                </p>
+                <p className="mt-1 text-[10px] text-slate-400">
+                  Try another name, email, or role.
+                </p>
+              </div>
             ) : (
               filteredEmps.map((emp) => {
-                const empT = allTasks.filter((t) =>
-                  taskBelongsToEmployee(t, emp._id),
+                const empT = allTasks.filter((task) =>
+                  taskBelongsToEmployee(task, emp._id),
                 );
-                const doneT = empT.filter((t) => t.status === "DONE").length;
-                const rate =
-                  empT.length > 0 ? Math.round((doneT / empT.length) * 100) : 0;
+                const doneT = empT.filter(
+                  (task) => task.status === "DONE",
+                ).length;
+                const onHoldT = empT.filter(
+                  (task) => task.status === "ON_HOLD",
+                ).length;
+                const overdueT = empT.filter(
+                  (task) =>
+                    isTaskOverdue(task),
+                ).length;
+                const rate = empT.length
+                  ? Math.round((doneT / empT.length) * 100)
+                  : 0;
                 const isSelected = selectedEmp?._id === emp._id;
-                const roleColors = {
-                  DEVELOPER: "bg-blue-100 text-blue-700",
-                  QA: "bg-purple-100 text-purple-700",
-                  EMPLOYEE: "bg-slate-100 text-slate-600",
-                };
+                const roleStyle =
+                  emp.role === "QA"
+                    ? "bg-violet-50 text-violet-700"
+                    : emp.role === "DEVELOPER"
+                      ? "bg-blue-50 text-blue-700"
+                      : "bg-slate-100 text-slate-600";
                 return (
                   <button
                     key={emp._id}
                     onClick={() => setSelectedEmp(isSelected ? null : emp)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-all ${
-                      isSelected
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                    }`}
+                    className={`group flex min-w-0 flex-col rounded-xl border p-3 text-left transition-all ${isSelected ? "border-slate-900 bg-slate-900 text-white shadow-md" : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-sm"}`}
                   >
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${isSelected ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"}`}
-                    >
-                      {emp.name?.charAt(0)?.toUpperCase()}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className={`text-xs font-semibold truncate ${isSelected ? "text-white" : "text-slate-800"}`}
-                      >
-                        {emp.name}
-                      </p>
-                      <p
-                        className={`text-[10px] truncate ${isSelected ? "text-white/60" : "text-slate-400"}`}
-                      >
-                        {emp.email}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
+                    <div className="flex w-full items-center gap-2.5">
                       <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${isSelected ? "bg-white/20 text-white" : roleColors[emp.role] || "bg-slate-100 text-slate-600"}`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${isSelected ? "bg-white/15 text-white" : "bg-slate-100 text-slate-700"}`}
                       >
-                        {emp.role}
+                        {emp.name?.charAt(0)?.toUpperCase()}
                       </span>
-                      <p
-                        className={`text-[10px] mt-0.5 font-medium ${isSelected ? "text-white/60" : "text-slate-400"}`}
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={`block truncate text-xs font-bold ${isSelected ? "text-white" : "text-slate-800"}`}
+                        >
+                          {emp.name}
+                        </span>
+                        <span
+                          className={`mt-0.5 block truncate text-[9px] ${isSelected ? "text-white/55" : "text-slate-400"}`}
+                        >
+                          {emp.email}
+                        </span>
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[8px] font-bold ${isSelected ? "bg-white/15 text-white" : roleStyle}`}
                       >
-                        {empT.length}t · {rate}%
-                      </p>
+                        {emp.role === "DEVELOPER" ? "DEV" : emp.role}
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                      <span
+                        className={`rounded-md px-1 py-1.5 ${isSelected ? "bg-white/10" : "bg-slate-50"}`}
+                      >
+                        <strong className="block text-[11px]">
+                          {empT.length}
+                        </strong>
+                        <small
+                          className={`text-[8px] ${isSelected ? "text-white/50" : "text-slate-400"}`}
+                        >
+                          Tasks
+                        </small>
+                      </span>
+                      <span
+                        className={`rounded-md px-1 py-1.5 ${isSelected ? "bg-white/10" : "bg-amber-50"}`}
+                      >
+                        <strong
+                          className={`block text-[11px] ${isSelected ? "" : "text-amber-700"}`}
+                        >
+                          {onHoldT}
+                        </strong>
+                        <small
+                          className={`text-[8px] ${isSelected ? "text-white/50" : "text-amber-500"}`}
+                        >
+                          On Hold
+                        </small>
+                      </span>
+                      <span
+                        className={`rounded-md px-1 py-1.5 ${isSelected ? "bg-white/10" : overdueT ? "bg-red-50" : "bg-slate-50"}`}
+                      >
+                        <strong
+                          className={`block text-[11px] ${isSelected ? "" : overdueT ? "text-red-600" : "text-slate-700"}`}
+                        >
+                          {overdueT}
+                        </strong>
+                        <small
+                          className={`text-[8px] ${isSelected ? "text-white/50" : overdueT ? "text-red-400" : "text-slate-400"}`}
+                        >
+                          Overdue
+                        </small>
+                      </span>
+                    </div>
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <div
+                        className={`h-1.5 flex-1 overflow-hidden rounded-full ${isSelected ? "bg-white/15" : "bg-slate-100"}`}
+                      >
+                        <div
+                          className={`h-full rounded-full ${isSelected ? "bg-emerald-400" : "bg-emerald-500"}`}
+                          style={{ width: `${rate}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`w-8 text-right text-[9px] font-bold ${isSelected ? "text-white/70" : "text-slate-500"}`}
+                      >
+                        {rate}%
+                      </span>
                     </div>
                   </button>
                 );
               })
             )}
           </div>
-
           {/* Employee detail panel */}
           {selectedEmp && (
             <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -1823,7 +2051,7 @@ function AdminReport({
 
               <div className="p-4 space-y-4">
                 {/* Mini stat strip */}
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[
                     { label: "Tasks", v: empM.total, color: "text-slate-900" },
                     { label: "Done", v: empM.done, color: "text-emerald-600" },
@@ -1867,6 +2095,18 @@ function AdminReport({
                       total={empM.total}
                       color="#3b82f6"
                     />
+                    <HBar
+                      label="QA Testing"
+                      value={empM.qa}
+                      total={empM.total}
+                      color="#8b5cf6"
+                    />
+                    <HBar
+                      label="On Hold"
+                      value={empM.onHold}
+                      total={empM.total}
+                      color="#f59e0b"
+                    />{" "}
                     <HBar
                       label="Todo"
                       value={empM.todo}
@@ -2011,67 +2251,219 @@ function AdminReport({
           </div>
         }
       >
+        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {[
+            {
+              label: "Total Projects",
+              value: allProjects.length,
+              color: "bg-slate-900 text-white",
+            },
+            {
+              label: "Active",
+              value: allProjects.filter(
+                (project) => project.status === "Active",
+              ).length,
+              color: "bg-emerald-50 text-emerald-700",
+            },
+            {
+              label: "Planning",
+              value: allProjects.filter(
+                (project) => project.status === "Planning",
+              ).length,
+              color: "bg-violet-50 text-violet-700",
+            },
+            {
+              label: "Completed",
+              value: allProjects.filter(
+                (project) => project.status === "Completed",
+              ).length,
+              color: "bg-blue-50 text-blue-700",
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className={`rounded-lg border border-slate-100 px-3 py-2.5 ${item.color}`}
+            >
+              <p className="text-[9px] font-bold uppercase tracking-wider opacity-65">
+                {item.label}
+              </p>
+              <p className="mt-1 text-lg font-bold leading-none">
+                {item.value}
+              </p>
+            </div>
+          ))}
+        </div>
         {allProjects.length === 0 ? (
-          <p className="text-xs text-slate-400">No projects.</p>
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center">
+            <p className="text-xs font-semibold text-slate-600">
+              No projects available
+            </p>
+            <p className="mt-1 text-[10px] text-slate-400">
+              Created projects will appear in this report.
+            </p>
+          </div>
+        ) : allProjects.filter(
+            (project) =>
+              filterStatus === "ALL" || project.status === filterStatus,
+          ).length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center">
+            <p className="text-xs font-semibold text-slate-600">
+              No {filterStatus.toLowerCase()} projects
+            </p>
+            <p className="mt-1 text-[10px] text-slate-400">
+              Choose another status to view projects.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 2xl:grid-cols-3">
             {allProjects
               .filter(
-                (p) => filterStatus === "ALL" || p.status === filterStatus,
+                (project) =>
+                  filterStatus === "ALL" || project.status === filterStatus,
               )
-              .map((p) => {
-                const pt = allTasks.filter(
-                  (t) =>
-                    (typeof t.projectId === "object"
-                      ? t.projectId?._id
-                      : t.projectId) === p._id,
+              .map((project) => {
+                const projectTasks = allTasks.filter(
+                  (task) =>
+                    String(
+                      typeof task.projectId === "object"
+                        ? task.projectId?._id
+                        : task.projectId,
+                    ) === String(project._id),
                 );
-                const done = pt.filter((t) => t.status === "DONE").length;
-                const pct =
-                  pt.length > 0 ? Math.round((done / pt.length) * 100) : 0;
-                const members = (p.teamMembers || []).length;
+                const done = projectTasks.filter(
+                  (task) => task.status === "DONE",
+                ).length;
+                const inProgress = projectTasks.filter(
+                  (task) => task.status === "IN_PROGRESS",
+                ).length;
+                const onHold = projectTasks.filter(
+                  (task) => task.status === "ON_HOLD",
+                ).length;
+                const qaTesting = projectTasks.filter(
+                  (task) => task.status === "QA_TESTING",
+                ).length;
+                const completion = projectTasks.length
+                  ? Math.round((done / projectTasks.length) * 100)
+                  : 0;
+                const members = (project.teamMembers || []).length;
+                const endDate = project.endDate
+                  ? new Date(project.endDate)
+                  : null;
+                const statusColor =
+                  project.status === "Active"
+                    ? "#10b981"
+                    : project.status === "Planning"
+                      ? "#8b5cf6"
+                      : "#3b82f6";
                 return (
-                  <div key={p._id} className="flex items-center gap-4 py-1">
-                    <div
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{
-                        backgroundColor:
-                          p.status === "Active"
-                            ? "#059669"
-                            : p.status === "Planning"
-                              ? "#7c3aed"
-                              : "#94a3b8",
-                      }}
-                    />
-                    <p className="text-xs font-medium text-slate-700 w-40 truncate">
-                      {p.name}
-                    </p>
-                    <div className="flex-1 bg-slate-100 rounded-full h-1.5">
+                  <article
+                    key={project._id}
+                    className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: statusColor }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-xs font-bold text-slate-800">
+                          {project.name}
+                        </h3>
+                        <p className="mt-1 line-clamp-1 text-[9px] text-slate-400">
+                          {project.description || "No project description"}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Badge
+                          label={project.status}
+                          variant={statusVariant(project.status)}
+                        />
+                        <Badge
+                          label={project.priority}
+                          variant={priorityVariant(project.priority)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-[10px] font-semibold text-slate-500">
+                        Task completion
+                      </span>
+                      <span className="text-xs font-bold text-slate-700">
+                        {completion}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-1.5 rounded-full bg-slate-900 transition-all duration-700"
-                        style={{ width: `${pct}%` }}
+                        className="h-full rounded-full transition-all duration-700"
+                        style={{
+                          width: `${completion}%`,
+                          backgroundColor: statusColor,
+                        }}
                       />
                     </div>
-                    <span className="text-[11px] font-bold text-slate-600 w-8 text-right">
-                      {pct}%
-                    </span>
-                    <span className="text-[10px] text-slate-400 w-16">
-                      {done}/{pt.length} tasks
-                    </span>
-                    <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                      <Icons.Users />
-                      {members}
-                    </span>
-                    <Badge label={p.status} variant={statusVariant(p.status)} />
-                    <Badge
-                      label={p.priority}
-                      variant={priorityVariant(p.priority)}
-                    />
-                  </div>
+
+                    <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+                      {[
+                        {
+                          label: "Tasks",
+                          value: projectTasks.length,
+                          style: "bg-slate-50 text-slate-700",
+                        },
+                        {
+                          label: "Progress",
+                          value: inProgress,
+                          style: "bg-blue-50 text-blue-700",
+                        },
+                        {
+                          label: "On Hold",
+                          value: onHold,
+                          style: "bg-amber-50 text-amber-700",
+                        },
+                        {
+                          label: "Done",
+                          value: done,
+                          style: "bg-emerald-50 text-emerald-700",
+                        },
+                      ].map((item) => (
+                        <div
+                          key={item.label}
+                          className={`rounded-md px-1 py-1.5 ${item.style}`}
+                        >
+                          <strong className="block text-[11px]">
+                            {item.value}
+                          </strong>
+                          <span className="text-[8px] opacity-65">
+                            {item.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2.5 text-[9px] text-slate-400">
+                      <span className="flex items-center gap-1">
+                        <Icons.Users />
+                        {members} members
+                      </span>
+                      <span>
+                        {done}/{projectTasks.length} completed
+                      </span>
+                      {qaTesting > 0 && (
+                        <span className="font-semibold text-violet-500">
+                          {qaTesting} in QA
+                        </span>
+                      )}
+                      <span className="ml-auto">
+                        {endDate && !Number.isNaN(endDate.getTime())
+                          ? `Due ${endDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+                          : "No end date"}
+                      </span>
+                    </div>
+                  </article>
                 );
               })}
           </div>
-        )}
+        )}{" "}
       </Section>
     </div>
   );
@@ -2087,6 +2479,7 @@ export default function ReportsPage({
   allBugs,
   allProjects,
   allUsers,
+  employeeReportRequest,
 }) {
   const { user } = useAuth();
   const role = user?.role;
@@ -2266,6 +2659,7 @@ export default function ReportsPage({
         allProjects={adminProjects || []}
         allUsers={adminUsers || []}
         currentUser={user}
+        employeeReportRequest={employeeReportRequest}
       />
     );
   }
