@@ -1403,7 +1403,7 @@ export default function DeveloperDashboard() {
                     ) : (
                       <>
                         {/* Summary */}
-                        <div className="mb-5 grid grid-cols-5 md:grid-cols-5 xl:grid-cols-5 gap-3">
+                        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-6 xl:grid-cols-6">
                           {[
                             {
                               label: "Total",
@@ -1424,6 +1424,11 @@ export default function DeveloperDashboard() {
                               icon: <Icons.InProgess />,
                             },
                             {
+                              label: "On Hold",
+                              value: metrics.onHold,
+                              color: "bg-amber-50 text-amber-700",
+                              icon: <Icons.OnHold />,
+                            },                            {
                               label: "QA Testing",
                               value: metrics.qaTesting,
                               color: "bg-purple-50 text-purple-700",

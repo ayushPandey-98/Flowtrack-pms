@@ -1418,7 +1418,7 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
       {/* ── Metric strip ────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200 px-6 py-3">
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
           {[
             { label: "Total Tasks", value: analytics.total, dark: true },
             {
@@ -1495,11 +1495,14 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
         {activeTab === "tasks" && (
           <div className="space-y-2">
             {/* Summary cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
               {(() => {
                 const total = summaryTotal;
                 const todo = summaryTodo;
                 const inProgress = summaryInProgress;
+                const onHold =
+                  taskSummary?.onHold ??
+                  tasks.filter((t) => t.status === "ON_HOLD").length;
                 const qaTesting =
                   taskSummary?.qaTesting ??
                   tasks.filter((t) => t.status === "QA_TESTING").length;
@@ -1536,6 +1539,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                     fg: "text-blue-800",
                   },
                   {
+                    label: "On Hold",
+                    value: onHold,
+                    icon: <Icons.Clock />,
+                    bg: "bg-amber-50",
+                    fg: "text-amber-800",
+                  },                  {
                     label: "QA Testing",
                     value: qaTesting,
                     icon: <Icons.Bug />,

@@ -1791,7 +1791,7 @@ export default function QADashboard() {
                 </div>
               </div>
               {/* Summary Cards */}
-              <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 xl:grid-cols-5 gap-3">
+              <div className="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
                 {[
                   {
                     label: "Total",
@@ -1827,6 +1827,16 @@ export default function QADashboard() {
                     iconBg: "bg-blue-100",
                   },
 
+                  {
+                    label: "On Hold",
+                    value: tasks.filter(
+                      (t) => normalizeStatus(t.status) === "ON_HOLD",
+                    ).length,
+                    icon: <Icons.OnHold />,
+                    bg: "bg-amber-50",
+                    text: "text-amber-700",
+                    iconBg: "bg-amber-100",
+                  },
                   {
                     label: "QA",
                     value: tasks.filter(

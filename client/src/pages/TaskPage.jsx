@@ -1316,6 +1316,7 @@ export default function TasksPage({ onTaskUpdated }) {
     total: 0,
     todo: 0,
     progress: 0,
+    onHold: 0,
     qaTesting: 0,
     done: 0,
     overdue: 0,
@@ -1473,7 +1474,7 @@ export default function TasksPage({ onTaskUpdated }) {
 
       {/* Summary strip */}
 
-      <div className="mb-4 grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-2">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {[
           {
             label: "Total ",
@@ -1500,6 +1501,14 @@ export default function TasksPage({ onTaskUpdated }) {
             icon: <Icons.InProgess />,
           },
 
+          {
+            label: "On Hold",
+            val: counts.onHold,
+            dark: false,
+            color: "text-amber-600",
+            bg: "bg-amber-50",
+            icon: <Icons.OnHold />,
+          },
           {
             label: "QA",
             val: counts.qaTesting,

@@ -70,88 +70,28 @@ export const register = async (req, res) => {
   }
 };
 
-// LOGIN - Check approval status
-// export const login = async (req, res) => {
-//   const { name, password } = req.body;
-
-//   try {
-//     const user = await User.findOne({ name }).lean();
-
-//     if (!user) {
-//       return res.status(400).json({ message: "User not found" });
-//     }
-
-//     const passwordMatches = await bcrypt.compare(password, user.password);
-//     if (!passwordMatches) {
-//       return res.status(400).json({ message: "Invalid password" });
-//     }
-
-//     // 🔐 Check approval status
-//     if (user.approvalStatus !== "Approved") {
-//       return res.status(403).json({
-//         message: "Account not approved yet.",
-//         status: user.approvalStatus,
-//         email: user.email,
-//         redirect: user.approvalStatus === "Rejected" ? "/rejected" : "/waiting",
-//       });
-//     }
-
-//     const token = jwt.sign(
-//       { id: user._id, role: user.role },
-//       process.env.JWT_SECRET || "secret",
-//       { expiresIn: "7d" },
-//     );
-
-//     delete user.password;
-
-//     res.json({
-//       message: "Login successful",
-//       token,
-//       user,
-//     });
-//   } catch (error) {
-//     res.status(500).json({ error: error.message });
-//   }
-// };
-
 export const login = async (req, res) => {
   const { name, password } = req.body;
 
-  console.log("========== LOGIN REQUEST ==========");
-  console.log("Username:", name);
-  console.log("Time:", new Date().toISOString());
-
   try {
-    console.log("🔍 Searching for user...");
-
     const user = await User.findOne({ name }).lean();
 
     if (!user) {
-      console.log("❌ User not found:", name);
       return res.status(400).json({
         message: "User not found",
       });
     }
 
-    console.log("✅ User found");
-    console.log("User ID:", user._id);
-    console.log("Role:", user.role);
-    console.log("Approval Status:", user.approvalStatus);
-
-    console.log("🔐 Comparing password...");
     const passwordIsHashed = BCRYPT_HASH_PATTERN.test(user.password);
     const passwordMatches = passwordIsHashed
       ? await bcrypt.compare(password, user.password)
       : password === user.password;
 
     if (!passwordMatches) {
-      console.log("❌ Invalid password for:", name);
       return res.status(400).json({
         message: "Invalid password",
       });
     }
-
-    console.log("✅ Password matched");
 
     // Transparently migrate a verified legacy plaintext password to bcrypt.
     if (!passwordIsHashed) {
@@ -160,13 +100,10 @@ export const login = async (req, res) => {
         { _id: user._id, password: user.password },
         { $set: { password: hashedPassword } },
       );
-      console.log("Legacy password upgraded to bcrypt");
     }
 
     // Check approval status
     if (user.approvalStatus !== "Approved") {
-      console.log(`⛔ Login blocked. Approval Status: ${user.approvalStatus}`);
-
       return res.status(403).json({
         message: "Account not approved yet.",
         status: user.approvalStatus,
@@ -174,8 +111,6 @@ export const login = async (req, res) => {
         redirect: user.approvalStatus === "Rejected" ? "/rejected" : "/waiting",
       });
     }
-
-    console.log("🎫 Generating JWT token...");
 
     const token = jwt.sign(
       {
@@ -188,19 +123,7 @@ export const login = async (req, res) => {
       },
     );
 
-    console.log("✅ Token generated successfully");
-
     delete user.password;
-
-    console.log("✅ Login successful");
-    console.log({
-      id: user._id,
-      name: user.name,
-      role: user.role,
-      approvalStatus: user.approvalStatus,
-    });
-
-    console.log("===================================");
 
     return res.json({
       message: "Login successful",
@@ -208,10 +131,6 @@ export const login = async (req, res) => {
       user,
     });
   } catch (error) {
-    console.error("❌ LOGIN ERROR");
-    console.error(error);
-    console.error(error.stack);
-
     return res.status(500).json({
       error: error.message,
     });
