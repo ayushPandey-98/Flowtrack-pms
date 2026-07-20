@@ -231,7 +231,13 @@ const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function ProjectsPage({ onRefresh, searchRequest, createRequest, openProjectRequest, onProjectCreated }) {
+export default function ProjectsPage({
+  onRefresh,
+  searchRequest,
+  createRequest,
+  openProjectRequest,
+  onProjectCreated,
+}) {
   const { user } = useAuth();
   const dispatch = useAppDispatch();
   const projects = useAppSelector(selectProjects);
@@ -579,17 +585,17 @@ export default function ProjectsPage({ onRefresh, searchRequest, createRequest, 
                 Manage project details, lead & team members
               </p>
             </div>
-<button
-  onClick={() => {
-    setShowForm(false);
-    setErrors({});
-  }}
-  aria-label="Close"
-  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition-all duration-200 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-95"
->
-  <span>Close</span>
-  <Icon.X size={14} strokeWidth={2.4} />
-</button>
+            <button
+              onClick={() => {
+                setShowForm(false);
+                setErrors({});
+              }}
+              aria-label="Close"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition-all duration-200 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+            >
+              <span>Close</span>
+              <Icon.X size={14} strokeWidth={2.4} />
+            </button>
           </div>
 
           <div className="p-5">
@@ -892,7 +898,7 @@ export default function ProjectsPage({ onRefresh, searchRequest, createRequest, 
 
               {/* Team Members */}
               <Field
-              required
+                required
                 label={`Team Members (${
                   users.filter(
                     (u) =>
@@ -1108,6 +1114,7 @@ export default function ProjectsPage({ onRefresh, searchRequest, createRequest, 
             const leadInitial = leadName?.charAt(0)?.toUpperCase() || "N";
             const startDate = formatProjectDate(p.startDate);
             const endDate = formatProjectDate(p.endDate);
+            const createdDate = formatProjectDate(p.createdAt);
 
             return (
               <div key={p._id} className="relative">
@@ -1193,8 +1200,9 @@ export default function ProjectsPage({ onRefresh, searchRequest, createRequest, 
 
                     {/* Footer */}
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-400">
-                        View details
+                      <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                        <Icon.Calendar />
+                        Created {createdDate}
                       </span>
 
                       <span className="text-[11px] font-semibold text-slate-700">

@@ -40,7 +40,6 @@ import ThemeToggle from "../components/ThemeToggle";
 import AdminClientTab from "../components/AdminClientTab";
 // import AdminOverview from "../components/AdminOverview.jsx";
 
-// â”€â”€ Donut Chart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function DonutChart({ value, total, label, color = "#00a21d" }) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   const r = 32;
@@ -91,7 +90,81 @@ function DonutChart({ value, total, label, color = "#00a21d" }) {
   );
 }
 
-// â”€â”€ Horizontal bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function DistributionPieChart({ data, centerLabel, centerValue }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  let consumed = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row xl:flex-col 2xl:flex-row">
+      <div className="relative h-28 w-28 shrink-0">
+        <svg
+          viewBox="0 0 100 100"
+          className="h-full w-full -rotate-90"
+          role="img"
+          aria-label={`${centerLabel} distribution chart`}
+        >
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="#f1f5f9"
+            strokeWidth="12"
+          />
+          {data.map((item) => {
+            const segment = total ? (item.value / total) * circumference : 0;
+            const offset = consumed;
+            consumed += segment;
+            return (
+              <circle
+                key={item.label}
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={item.color}
+                strokeWidth="12"
+                strokeDasharray={`${segment} ${circumference - segment}`}
+                strokeDashoffset={-offset}
+                className="transition-all duration-700"
+              />
+            );
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-2xl font-bold leading-none text-slate-900">
+            {centerValue ?? total}
+          </span>
+          <span className="mt-1 text-[9px] font-bold uppercase tracking-widest text-slate-400">
+            {centerLabel}
+          </span>
+        </div>
+      </div>
+
+      <div className="w-full min-w-0 space-y-2.5">
+        {data.map((item) => (
+          <div key={item.label} className="flex items-center gap-2 text-xs">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: item.color }}
+            />
+            <span className="truncate font-medium text-slate-500">
+              {item.label}
+            </span>
+            <span className="ml-auto font-bold text-slate-800">
+              {item.value}
+            </span>
+            <span className="w-9 text-right text-[10px] font-medium text-slate-400">
+              {total ? Math.round((item.value / total) * 100) : 0}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 function HBar({ label, count, total, color }) {
   const pct = total > 0 ? (count / total) * 100 : 0;
   return (
@@ -110,7 +183,6 @@ function HBar({ label, count, total, color }) {
   );
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -442,6 +514,8 @@ export default function AdminDashboard() {
     totalTasks: stats.taskSummary.total || 0,
     doneTasks: stats.taskSummary.done || 0,
     progressTasks: stats.taskSummary.progress || 0,
+    onHoldTasks: stats.taskSummary.onHold || 0,
+    qaTestingTasks: stats.taskSummary.qaTesting || 0,
     todoTasks: stats.taskSummary.todo || 0,
     overdueTasks: stats.taskSummary.overdue || 0,
 
@@ -768,7 +842,7 @@ export default function AdminDashboard() {
         <div className="p-2 border-t border-slate-800">
           <button
             onClick={handleLogout}
-            className={`w-full rounded-xl text-slate-400 hover:text-white hover:bg-red-500/10 transition-all ${
+            className={`danger-action w-full rounded-xl text-slate-400 transition-all ${
               sidebarOpen
                 ? "flex items-center gap-3 px-3 py-2.5"
                 : "flex items-center justify-center py-3"
@@ -927,11 +1001,11 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
           {activeTab === "dashboard" && (
             <div className="space-y-4 w-full">
               {/* Top metrics */}
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   {
                     label: "Total Projects",
@@ -1016,370 +1090,484 @@ export default function AdminDashboard() {
                   </div>
                 ))}
               </div>
-
-              {/* Charts row */}
-              <div className="grid grid-cols-3 gap-3">
-                {/* Task completion donut */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Task Completion
-                  </p>
-                  {metricsLoading ? (
-                    <div className="flex h-[112px] items-center justify-center gap-2 text-xs font-semibold text-slate-400">
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
-                      Loading task chart...
+              {/* Dashboard distribution charts */}
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                        <Icons.Projects />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          Projects by Status
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          Portfolio distribution
+                        </p>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="flex items-center gap-4">
-                      <DonutChart
-                        value={m.doneTasks}
-                        total={m.totalTasks}
-                        label="tasks done"
-                      />
-                      <div className="flex-1 space-y-2">
-                        {[
-                          { label: "Done", val: m.doneTasks, color: "#0f172a" },
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500">
+                      {m.totalProjects} total
+                    </span>
+                  </div>
+                  <div className="relative min-h-48 p-5">
+                    {metricsLoading ? (
+                      <div className="flex h-36 items-center justify-center gap-2 text-xs font-semibold text-slate-400">
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-500" />
+                        Loading projects...
+                      </div>
+                    ) : (
+                      <DistributionPieChart
+                        centerLabel="projects"
+                        data={[
                           {
                             label: "Active",
-                            val: m.progressTasks,
-                            color: "#3b82f6",
+                            value: stats.projects.filter(
+                              (p) => p.status === "Active",
+                            ).length,
+                            color: "#10b981",
                           },
-                          { label: "Todo", val: m.todoTasks, color: "#cbd5e1" },
                           {
-                            label: "Overdue",
-                            val: m.overdueTasks,
-                            color: "#ef4444",
+                            label: "Planning",
+                            value: stats.projects.filter(
+                              (p) => p.status === "Planning",
+                            ).length,
+                            color: "#8b5cf6",
                           },
-                        ].map((d, i) => (
-                          <div
-                            key={i}
-                            className="flex items-center gap-2 text-[11px]"
-                          >
-                            <span
-                              className="w-2 h-2 rounded-sm shrink-0"
-                              style={{ backgroundColor: d.color }}
-                            />
-                            <span className="text-slate-400 flex-1">
-                              {d.label}
+                          {
+                            label: "Completed",
+                            value: stats.projects.filter(
+                              (p) => p.status === "Completed",
+                            ).length,
+                            color: "#2563eb",
+                          },
+                        ]}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                        <Icons.Activity />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          Task Completion
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          Overall delivery progress
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+                      {m.completionRate}% done
+                    </span>
+                  </div>
+                  <div className="relative min-h-48 p-5">
+                    {metricsLoading ? (
+                      <div className="flex h-36 items-center justify-center gap-2 text-xs font-semibold text-slate-400">
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />
+                        Loading tasks...
+                      </div>
+                    ) : (
+                      <>
+                        <DistributionPieChart
+                          centerLabel="tasks"
+                          data={[
+                            {
+                              label: "Completed",
+                              value: m.doneTasks,
+                              color: "#10b981",
+                            },
+                            {
+                              label: "In Progress",
+                              value: m.progressTasks,
+                              color: "#3b82f6",
+                            },
+                            {
+                              label: "On Hold",
+                              value: m.onHoldTasks,
+                              color: "#f59e0b",
+                            },
+                            {
+                              label: "QA Testing",
+                              value: m.qaTestingTasks,
+                              color: "#8b5cf6",
+                            },
+                            {
+                              label: "Todo",
+                              value: m.todoTasks,
+                              color: "#cbd5e1",
+                            },
+                          ]}
+                        />
+                        {m.overdueTasks > 0 && (
+                          <div className="mt-4 flex items-center justify-between rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[11px]">
+                            <span className="font-semibold text-red-600">
+                              Needs attention
                             </span>
-                            <span className="font-bold text-slate-700">
-                              {d.val}
+                            <span className="font-bold text-red-700">
+                              {m.overdueTasks} overdue
                             </span>
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                {/* Projects by status */}
-                <div className="relative bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Projects by Status
-                  </p>
-                  {metricsLoading && (
-                    <div className="absolute inset-x-4 bottom-4 top-10 z-10 flex items-center justify-center gap-2 rounded-lg bg-white/90 text-xs font-semibold text-slate-400">
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-500" />
-                      Loading project chart...
-                    </div>
-                  )}
-                  <div className="space-y-3">
-                    {[
-                      {
-                        label: "Active",
-                        count: stats.projects.filter(
-                          (p) => p.status === "Active",
-                        ).length,
-                        color: "#10b981",
-                      },
-                      {
-                        label: "Planning",
-                        count: stats.projects.filter(
-                          (p) => p.status === "Planning",
-                        ).length,
-                        color: "#7c3aed",
-                      },
-                      {
-                        label: "Completed",
-                        count: stats.projects.filter(
-                          (p) => p.status === "Completed",
-                        ).length,
-                        color: "#94a3b8",
-                      },
-                    ].map((bar, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-[11.5px] text-slate-500 font-medium">
-                            {bar.label}
-                          </span>
-                          <span className="text-[11.5px] font-bold text-slate-700">
-                            {bar.count}
-                          </span>
-                        </div>
-                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: m.totalProjects
-                                ? `${(bar.count / m.totalProjects) * 100}%`
-                                : "0%",
-                              backgroundColor: bar.color,
-                            }}
-                          />
-                        </div>
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-500">
+                        <Icons.Bug />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          Bugs by Status
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          Issue resolution overview
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                  <div className="mt-3 pt-3 border-t border-slate-100">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[11px] text-slate-400">
-                        Completion rate
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-700">
-                        {m.completionRate}%
-                      </span>
                     </div>
-                    <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-slate-900 transition-all duration-700"
-                        style={{ width: `${m.completionRate}%` }}
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500">
+                      {stats.bugs.length} total
+                    </span>
+                  </div>
+                  <div className="relative min-h-48 p-5">
+                    {metricsLoading ? (
+                      <div className="flex h-36 items-center justify-center gap-2 text-xs font-semibold text-slate-400">
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-red-500" />
+                        Loading bugs...
+                      </div>
+                    ) : (
+                      <DistributionPieChart
+                        centerLabel="bugs"
+                        data={[
+                          {
+                            label: "Open",
+                            value: stats.bugs.filter((b) => b.status === "OPEN")
+                              .length,
+                            color: "#ef4444",
+                          },
+                          {
+                            label: "In Progress",
+                            value: stats.bugs.filter(
+                              (b) => b.status === "IN_PROGRESS",
+                            ).length,
+                            color: "#3b82f6",
+                          },
+                          {
+                            label: "Resolved",
+                            value: stats.bugs.filter(
+                              (b) => b.status === "RESOLVED",
+                            ).length,
+                            color: "#10b981",
+                          },
+                          {
+                            label: "Won't Fix",
+                            value: stats.bugs.filter(
+                              (b) => b.status === "WONT_FIX",
+                            ).length,
+                            color: "#94a3b8",
+                          },
+                        ]}
                       />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bugs by status */}
-                <div className="relative bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Bugs by Status
-                  </p>
-                  {metricsLoading && (
-                    <div className="absolute inset-x-4 bottom-4 top-10 z-10 flex items-center justify-center gap-2 rounded-lg bg-white/90 text-xs font-semibold text-slate-400">
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-red-500" />
-                      Loading bug chart...
-                    </div>
-                  )}
-                  <div className="space-y-3">
-                    {[
-                      {
-                        label: "Open",
-                        count: (stats.bugs || []).filter(
-                          (b) => b.status === "OPEN",
-                        ).length,
-                        color: "#ef4444",
-                      },
-                      {
-                        label: "In Progress",
-                        count: (stats.bugs || []).filter(
-                          (b) => b.status === "IN_PROGRESS",
-                        ).length,
-                        color: "#3b82f6",
-                      },
-                      {
-                        label: "Resolved",
-                        count: (stats.bugs || []).filter(
-                          (b) => b.status === "RESOLVED",
-                        ).length,
-                        color: "#10b981",
-                      },
-                      {
-                        label: "Won't Fix",
-                        count: (stats.bugs || []).filter(
-                          (b) => b.status === "WONT_FIX",
-                        ).length,
-                        color: "#94a3b8",
-                      },
-                    ].map((bar, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-[11.5px] text-slate-500 font-medium">
-                            {bar.label}
-                          </span>
-                          <span className="text-[11.5px] font-bold text-slate-700">
-                            {bar.count}
-                          </span>
-                        </div>
-                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: (stats.bugs || []).length
-                                ? `${(bar.count / (stats.bugs || []).length) * 100}%`
-                                : "0%",
-                              backgroundColor: bar.color,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                    )}
                   </div>
                 </div>
               </div>
-
               {/* User Roles + Quick Links */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {/* User roles */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    User Roles
-                  </p>
-                  <div className="space-y-3">
-                    {[
-                      {
-                        label: "Employees",
-                        count: m.totalUsers,
-                        color: "#3b82f6",
-                      },
-                      {
-                        label: "Managers",
-                        count: m.managers,
-                        color: "#0f172a",
-                      },
-                      {
-                        label: "Admins",
-                        count: m.admins,
-                        color: "#f59e0b",
-                      },
-                    ].map((bar, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-[11.5px] text-slate-500 font-medium">
-                            {bar.label}
-                          </span>
-                          <span className="text-[11.5px] font-bold text-slate-700">
-                            {bar.count}
-                          </span>
-                        </div>
-                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: m.totalUsers
-                                ? `${(bar.count / m.totalUsers) * 100}%`
-                                : "0%",
-                              backgroundColor: bar.color,
-                            }}
-                          />
-                        </div>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                        <Icons.Employees />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          User Roles
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          Access distribution
+                        </p>
                       </div>
-                    ))}
+                    </div>
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600">
+                      {m.totalUsers} users
+                    </span>
                   </div>
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 text-center">
-                    {[
-                      { label: "Employees", val: m.totalUsers },
-                      { label: "Managers", val: m.managers },
-                      { label: "Admin", val: m.admins },
-                    ].map((d, i) => (
-                      <div key={i}>
-                        <p className="text-[15px] font-bold text-slate-800">
-                          {d.val}
-                        </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {d.label}
-                        </p>
-                      </div>
-                    ))}
+
+                  <div className="p-4">
+                    <div
+                      className="mb-3 flex h-2 overflow-hidden rounded-full bg-slate-100"
+                      aria-label="User role distribution"
+                    >
+                      {[
+                        { value: m.admins, color: "#f59e0b" },
+                        { value: m.pms, color: "#6366f1" },
+                        { value: m.developers, color: "#3b82f6" },
+                        { value: m.qaEngineers, color: "#8b5cf6" },
+                        { value: m.businessUsers, color: "#10b981" },
+                      ].map((role, index) => (
+                        <span
+                          key={index}
+                          className="h-full transition-all duration-700"
+                          style={{
+                            width: m.totalUsers
+                              ? `${(role.value / m.totalUsers) * 100}%`
+                              : "0%",
+                            backgroundColor: role.color,
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+                      {[
+                        {
+                          label: "Admins",
+                          value: m.admins,
+                          color: "#f59e0b",
+                          bg: "bg-amber-50",
+                        },
+                        {
+                          label: "Managers",
+                          value: m.pms,
+                          color: "#6366f1",
+                          bg: "bg-indigo-50",
+                        },
+                        {
+                          label: "Developers",
+                          value: m.developers,
+                          color: "#3b82f6",
+                          bg: "bg-blue-50",
+                        },
+                        {
+                          label: "QA",
+                          value: m.qaEngineers,
+                          color: "#8b5cf6",
+                          bg: "bg-violet-50",
+                        },
+                        {
+                          label: "Business",
+                          value: m.businessUsers,
+                          color: "#10b981",
+                          bg: "bg-emerald-50",
+                        },
+                      ].map((role) => (
+                        <div
+                          key={role.label}
+                          className={`rounded-lg border border-slate-100 px-2.5 py-2 ${role.bg}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: role.color }}
+                            />
+                            <span className="text-sm font-bold leading-none text-slate-800">
+                              {role.value}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex items-end justify-between gap-1">
+                            <span className="truncate text-[10px] font-semibold text-slate-600">
+                              {role.label}
+                            </span>
+                            <span className="text-[9px] text-slate-400">
+                              {m.totalUsers
+                                ? Math.round((role.value / m.totalUsers) * 100)
+                                : 0}
+                              %
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-
                 {/* Quick Links */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Quick Links
-                  </p>
-                  <div className="space-y-2">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                        <Icons.Activity />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          Quick Links
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          Common admin actions
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500">
+                      4 shortcuts
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 p-3">
                     {[
-                      { label: "Go to Projects", tab: "projects" },
-                      { label: "Go to Bug Reports", tab: "bugs" },
-                      { label: "Manage Users", tab: "employees" },
-                      { label: "View Reports", tab: "reports" },
-                    ].map((link, i) => (
+                      {
+                        label: "Projects",
+                        sub: `${m.totalProjects} total`,
+                        tab: "projects",
+                        Ic: Icons.Projects,
+                        style: "bg-indigo-50 text-indigo-600",
+                      },
+                      {
+                        label: "Bug Reports",
+                        sub: `${stats.bugs.length} issues`,
+                        tab: "bugs",
+                        Ic: Icons.Bug,
+                        style: "bg-red-50 text-red-500",
+                      },
+                      {
+                        label: "Manage Users",
+                        sub: `${m.totalUsers} users`,
+                        tab: "employees",
+                        Ic: Icons.Employees,
+                        style: "bg-blue-50 text-blue-600",
+                      },
+                      {
+                        label: "Reports",
+                        sub: "View insights",
+                        tab: "reports",
+                        Ic: Icons.Activity,
+                        style: "bg-emerald-50 text-emerald-600",
+                      },
+                    ].map((link) => (
                       <button
-                        key={i}
+                        key={link.tab}
                         onClick={() => setActiveTab(link.tab)}
-                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 transition-all group"
+                        className="group flex min-w-0 items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 text-left transition hover:border-indigo-200 hover:bg-indigo-50/60"
                       >
-                        <span>{link.label}</span>
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${link.style}`}
+                        >
+                          <link.Ic />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[11px] font-bold text-slate-700">
+                            {link.label}
+                          </span>
+                          <span className="block truncate text-[9px] text-slate-400">
+                            {link.sub}
+                          </span>
+                        </span>
+                        <span className="text-xs text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-500">
+                          →
+                        </span>
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
-
               {/* Recent Projects */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <p className="text-[12px] font-bold text-slate-700">
-                    Recent Projects
-                  </p>
-                  <button
-                    onClick={() => setActiveTab("projects")}
-                    className="text-[11px] text-slate-400 hover:text-indigo-500 transition-colors"
-                  >
-                    View all
-                  </button>
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                      <Icons.Projects />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        Recent Projects
+                      </p>
+                      <p className="text-[10px] text-slate-400">
+                        Latest portfolio activity
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500">
+                      {stats.projects.length} total
+                    </span>
+                    <button
+                      onClick={() => setActiveTab("projects")}
+                      className="rounded-lg px-2.5 py-1 text-[10px] font-bold text-indigo-600 hover:bg-indigo-50"
+                    >
+                      View all →
+                    </button>
+                  </div>
                 </div>
-
                 {projectsLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+                  <div className="flex items-center justify-center gap-2 py-8 text-[11px] font-semibold text-slate-400">
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-500" />
+                    Loading projects...
                   </div>
                 ) : stats.projects.length === 0 ? (
-                  <div className="py-8 text-center text-[12px] text-slate-400">
+                  <div className="py-8 text-center text-xs text-slate-400">
                     No projects yet
                   </div>
                 ) : (
-                  <div>
-                    {stats.projects.slice(0, 5).map((p) => (
-                      <div
-                        key={p._id}
-                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
-                      >
-                        <div className="flex items-center gap-2.5">
+                  <div className="grid grid-cols-1 lg:grid-cols-2">
+                    {stats.projects.slice(0, 6).map((project) => {
+                      const createdAt = project.createdAt
+                        ? new Date(project.createdAt)
+                        : null;
+                      const lead =
+                        project.projectLead?.name ||
+                        project.createdBy?.name ||
+                        "Not assigned";
+                      return (
+                        <button
+                          key={project._id}
+                          onClick={() => {
+                            setProjectOpenRequest({
+                              projectId: project._id,
+                              requestId: Date.now(),
+                            });
+                            setActiveTab("projects");
+                          }}
+                          className="group flex min-w-0 items-center gap-3 border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50 lg:odd:border-r"
+                        >
                           <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{
-                              backgroundColor:
-                                p.status === "Active"
-                                  ? "#10b981"
-                                  : p.status === "Planning"
-                                    ? "#7c3aed"
-                                    : "#94a3b8",
-                            }}
-                          />
-                          <span className="text-[12.5px] font-medium text-slate-700">
-                            {p.name}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`text-[11px] font-bold ${
-                              p.priority === "High"
-                                ? "text-red-500"
-                                : p.priority === "Medium"
-                                  ? "text-amber-500"
-                                  : "text-emerald-500"
-                            }`}
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${project.status === "Active" ? "bg-emerald-50 text-emerald-600" : project.status === "Planning" ? "bg-violet-50 text-violet-600" : "bg-blue-50 text-blue-600"}`}
                           >
-                            {p.priority}
+                            <Icons.Projects />
                           </span>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                              p.status === "Active"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : p.status === "Planning"
-                                  ? "bg-violet-50 text-violet-700 border-violet-200"
-                                  : "bg-slate-100 text-slate-500 border-slate-200"
-                            }`}
-                          >
-                            {p.status}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-bold text-slate-700">
+                              {project.name}
+                            </span>
+                            <span className="mt-1 block truncate text-[9px] text-slate-400">
+                              {lead} ·{" "}
+                              {createdAt && !Number.isNaN(createdAt.getTime())
+                                ? createdAt.toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                  })
+                                : "No date"}
+                            </span>
                           </span>
-                        </div>
-                      </div>
-                    ))}
+                          <span className="shrink-0 text-right">
+                            <span
+                              className={`block rounded-full px-2 py-0.5 text-[9px] font-bold ${project.status === "Active" ? "bg-emerald-50 text-emerald-700" : project.status === "Planning" ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}`}
+                            >
+                              {project.status}
+                            </span>
+                            <span
+                              className={`mt-1 block text-[9px] font-semibold ${project.priority === "High" ? "text-red-500" : project.priority === "Medium" ? "text-amber-500" : "text-emerald-500"}`}
+                            >
+                              {project.priority}
+                            </span>
+                          </span>
+                          <span className="text-slate-300 group-hover:text-indigo-500">
+                            →
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
-              </div>
+              </div>{" "}
             </div>
           )}
           {/* Project */}
@@ -1954,13 +2142,13 @@ export default function AdminDashboard() {
             />
           </KeepAliveTab>
 
-          {/* â”€â”€ TASKS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+          {/* TASKS TAB  */}
           {/* {activeTab === "tasks" && <TasksPage />} */}
           <KeepAliveTab active={activeTab === "tasks"}>
             <TasksPage onTaskUpdated={fetchStats} />
           </KeepAliveTab>
 
-          {/* â”€â”€ BUGS TAB (uses shared page) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+          {/* BUGS TAB (uses shared page) */}
           <KeepAliveTab active={activeTab === "bugs"}>
             <BugReportPage searchRequest={pageSearchRequest} />
           </KeepAliveTab>
@@ -1972,7 +2160,6 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* â”€â”€ SETTINGS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           {activeTab === "settings" && (
             <div className="max-w-5xl space-y-5">
               <RoleSettingsView

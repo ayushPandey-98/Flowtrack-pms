@@ -108,6 +108,90 @@ function BarChart({ data }) {
   );
 }
 
+function TaskStatusPie({ metrics }) {
+  const data = [
+    { label: "Done", value: metrics.done, color: "#10b981" },
+    { label: "In Progress", value: metrics.inProgress, color: "#3b82f6" },
+    { label: "QA Testing", value: metrics.qaTesting, color: "#8b5cf6" },
+    { label: "On Hold", value: metrics.onHold, color: "#f59e0b" },
+    { label: "Todo", value: metrics.todo, color: "#cbd5e1" },
+  ];
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  let consumed = 0;
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-28 w-28 shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label="Tasks by status">
+          <circle cx="50" cy="50" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="12" />
+          {data.map((item) => {
+            const segment = total ? (item.value / total) * circumference : 0;
+            const offset = consumed;
+            consumed += segment;
+            return <circle key={item.label} cx="50" cy="50" r={radius} fill="none" stroke={item.color} strokeWidth="12" strokeDasharray={`${segment} ${circumference - segment}`} strokeDashoffset={-offset} className="transition-all duration-700" />;
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xl font-bold leading-none text-slate-800">{metrics.rate}%</span>
+          <span className="mt-1 text-[8px] font-bold uppercase tracking-widest text-slate-400">Complete</span>
+        </div>
+      </div>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        {data.map((item) => (
+          <div key={item.label} className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+            <span className="truncate text-[10px] font-medium text-slate-500">{item.label}</span>
+            <span className="ml-auto text-[11px] font-bold text-slate-700">{item.value}</span>
+            <span className="w-8 text-right text-[9px] text-slate-400">{total ? Math.round((item.value / total) * 100) : 0}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function ProjectStatusPie({ projects }) {
+  const data = [
+    { label: "Active", value: projects.filter((project) => project.status === "Active").length, color: "#10b981" },
+    { label: "Planning", value: projects.filter((project) => project.status === "Planning").length, color: "#8b5cf6" },
+    { label: "Completed", value: projects.filter((project) => project.status === "Completed").length, color: "#3b82f6" },
+  ];
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  let consumed = 0;
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-28 w-28 shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label="Projects by status">
+          <circle cx="50" cy="50" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="12" />
+          {data.map((item) => {
+            const segment = total ? (item.value / total) * circumference : 0;
+            const offset = consumed;
+            consumed += segment;
+            return <circle key={item.label} cx="50" cy="50" r={radius} fill="none" stroke={item.color} strokeWidth="12" strokeDasharray={`${segment} ${circumference - segment}`} strokeDashoffset={-offset} className="transition-all duration-700" />;
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xl font-bold leading-none text-slate-800">{projects.length}</span>
+          <span className="mt-1 text-[8px] font-bold uppercase tracking-widest text-slate-400">Projects</span>
+        </div>
+      </div>
+      <div className="min-w-0 flex-1 space-y-2.5">
+        {data.map((item) => (
+          <div key={item.label} className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+            <span className="text-[11px] font-medium text-slate-500">{item.label}</span>
+            <span className="ml-auto text-xs font-bold text-slate-700">{item.value}</span>
+            <span className="w-8 text-right text-[9px] text-slate-400">{total ? Math.round((item.value / total) * 100) : 0}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 // ── Mini Progress Bar ─────────────────────────────────────────────────────────
 function ProgressBar({ value, color = "#0f172a" }) {
   return (
@@ -126,6 +210,8 @@ function Badge({ label, variant }) {
     done: "bg-emerald-50 text-emerald-700 border border-emerald-200",
     progress: "bg-blue-50 text-blue-700 border border-blue-200",
     todo: "bg-slate-50 text-slate-600 border border-slate-200",
+    qa: "bg-violet-50 text-violet-700 border border-violet-200",
+    hold: "bg-amber-50 text-amber-700 border border-amber-200",
     high: "bg-red-50 text-red-700 border border-red-200",
     medium: "bg-amber-50 text-amber-700 border border-amber-200",
     low: "bg-green-50 text-green-700 border border-green-200",
@@ -148,6 +234,8 @@ function getStatusVariant(s) {
     DONE: "done",
     IN_PROGRESS: "progress",
     TODO: "todo",
+    QA_TESTING: "qa",
+    ON_HOLD: "hold",
     Active: "active",
     Planning: "planning",
   };
@@ -230,6 +318,7 @@ export default function DeveloperDashboard() {
 
       TODO: "bg-slate-50 text-slate-600 border-slate-200",
       IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
+      ON_HOLD: "bg-amber-50 text-amber-700 border-amber-200",
       QA_TESTING: "bg-purple-50 text-purple-700 border-purple-200",
       DONE: "bg-emerald-50 text-emerald-700 border-emerald-200",
     };
@@ -242,10 +331,10 @@ export default function DeveloperDashboard() {
 
     const isDone = value === "DONE";
     const options = isSelfCreated
-      ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
+      ? ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]
       : isDone
         ? ["DONE"]
-        : ["TODO", "IN_PROGRESS", "QA_TESTING"];
+        : ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING"];
     const isDisabled = (!isSelfCreated && isDone) || isUpdating;
 
     return (
@@ -259,9 +348,11 @@ export default function DeveloperDashboard() {
                 ? "bg-emerald-500"
                 : value === "IN_PROGRESS"
                   ? "bg-blue-500"
-                  : value === "QA_TESTING"
-                    ? "bg-purple-500"
-                    : "bg-slate-400"
+                  : value === "ON_HOLD"
+                    ? "bg-amber-500"
+                    : value === "QA_TESTING"
+                      ? "bg-purple-500"
+                      : "bg-slate-400"
             }`}
           />
         </div>
@@ -282,9 +373,11 @@ export default function DeveloperDashboard() {
           ? "border-emerald-200 bg-emerald-50 text-emerald-700"
           : value === "IN_PROGRESS"
             ? "border-blue-200 bg-blue-50 text-blue-700"
-            : value === "QA_TESTING"
-              ? "border-purple-200 bg-purple-50 text-purple-700"
-              : "border-slate-200 bg-slate-50 text-slate-600"
+            : value === "ON_HOLD"
+              ? "border-amber-200 bg-amber-50 text-amber-700"
+              : value === "QA_TESTING"
+                ? "border-purple-200 bg-purple-50 text-purple-700"
+                : "border-slate-200 bg-slate-50 text-slate-600"
       }
     `}
         >
@@ -292,11 +385,13 @@ export default function DeveloperDashboard() {
             <option key={opt} value={opt}>
               {opt === "IN_PROGRESS"
                 ? "In Progress"
-                : opt === "QA_TESTING"
-                  ? "QA Testing"
-                  : opt === "TODO"
-                    ? "Todo"
-                    : opt}
+                : opt === "ON_HOLD"
+                  ? "On Hold"
+                  : opt === "QA_TESTING"
+                    ? "QA Testing"
+                    : opt === "TODO"
+                      ? "Todo"
+                      : opt}
             </option>
           ))}
         </select>
@@ -454,7 +549,8 @@ export default function DeveloperDashboard() {
                 allProjects.filter((project) =>
                   project.teamMembers?.some(
                     (member) =>
-                      (typeof member === "object" ? member._id : member) === user?._id,
+                      (typeof member === "object" ? member._id : member) ===
+                      user?._id,
                   ),
                 ),
               );
@@ -475,14 +571,17 @@ export default function DeveloperDashboard() {
               const allTasks = res.data?.data || res.data || [];
               setTasks(
                 allTasks.filter((task) => {
-                  const assigneeIds = task.assignees?.map((a) =>
-                    typeof a === "object" ? a._id : a,
-                  ) || [];
+                  const assigneeIds =
+                    task.assignees?.map((a) =>
+                      typeof a === "object" ? a._id : a,
+                    ) || [];
                   const createdById =
                     typeof task.createdBy === "object"
                       ? task.createdBy?._id
                       : task.createdBy;
-                  return assigneeIds.includes(user?._id) || createdById === user?._id;
+                  return (
+                    assigneeIds.includes(user?._id) || createdById === user?._id
+                  );
                 }),
               );
             })
@@ -499,14 +598,24 @@ export default function DeveloperDashboard() {
   }, [user?._id]);
 
   useEffect(() => {
-    const handleDataMutation = () => {
+    const handleDataMutation = (event) => {
+      const currentUserId = user?._id || user?.id;
+      const performedBy = event?.detail?.performedBy;
+      const isOwnSocketUpdate =
+        event?.detail?.source === "socket" &&
+        currentUserId &&
+        performedBy &&
+        String(currentUserId) === String(performedBy);
+
+      // Own task updates are already applied optimistically to the changed row.
+      if (isOwnSocketUpdate) return;
       refreshMyTasks();
     };
 
     window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
     return () =>
       window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-  }, []);
+  }, [user?._id, user?.id]);
 
   // Reset pagination when filters or search changes
   useEffect(() => {
@@ -591,6 +700,7 @@ export default function DeveloperDashboard() {
     done: tasks.filter((t) => t.status === "DONE").length,
     inProgress: tasks.filter((t) => t.status === "IN_PROGRESS").length,
     qaTesting: tasks.filter((t) => t.status === "QA_TESTING").length,
+    onHold: tasks.filter((t) => t.status === "ON_HOLD").length,
     todo: tasks.filter((t) => t.status === "TODO").length,
     overdue: tasks.filter((t) => {
       if (!t.dueDate) return false;
@@ -611,9 +721,15 @@ export default function DeveloperDashboard() {
     if (query.length < 2) return [];
 
     const matches = (values) =>
-      values.some((value) => String(value || "").toLowerCase().includes(query));
+      values.some((value) =>
+        String(value || "")
+          .toLowerCase()
+          .includes(query),
+      );
     const startsWithQuery = (value) =>
-      String(value || "").toLowerCase().startsWith(query);
+      String(value || "")
+        .toLowerCase()
+        .startsWith(query);
 
     const projectResults = projects
       .filter((item) => matches([item.name, item.description]))
@@ -633,7 +749,9 @@ export default function DeveloperDashboard() {
         type: "sprint",
         tab: "sprints",
         title: item.name || "Unnamed sprint",
-        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        subtitle: [item.projectId?.name, item.status]
+          .filter(Boolean)
+          .join(" · "),
         priority: startsWithQuery(item.name) ? 0 : 1,
       }));
 
@@ -652,7 +770,9 @@ export default function DeveloperDashboard() {
         type: "task",
         tab: "tasks",
         title: item.title || "Untitled task",
-        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        subtitle: [item.projectId?.name, item.status]
+          .filter(Boolean)
+          .join(" · "),
         priority: startsWithQuery(item.title) ? 0 : 1,
       }));
 
@@ -822,23 +942,23 @@ export default function DeveloperDashboard() {
         </nav>
 
         {/* Logout */}
-        <div className="p-2 border-t border-slate-800">
+        <div className="border-t border-slate-800 p-2">
           <button
             onClick={handleLogout}
-            className={`w-full rounded-xl text-slate-400 hover:text-white hover:bg-red-500/10 transition-all ${
+            className={`group w-full rounded-xl border border-slate-700/80 bg-slate-800/70 text-slate-300 shadow-sm transition-all duration-200 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 ${
               sidebarOpen
-                ? "flex items-center gap-3 px-3 py-2.5"
-                : "flex items-center justify-center py-3"
+                ? "flex items-center gap-3 px-2.5 py-2"
+                : "flex items-center justify-center p-2"
             }`}
           >
-            <Icons.Logout />
-
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-700/70 text-slate-300 transition-colors group-hover:bg-red-500/15 group-hover:text-red-200">
+              <Icons.Logout />
+            </span>
             {sidebarOpen && (
-              <span className="text-xs font-medium">Sign Out</span>
+              <span className="text-xs font-semibold tracking-wide">Sign Out</span>
             )}
           </button>
-        </div>
-      </aside>
+        </div>      </aside>
 
       {/* ── Main ────────────────────────────────────────────────────────── */}
       <div
@@ -970,7 +1090,7 @@ export default function DeveloperDashboard() {
         {/* Content */}
         <main className="flex-1 p-6 overflow-auto">
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
-            {activeTab === "dashboard" && (
+          {activeTab === "dashboard" && (
             <div className="space-y-4 w-full">
               {/* Metric cards */}
               <div className="grid grid-cols-4 gap-3">
@@ -1060,283 +1180,103 @@ export default function DeveloperDashboard() {
               </div>
 
               {/* Charts row */}
-              <div className="grid grid-cols-3 gap-3">
-                {/* Task Completion Donut */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Task Completion
-                  </p>
-                  <DonutChart completed={metrics.done} total={metrics.total} />
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-x-3 gap-y-2">
-                    {[
-                      { label: "Done", val: metrics.done, color: "#0f172a" },
-                      {
-                        label: "Progress",
-                        val: metrics.inProgress,
-                        color: "#3b82f6",
-                      },
-                      { label: "Todo", val: metrics.todo, color: "#cbd5e1" },
-                      {
-                        label: "Overdue",
-                        val: metrics.overdue,
-                        color: "#ef4444",
-                      },
-                    ].map((d, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center gap-1.5 text-[11px]"
-                      >
-                        <span
-                          className="w-2 h-2 rounded-sm shrink-0"
-                          style={{ backgroundColor: d.color }}
-                        />
-                        <span className="text-slate-400 flex-1">{d.label}</span>
-                        <span className="font-bold text-slate-700">
-                          {d.val}
-                        </span>
-                      </div>
-                    ))}
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                {/* Task completion */}
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><Icons.Check /></span><div><p className="text-xs font-bold text-slate-700">Task Completion</p><p className="text-[10px] text-slate-400">Status distribution</p></div></div>
+                    <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{metrics.done}/{metrics.total} done</span>
+                  </div>
+                  <div className="p-4">
+                    {dashboardTasksLoading ? <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />Loading tasks...</div> : <TaskStatusPie metrics={metrics} />}
                   </div>
                 </div>
 
-                {/* Task Breakdown Bar */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Task Breakdown
-                  </p>
-                  <BarChart
-                    data={[
-                      { label: "Todo", value: metrics.todo, color: "#cbd5e1" },
-                      {
-                        label: "Progress",
-                        value: metrics.inProgress,
-                        color: "#3b82f6",
-                      },
-                      { label: "Done", value: metrics.done, color: "#0f172a" },
-                      {
-                        label: "Overdue",
-                        value: metrics.overdue,
-                        color: "#ef4444",
-                      },
-                    ]}
-                  />
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
-                    {[
-                      { label: "Todo", val: metrics.todo, color: "#cbd5e1" },
-                      {
-                        label: "In Progress",
-                        val: metrics.inProgress,
-                        color: "#3b82f6",
-                      },
-                      { label: "Done", val: metrics.done, color: "#0f172a" },
-                      {
-                        label: "Overdue",
-                        val: metrics.overdue,
-                        color: "#ef4444",
-                      },
-                    ].map((d, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between items-center mb-1">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="w-2 h-2 rounded-sm shrink-0"
-                              style={{ backgroundColor: d.color }}
-                            />
-                            <span className="text-[11px] text-slate-500">
-                              {d.label}
-                            </span>
-                          </div>
-                          <span className="text-[11px] font-bold text-slate-700">
-                            {d.val}
-                          </span>
-                        </div>
-                        <div className="h-[4px] bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: metrics.total
-                                ? `${(d.val / metrics.total) * 100}%`
-                                : "0%",
-                              backgroundColor: d.color,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                {/* Task breakdown */}
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icons.Tasks /></span><div><p className="text-xs font-bold text-slate-700">Task Breakdown</p><p className="text-[10px] text-slate-400">Workload comparison</p></div></div>
+                    <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${metrics.overdue ? "border-red-100 bg-red-50 text-red-600" : "border-slate-200 bg-white text-slate-500"}`}>{metrics.overdue} overdue</span>
+                  </div>
+                  <div className="p-4">
+                    {dashboardTasksLoading ? <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />Loading tasks...</div> : (
+                      <BarChart data={[
+                        { label: "Todo", value: metrics.todo, color: "#cbd5e1" },
+                        { label: "Progress", value: metrics.inProgress, color: "#3b82f6" },
+                        { label: "On Hold", value: metrics.onHold, color: "#f59e0b" },
+                        { label: "QA Test", value: metrics.qaTesting, color: "#8b5cf6" },
+                        { label: "Done", value: metrics.done, color: "#10b981" },
+                      ]} />
+                    )}
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[10px] text-slate-400"><span>{metrics.total} assigned tasks</span><span className="font-semibold text-slate-600">{metrics.rate}% complete</span></div>
                   </div>
                 </div>
-
                 {/* Projects summary */}
-                <div className="relative bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  {projectsLoading && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl bg-white/95">
-                      <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600" />
-                      <span className="mt-2 text-[11px] font-semibold text-slate-400">Loading projects...</span>
+                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Icons.Folder /></span>
+                      <div><p className="text-xs font-bold text-slate-700">Projects</p><p className="text-[10px] text-slate-400">Assigned portfolio</p></div>
                     </div>
-                  )}
-                  <p className="text-[12px] font-bold text-slate-700 mb-3">
-                    Projects
-                  </p>
-
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 bg-slate-900 rounded-lg flex items-center justify-center text-white shrink-0">
-                      <Icons.Folder />
-                    </div>
-                    <div>
-                      <p className="text-[26px] font-bold text-slate-800 leading-none">
-                        {projects.length}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Assigned to you
-                      </p>
-                    </div>
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600">{projects.length} total</span>
                   </div>
-
-                  <div className="space-y-3">
-                    {[
-                      {
-                        label: "Active",
-                        count: projects.filter((p) => p.status === "Active")
-                          .length,
-                        color: "#10b981",
-                        bg: "bg-emerald-50",
-                      },
-                      {
-                        label: "Planning",
-                        count: projects.filter((p) => p.status === "Planning")
-                          .length,
-                        color: "#7c3aed",
-                        bg: "bg-violet-50",
-                      },
-                      {
-                        label: "Other",
-                        count: projects.filter(
-                          (p) => !["Active", "Planning"].includes(p.status),
-                        ).length,
-                        color: "#94a3b8",
-                        bg: "bg-slate-50",
-                      },
-                    ].map((row, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between items-center mb-1">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: row.color }}
-                            />
-                            <span className="text-[11.5px] text-slate-500 font-medium">
-                              {row.label}
-                            </span>
-                          </div>
-                          <span className="text-[11.5px] font-bold text-slate-700">
-                            {row.count}
-                          </span>
-                        </div>
-                        <div className="h-[5px] bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: projects.length
-                                ? `${(row.count / projects.length) * 100}%`
-                                : "0%",
-                              backgroundColor: row.color,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="p-4">
+                    {projectsLoading ? (
+                      <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-500" />Loading projects...</div>
+                    ) : (
+                      <ProjectStatusPie projects={projects} />
+                    )}
                   </div>
-
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 text-center">
-                    {[
-                      {
-                        label: "Active",
-                        val: projects.filter((p) => p.status === "Active")
-                          .length,
-                      },
-                      {
-                        label: "Planning",
-                        val: projects.filter((p) => p.status === "Planning")
-                          .length,
-                      },
-                      {
-                        label: "Other",
-                        val: projects.filter(
-                          (p) => !["Active", "Planning"].includes(p.status),
-                        ).length,
-                      },
-                    ].map((d, i) => (
-                      <div key={i}>
-                        <p className="text-[15px] font-bold text-slate-800">
-                          {d.val}
-                        </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {d.label}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+                </div>              </div>
 
               {/* Recent Tasks */}
-              {tasks.length > 0 && (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                    <p className="text-[12px] font-bold text-slate-700">
-                      Recent Tasks
-                    </p>
-                    <button
-                      onClick={() => setActiveTab("tasks")}
-                      className="text-[11px] text-slate-400 hover:text-indigo-500 transition-colors"
-                    >
-                      View all →
-                    </button>
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icons.Tasks /></span>
+                    <div><p className="text-xs font-bold text-slate-700">Recent Tasks</p><p className="text-[10px] text-slate-400">Latest assigned work</p></div>
                   </div>
-
-                  <div>
-                    {tasks.slice(0, 4).map((task) => (
-                      <div
-                        key={task._id}
-                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              task.status === "DONE"
-                                ? "bg-emerald-500"
-                                : task.status === "IN_PROGRESS"
-                                  ? "bg-blue-500"
-                                  : task.status === "OVERDUE"
-                                    ? "bg-red-400"
-                                    : "bg-slate-300"
-                            }`}
-                          />
-                          <p className="text-[12.5px] font-medium text-slate-700">
-                            {task.title}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge
-                            label={task.priority}
-                            variant={getPriorityVariant(task.priority)}
-                          />
-                          <Badge
-                            label={task.status.replace("_", " ")}
-                            variant={getStatusVariant(task.status)}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500">{tasks.length} total</span>
+                    <button onClick={() => setActiveTab("tasks")} className="rounded-lg px-2.5 py-1 text-[10px] font-bold text-indigo-600 transition hover:bg-indigo-50">View all →</button>
                   </div>
                 </div>
-              )}
-            </div>
+
+                {dashboardTasksLoading ? (
+                  <div className="flex items-center justify-center gap-2 py-8 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />Loading recent tasks...</div>
+                ) : tasks.length === 0 ? (
+                  <div className="py-8 text-center"><p className="text-xs font-semibold text-slate-600">No tasks assigned</p><p className="mt-1 text-[10px] text-slate-400">New tasks will appear here.</p></div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {tasks.slice(0, 5).map((task) => {
+                      const dueDate = task.dueDate ? new Date(task.dueDate) : null;
+                      const isOverdue = dueDate && !Number.isNaN(dueDate.getTime()) && dueDate < new Date() && task.status !== "DONE";
+                      const projectName = task.projectId?.name || task.project?.name || "No project";
+                      return (
+                        <button key={task._id} onClick={() => handleViewTask(task)} className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${task.status === "DONE" ? "bg-emerald-50 text-emerald-600" : task.status === "QA_TESTING" ? "bg-violet-50 text-violet-600" : task.status === "ON_HOLD" ? "bg-amber-50 text-amber-600" : "bg-blue-50 text-blue-600"}`}>{task.title?.charAt(0)?.toUpperCase() || "T"}</span>
+                            <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-700">{task.title}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400"><span className="truncate">{projectName}</span><span className="h-1 w-1 rounded-full bg-slate-300" /><span className={isOverdue ? "font-semibold text-red-500" : ""}>{dueDate && !Number.isNaN(dueDate.getTime()) ? `${isOverdue ? "Overdue · " : "Due "}${dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "No due date"}</span></div></div>
+                          </div>
+                          <div className="flex items-center gap-2 pl-11 sm:pl-0">
+                            <Badge label={task.priority || "Normal"} variant={getPriorityVariant(task.priority)} />
+                            <Badge label={(task.status || "TODO").replaceAll("_", " ")} variant={getStatusVariant(task.status)} />
+                            <span className="text-slate-300">→</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>            </div>
           )}
 
           {/* ── PROJECTS ───────────────────────────────────────────────── */}
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectsPage onRefresh={() => {}} searchRequest={pageSearchRequest} />
+            <ProjectsPage
+              onRefresh={() => {}}
+              searchRequest={pageSearchRequest}
+            />
           </KeepAliveTab>
           {/* Sprint */}
           <KeepAliveTab active={activeTab === "sprints"}>
@@ -1546,6 +1486,8 @@ export default function DeveloperDashboard() {
                             <option value="TODO">Todo</option>
 
                             <option value="IN_PROGRESS">Progress</option>
+
+                            <option value="ON_HOLD">On Hold</option>
 
                             <option value="QA_TESTING">QA</option>
 
@@ -1758,6 +1700,15 @@ export default function DeveloperDashboard() {
                                           }
                                           task={task}
                                         />
+                                        {task.status === "DONE" &&
+                                          ["ADMIN", "PM"].includes(
+                                            task.createdBy?.role,
+                                          ) &&
+                                          task.closedBy?.name && (
+                                            <p className="mt-1 text-[9px] font-medium text-slate-400">
+                                              Task done by {task.closedBy.name}
+                                            </p>
+                                          )}
                                       </td>
 
                                       <td className="px-4 py-3 flex gap-1.5">

@@ -8,7 +8,7 @@ import {
   useMemo,
 } from "react";
 import io from "socket.io-client";
-import { clearApiGetCache } from "../services/api.js";
+import { clearApiGetCache, DATA_MUTATED_EVENT } from "../services/api.js";
 
 const AuthContext = createContext();
 
@@ -172,13 +172,33 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     if (!token) return;
 
-    const onFocus = () => refreshUser();
+    let lastLiveRefreshAt = 0;
+    const refreshVisibleState = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastLiveRefreshAt < 1000) return;
+      lastLiveRefreshAt = now;
+
+      refreshUser();
+      clearApiGetCache();
+      window.dispatchEvent(
+        new CustomEvent(DATA_MUTATED_EVENT, {
+          detail: {
+            source: "tab-focus",
+            action: "refresh",
+            timestamp: now,
+          },
+        }),
+      );
+    };
     const intervalId = window.setInterval(refreshUser, 30000);
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", refreshVisibleState);
+    document.addEventListener("visibilitychange", refreshVisibleState);
 
     return () => {
       window.clearInterval(intervalId);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", refreshVisibleState);
+      document.removeEventListener("visibilitychange", refreshVisibleState);
     };
   }, [token, refreshUser]);
 
@@ -227,6 +247,27 @@ export const AuthProvider = ({ children }) => {
       socketRef.current.on("user:role-changed", () => {
         refreshUser();
       });
+
+      const notifyRealtimeRefresh = (event = {}) => {
+        clearApiGetCache();
+        window.dispatchEvent(
+          new CustomEvent(DATA_MUTATED_EVENT, {
+            detail: {
+              source: "socket",
+              entity: "task",
+              ...event,
+              timestamp: Date.now(),
+            },
+          }),
+        );
+      };
+
+      socketRef.current.on("task:changed", notifyRealtimeRefresh);
+      socketRef.current.on("connect", () => {
+        if (socketRef.current?.recovered) {
+          notifyRealtimeRefresh({ action: "reconnected" });
+        }
+      });
       setSocket(socketRef.current);
       console.log("Socket: Connected once on valid token");
     }
@@ -263,7 +304,8 @@ export const AuthProvider = ({ children }) => {
     };
 
     window.addEventListener("flowtrack:auth-invalid", onAuthInvalid);
-    return () => window.removeEventListener("flowtrack:auth-invalid", onAuthInvalid);
+    return () =>
+      window.removeEventListener("flowtrack:auth-invalid", onAuthInvalid);
   }, [logout]);
 
   const setAuthError = (errorMsg) => {

@@ -56,14 +56,19 @@ const ProjectAttachmentRow = ({ attachment, index }) => {
           <Icons.File />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xs font-bold text-slate-800" title={filename}>
+          <p
+            className="truncate text-xs font-bold text-slate-800"
+            title={filename}
+          >
             {filename}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium text-slate-400">
             <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-500">
               {extension}
             </span>
-            <span>{formatAttachmentSize(attachment?.fileSize || attachment?.size)}</span>
+            <span>
+              {formatAttachmentSize(attachment?.fileSize || attachment?.size)}
+            </span>
             {uploadedDate && <span>Uploaded {uploadedDate}</span>}
           </div>
         </div>
@@ -253,6 +258,8 @@ function StatusSelect({ value, onChange }) {
         <option value="TODO">Todo</option>
 
         <option value="IN_PROGRESS">In Progress</option>
+
+        <option value="ON_HOLD">On Hold</option>
 
         <option value="QA_TESTING">QA Testing</option>
 
@@ -1861,6 +1868,15 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                                     variant={getStatusVariant(task.status)}
                                   />
                                 )}
+                                {task.status === "DONE" &&
+                                  ["ADMIN", "PM"].includes(
+                                    task.createdBy?.role,
+                                  ) &&
+                                  task.closedBy?.name && (
+                                    <p className="mt-1 text-[9px] text-slate-400">
+                                      Task done by {task.closedBy.name}
+                                    </p>
+                                  )}
                               </div>
                             </td>
                           </tr>
@@ -2578,7 +2594,9 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200">
                     <Icons.File />
                   </div>
-                  <p className="text-xs font-bold text-slate-600">No attachments yet</p>
+                  <p className="text-xs font-bold text-slate-600">
+                    No attachments yet
+                  </p>
                   <p className="mt-1 text-[11px] text-slate-400">
                     Project documents will appear here after upload.
                   </p>
@@ -2587,7 +2605,12 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                 <div className="mt-5 grid gap-2">
                   {attachments.map((attachment, index) => (
                     <ProjectAttachmentRow
-                      key={attachment?.fileUrl || attachment?._id || attachment?.id || index}
+                      key={
+                        attachment?.fileUrl ||
+                        attachment?._id ||
+                        attachment?.id ||
+                        index
+                      }
                       attachment={attachment}
                       index={index}
                     />
@@ -3799,14 +3822,23 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
 
                         {attachments.length === 0 ? (
                           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center">
-                            <p className="text-xs font-bold text-slate-500">No uploaded files</p>
-                            <p className="mt-1 text-[10px] text-slate-400">Choose files above to add project documents.</p>
+                            <p className="text-xs font-bold text-slate-500">
+                              No uploaded files
+                            </p>
+                            <p className="mt-1 text-[10px] text-slate-400">
+                              Choose files above to add project documents.
+                            </p>
                           </div>
                         ) : (
                           <div className="grid gap-2">
                             {attachments.map((attachment, index) => (
                               <ProjectAttachmentRow
-                                key={attachment?._id || attachment?.fileUrl || attachment?.id || index}
+                                key={
+                                  attachment?._id ||
+                                  attachment?.fileUrl ||
+                                  attachment?.id ||
+                                  index
+                                }
                                 attachment={attachment}
                                 index={index}
                               />

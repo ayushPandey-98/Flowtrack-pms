@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from "react";
-import { API, getTask, addTaskComment } from "../services/api";
-import { io } from "socket.io-client";
+import {
+  API,
+  getTask,
+  addTaskComment,
+  clearApiGetCache,
+  DATA_MUTATED_EVENT,
+} from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import TaskViewModal from "../components/TaskViewModal";
@@ -66,7 +71,7 @@ function useDebouncedValue(value, delay = 350) {
   return debouncedValue;
 }
 
-function StatusSelect({ value, onChange }) {
+function StatusSelect({ value, onChange, task, user }) {
   const options = [
     {
       value: "TODO",
@@ -79,6 +84,12 @@ function StatusSelect({ value, onChange }) {
       label: "In Progress",
       cls: "bg-blue-50 text-blue-700 border-blue-200",
       dot: "bg-blue-500",
+    },
+    {
+      value: "ON_HOLD",
+      label: "On Hold",
+      cls: "bg-amber-50 text-amber-700 border-amber-200",
+      dot: "bg-amber-500",
     },
     {
       value: "QA_TESTING",
@@ -94,7 +105,32 @@ function StatusSelect({ value, onChange }) {
     },
   ];
 
-  const active = options.find((o) => o.value === value) || options[0];
+  const creatorRole = task?.createdBy?.role;
+  const projectLeadId =
+    task?.projectId?.projectLead?._id || task?.projectId?.projectLead;
+  const projectCreatorId =
+    task?.projectId?.createdBy?._id || task?.projectId?.createdBy;
+  const projectMemberIds = (task?.projectId?.teamMembers || []).map(
+    (member) => member?._id || member,
+  );
+  const currentUserId = user?._id || user?.id;
+  const isSameProjectPm =
+    user?.role === "PM" &&
+    [projectLeadId, projectCreatorId, ...projectMemberIds].some(
+      (memberId) =>
+        memberId?.toString() === currentUserId?.toString(),
+    );
+  const canCloseAdminPmTask = user?.role === "ADMIN" || isSameProjectPm;
+  const visibleOptions =
+    task &&
+    ["ADMIN", "PM"].includes(creatorRole) &&
+    !canCloseAdminPmTask &&
+    value !== "DONE"
+      ? options.filter((option) => option.value !== "DONE")
+      : options;
+
+  const active =
+    visibleOptions.find((o) => o.value === value) || visibleOptions[0];
 
   return (
     <div className="relative w-full">
@@ -115,7 +151,7 @@ function StatusSelect({ value, onChange }) {
         `}
         style={{ backgroundImage: "none" }}
       >
-        {options.map((opt) => (
+        {visibleOptions.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
@@ -141,6 +177,98 @@ function StatusSelect({ value, onChange }) {
   );
 }
 /* eslint-disable-next-line no-unused-vars */
+function SearchableProjectSelect({ projects, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef(null);
+  const searchRef = useRef(null);
+
+  const selectedProject = projects.find((project) => String(project._id) === String(value));
+  const filteredProjects = projects.filter((project) =>
+    (project.name || "").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery("");
+    requestAnimationFrame(() => searchRef.current?.focus());
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-sm text-slate-800 transition-all hover:border-slate-300 hover:bg-white focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+      >
+        <span className={selectedProject ? "truncate" : "truncate text-slate-400"}>
+          {selectedProject?.name || "Select project..."}
+        </span>
+        <svg className={`ml-2 h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-100 p-2">
+            <div className="relative">
+              <svg className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search projects..."
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+          </div>
+          <div role="listbox" className="max-h-52 overflow-y-auto p-1.5">
+            {filteredProjects.length ? filteredProjects.map((project) => {
+              const selected = String(project._id) === String(value);
+              return (
+                <button
+                  key={project._id}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => { onChange(project._id); setOpen(false); }}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${selected ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}
+                >
+                  <span className="truncate">{project.name}</span>
+                  {selected && <span className="ml-2 text-blue-600">✓</span>}
+                </button>
+              );
+            }) : (
+              <p className="px-3 py-5 text-center text-xs text-slate-400">No projects found</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 function getStatusVariant(s) {
   return (
     {
@@ -400,45 +528,30 @@ export default function TasksPage({ onTaskUpdated }) {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const url = import.meta.env.VITE_API_URL;
-
-    const socket = io(url.replace(/\/$/, ""), {
-      auth: { token },
-      transports: ["websocket"],
-    });
-
-    const handler = (evt) => {
-      const performedBy = evt?.performedBy;
+    const handleRealtimeMutation = (event) => {
+      const detail = event?.detail || {};
       const currentUserId = user?._id || user?.id;
-      if (
-        performedBy &&
+      const isLocalStatusUpdate = detail.source === "task-status-local";
+      const isOwnSocketUpdate =
+        detail.source === "socket" &&
         currentUserId &&
-        String(performedBy) === String(currentUserId)
-      ) {
-        return;
-      }
-      refreshFromRealtimeEvent(evt);
+        detail.performedBy &&
+        String(currentUserId) === String(detail.performedBy);
+
+      // The changed row is updated optimistically below. Ignore only the
+      // local API event and its socket echo so the whole table does not reload.
+      if (isLocalStatusUpdate || isOwnSocketUpdate) return;
+
+      clearApiGetCache();
+      refreshFromRealtimeEvent(detail);
     };
 
-    socket.on("task:changed", handler);
-
-    return () => {
-      socket.off("task:changed", handler);
-      socket.disconnect();
-    };
-    // Critical: listener should not re-mount on filter/search changes.
+    window.addEventListener(DATA_MUTATED_EVENT, handleRealtimeMutation);
+    return () =>
+      window.removeEventListener(DATA_MUTATED_EVENT, handleRealtimeMutation);
+    // Keep latest filters through socketViewStateRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id, user?.id]);
-
-  // Disable DATA_MUTATED_EVENT-driven refresh for this page.
-  // Socket.IO is the single source of truth for real-time updates.
-  useEffect(() => {
-    // intentionally no-op
-    return () => {};
-  }, []);
   useEffect(() => {
     const handleGlobalTyping = (e) => {
       const tag = document.activeElement?.tagName;
@@ -783,7 +896,11 @@ export default function TasksPage({ onTaskUpdated }) {
   };
   const handleUpdateStatus = async (taskId, newStatus) => {
     try {
-      await API.put(`/tasks/${taskId}`, { status: newStatus });
+      await API.put(
+        `/tasks/${taskId}`,
+        { status: newStatus },
+        { mutationSource: "task-status-local" },
+      );
 
       // Always update paginated list
       setTasks((prev) =>
@@ -1511,21 +1628,17 @@ export default function TasksPage({ onTaskUpdated }) {
                     *
                   </span>
                 </label>
-                <select
-                  className="w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white focus:border-transparent appearance-none transition-all hover:border-slate-300 hover:bg-white"
+                <SearchableProjectSelect
+                  projects={projects}
                   value={formData.projectId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, projectId: e.target.value })
+                  onChange={(projectId) =>
+                    setFormData({
+                      ...formData,
+                      projectId,
+                      assignees: [],
+                    })
                   }
-                  required
-                >
-                  <option value="">Select project…</option>
-                  {projects.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             </div>
 
@@ -1593,7 +1706,8 @@ export default function TasksPage({ onTaskUpdated }) {
                     onChange={(val) =>
                       setFormData({ ...formData, status: val })
                     }
-                    userRole={user?.role}
+                    task={selectedTask}
+                    user={user}
                   />
                 </div>
               </div>
@@ -2034,6 +2148,8 @@ export default function TasksPage({ onTaskUpdated }) {
               <option value="ALL">All Status</option>
               <option value="TODO">Todo</option>
               <option value="IN_PROGRESS">In Progress</option>
+              <option value="ON_HOLD">On Hold</option>
+
               <option value="QA_TESTING">QA Testing</option>
               <option value="DONE">Done</option>
             </select>
@@ -2456,8 +2572,17 @@ export default function TasksPage({ onTaskUpdated }) {
                           onChange={(value) =>
                             handleStatusChange(task._id, value, task)
                           }
+                          task={task}
+                          user={user}
                         />
                       </div>
+                      {task.status === "DONE" &&
+                        ["ADMIN", "PM"].includes(task.createdBy?.role) &&
+                        task.closedBy?.name && (
+                          <p className="mt-0.5 text-[9px] text-slate-400">
+                            Task done by {task.closedBy.name}
+                          </p>
+                        )}
                     </td>
 
                     {/* ACTIONS */}
@@ -2770,6 +2895,7 @@ export default function TasksPage({ onTaskUpdated }) {
                       >
                         {formData.status === "TODO" && "To Do"}
                         {formData.status === "IN_PROGRESS" && "In Progress"}
+                        {formData.status === "ON_HOLD" && "On Hold"}
                         {formData.status === "QA_TESTING" && "QA Testing"}
                         {formData.status === "DONE" && "Completed"}
                       </span>
@@ -2783,7 +2909,8 @@ export default function TasksPage({ onTaskUpdated }) {
                           status: val,
                         })
                       }
-                      userRole={user?.role}
+                      task={selectedTask}
+                      user={user}
                     />
                   </div>
                 </Field>

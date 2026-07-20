@@ -64,13 +64,24 @@ const taskSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"],
+        values: ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"],
         message: "{VALUE} is not a valid task status",
       },
       default: "TODO",
       uppercase: true,
       trim: true,
       index: true,
+    },
+
+    closedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    closedAt: {
+      type: Date,
+      default: null,
     },
 
     assignedAt: {

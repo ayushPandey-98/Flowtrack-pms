@@ -31,12 +31,12 @@ function getStatusVariant(s) {
   return m[s] || "default";
 }
 
-function Field({ label, error, children }) {
+function Field({ label, required = false, error, children }) {
   return (
     <div>
       {label && (
         <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-          {label}
+          {label}{required && <span className="ml-1 text-sm font-bold leading-none text-red-500">*</span>}
         </label>
       )}
       {children}
@@ -417,7 +417,7 @@ export default function SprintDetail({
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="flex-1 min-w-0">
               {isEditing ? (
-                <Field error={errors.name}>
+                <Field label="Sprint Name" required error={errors.name}>
                   <input
                     type="text"
                     value={form.name}
@@ -786,7 +786,7 @@ export default function SprintDetail({
 
                 {isEditing ? (
                   <div className="space-y-3">
-                    <Field label="Start Date" error={errors.startDate}>
+                    <Field label="Start Date" required error={errors.startDate}>
                       <input
                         type="date"
                         value={form.startDate}
@@ -805,7 +805,7 @@ export default function SprintDetail({
                       />
                     </Field>
 
-                    <Field label="End Date" error={errors.endDate}>
+                    <Field label="End Date" required error={errors.endDate}>
                       <input
                         type="date"
                         value={form.endDate}

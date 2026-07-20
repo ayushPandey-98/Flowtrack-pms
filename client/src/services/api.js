@@ -47,12 +47,12 @@ export const clearApiGetCache = () => {
   inFlightGets.clear();
 };
 
-const notifyDataMutated = ({ method, url }) => {
+const notifyDataMutated = ({ method, url, source }) => {
   if (typeof window === "undefined") return;
 
   window.dispatchEvent(
     new CustomEvent(DATA_MUTATED_EVENT, {
-      detail: { method, url, timestamp: Date.now() },
+      detail: { method, url, source, timestamp: Date.now() },
     }),
   );
 };
@@ -111,6 +111,7 @@ API.get = (url, config = {}) => {
       notifyDataMutated({
         method,
         url: args[0],
+        source: maybeConfig?.mutationSource,
       });
     }, 150);
   }

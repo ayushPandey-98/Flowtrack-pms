@@ -31,7 +31,7 @@ const SAMPLE_ROW = {
 };
 
 const VALID_PRIORITIES = ["Low", "Medium", "High"];
-const VALID_STATUSES = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"];
+const VALID_STATUSES = ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"];
 
 export default function ImportTasksModal({
   isOpen,
@@ -122,7 +122,7 @@ export default function ImportTasksModal({
       {
         Field: "Status",
         Required: "No",
-        Description: "TODO, IN_PROGRESS, QA_TESTING, or DONE. Defaults to TODO",
+        Description: "TODO, IN_PROGRESS, ON_HOLD, QA_TESTING, or DONE. Defaults to TODO",
       },
       {
         Field: "Created Date",
@@ -195,6 +195,8 @@ export default function ImportTasksModal({
       value === "in-progress"
     )
       return "IN_PROGRESS";
+    if (value === "on hold" || value === "on-hold" || value === "onhold")
+      return "ON_HOLD";
     if (
       value === "qa testing" ||
       value === "qa_testing" ||

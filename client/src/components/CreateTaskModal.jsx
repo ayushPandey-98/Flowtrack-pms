@@ -344,6 +344,8 @@ export default function CreateTaskModal({
 
                   <option value="IN_PROGRESS">In Progress</option>
 
+                  <option value="ON_HOLD">On Hold</option>
+
                   <option value="QA_TESTING">QA Testing</option>
 
                   <option value="DONE">Done</option>

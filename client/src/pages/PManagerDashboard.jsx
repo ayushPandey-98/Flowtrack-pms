@@ -122,6 +122,26 @@ function BarChart({ data }) {
 }
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
+function DashboardPie({ data, centerValue, centerLabel }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  let consumed = 0;
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-28 w-28 shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={`${centerLabel} distribution`}>
+          <circle cx="50" cy="50" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="12" />
+          {data.map((item) => { const segment = total ? (item.value / total) * circumference : 0; const offset = consumed; consumed += segment; return <circle key={item.label} cx="50" cy="50" r={radius} fill="none" stroke={item.color} strokeWidth="12" strokeDasharray={`${segment} ${circumference - segment}`} strokeDashoffset={-offset} className="transition-all duration-700" />; })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-xl font-bold leading-none text-slate-800">{centerValue ?? total}</span><span className="mt-1 text-[8px] font-bold uppercase tracking-widest text-slate-400">{centerLabel}</span></div>
+      </div>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        {data.map((item) => <div key={item.label} className="flex items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} /><span className="truncate text-[10px] font-medium text-slate-500">{item.label}</span><span className="ml-auto text-[11px] font-bold text-slate-700">{item.value}</span><span className="w-8 text-right text-[9px] text-slate-400">{total ? Math.round((item.value / total) * 100) : 0}%</span></div>)}
+      </div>
+    </div>
+  );
+}
 function Badge({ label, variant }) {
   const styles = {
     active: "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -401,6 +421,7 @@ export default function ManagerDashboard() {
     todoTasks: tasks.filter((t) => t.status === "TODO").length,
     inProgressTasks: tasks.filter((t) => t.status === "IN_PROGRESS").length,
     qaTestingTasks: tasks.filter((t) => t.status === "QA_TESTING").length,
+    onHoldTasks: tasks.filter((t) => t.status === "ON_HOLD").length,
     completedTasks: tasks.filter((t) => t.status === "DONE").length,
     overdueTasks: tasks.filter((t) => {
       if (!t.dueDate) return false;
@@ -673,7 +694,7 @@ export default function ManagerDashboard() {
         <div className="p-2 border-t border-slate-800">
           <button
             onClick={handleLogout}
-            className={`w-full rounded-xl text-slate-400 hover:text-white hover:bg-red-500/10 transition-all ${
+            className={`danger-action w-full rounded-xl text-slate-400 transition-all ${
               sidebarOpen
                 ? "flex items-center gap-3 px-3 py-2.5"
                 : "flex justify-center py-3"
@@ -827,10 +848,10 @@ export default function ManagerDashboard() {
           </div>
         </header>
 
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
             {activeTab === "dashboard" && (
-          <div className="space-y-5 w-full max-w-7xl mx-auto">
+          <div className="mx-auto w-full max-w-[1600px] space-y-4">
               {/* Metric cards with bugs */}
          <div className="grid grid-cols-1 sm:grid-cols-4 xl:grid-cols-4 gap-4">
                 {[
@@ -900,124 +921,41 @@ export default function ManagerDashboard() {
                 ))}
               </div>
 
-              {/* Charts row */}
-           <div className="grid grid-cols-1 lg:grid-cols-3   2xl:grid-cols-3 gap-4">
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
-                    Completion Rate
-                  </p>
-               <div className="flex flex-col sm:flex-row items-center gap-5">   
-                    <DonutChart
-                      value={m.completedTasks}
-                      total={m.totalTasks}
-                      label="tasks done"
-                    />
-                    <div className="space-y-2 flex-1">
-                      {[
-                        { label: "Todo", val: m.todoTasks, color: "#cbd5e1" },
-                        {
-                          label: "In Progress",
-                          val: m.inProgressTasks,
-                          color: "#3b82f6",
-                        },
-                        {
-                          label: "QA Testing",
-                          val: m.qaTestingTasks,
-                          color: "#8b5cf6",
-                        },
-                        {
-                          label: "Done",
-                          val: m.completedTasks,
-                          color: "#0f172a",
-                        },
-                        {
-                          label: "Overdue",
-                          val: m.overdueTasks,
-                          color: "#ef4444",
-                        },
-                      ].map((d, i) => (
-                        <div
-                          key={i}
-                          className="flex items-center gap-1.5 text-[11px]"
-                        >
-                          <div
-                            className="w-2 h-2 rounded-sm shrink-0"
-                            style={{ backgroundColor: d.color }}
-                          />
-                          <span className="text-slate-500">{d.label}</span>
-                          <span className="ml-auto font-bold text-slate-700">
-                            {d.val}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+              {/* Dashboard charts */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><Icons.Check /></span><div><p className="text-xs font-bold text-slate-700">Task Completion</p><p className="text-[10px] text-slate-400">Status distribution</p></div></div><span className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{m.completedTasks}/{m.totalTasks} done</span></div>
+                  <div className="p-4">{dashboardTasksLoading ? <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />Loading tasks...</div> : <DashboardPie centerValue={`${m.completionRate}%`} centerLabel="complete" data={[
+                    { label: "Done", value: m.completedTasks, color: "#10b981" }, { label: "In Progress", value: m.inProgressTasks, color: "#3b82f6" }, { label: "QA Testing", value: m.qaTestingTasks, color: "#8b5cf6" }, { label: "On Hold", value: m.onHoldTasks, color: "#f59e0b" }, { label: "Todo", value: m.todoTasks, color: "#cbd5e1" },
+                  ]} />}</div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
-                    Tasks by Status
-                  </p>
-                  <div className="space-y-3">
-                    <HBar
-                      label="Todo"
-                      count={m.todoTasks}
-                      total={m.totalTasks}
-                      color="#cbd5e1"
-                    />
-                    <HBar
-                      label="In Progress"
-                      count={m.inProgressTasks}
-                      total={m.totalTasks}
-                      color="#3b82f6"
-                    />
-                    <HBar
-                      label="QA Testing"
-                      count={m.qaTestingTasks}
-                      total={m.totalTasks}
-                      color="#8b5cf6"
-                    />
-                    <HBar
-                      label="Completed"
-                      count={m.completedTasks}
-                      total={m.totalTasks}
-                      color="#0f172a"
-                    />
-                    <HBar
-                      label="Overdue"
-                      count={m.overdueTasks}
-                      total={m.totalTasks}
-                      color="#ef4444"
-                    />
-                  </div>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icons.Tasks /></span><div><p className="text-xs font-bold text-slate-700">Task Breakdown</p><p className="text-[10px] text-slate-400">Workload comparison</p></div></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${m.overdueTasks ? "border-red-100 bg-red-50 text-red-600" : "border-slate-200 bg-white text-slate-500"}`}>{m.overdueTasks} overdue</span></div>
+                  <div className="p-4">{dashboardTasksLoading ? <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />Loading tasks...</div> : <BarChart data={[
+                    { label: "Todo", value: m.todoTasks, color: "#cbd5e1" }, { label: "Progress", value: m.inProgressTasks, color: "#3b82f6" }, { label: "On Hold", value: m.onHoldTasks, color: "#f59e0b" }, { label: "QA Test", value: m.qaTestingTasks, color: "#8b5cf6" }, { label: "Done", value: m.completedTasks, color: "#10b981" },
+                  ]} />}<div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[10px] text-slate-400"><span>{m.totalTasks} managed tasks</span><span className="font-semibold text-slate-600">{m.completionRate}% complete</span></div></div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-                  <p className="text-xs font-bold text-slate-700 mb-3">
-                    Tasks by Priority
-                  </p>
-                  <BarChart
-                    data={[
-                      {
-                        label: "High",
-                        value: m.highPriority,
-                        color: "#dc2626",
-                      },
-                      {
-                        label: "Medium",
-                        value: m.medPriority,
-                        color: "#f59e0b",
-                      },
-                      { label: "Low", value: m.lowPriority, color: "#94a3b8" },
-                    ]}
-                  />
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
-                    <Icons.TrendUp />
-                    <span>{m.completionRate}% overall rate</span>
-                  </div>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Icons.Projects /></span><div><p className="text-xs font-bold text-slate-700">Projects</p><p className="text-[10px] text-slate-400">Managed portfolio</p></div></div><span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600">{projects.length} total</span></div>
+                  <div className="p-4">{projectsLoading ? <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-500" />Loading projects...</div> : <DashboardPie centerValue={projects.length} centerLabel="projects" data={[
+                    { label: "Active", value: projects.filter((p) => p.status === "Active").length, color: "#10b981" }, { label: "Planning", value: projects.filter((p) => p.status === "Planning").length, color: "#8b5cf6" }, { label: "Completed", value: projects.filter((p) => p.status === "Completed").length, color: "#3b82f6" },
+                  ]} />}</div>
                 </div>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-50 text-red-500"><Icons.Bug /></span><div><p className="text-xs font-bold text-slate-700">Bugs by Status</p><p className="text-[10px] text-slate-400">Issue resolution</p></div></div><span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600">{bugCounts.total} total</span></div>
+                  <div className="p-4">{bugLoading ? <div className="flex h-28 items-center justify-center gap-2 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-red-500" />Loading bugs...</div> : <DashboardPie centerValue={bugCounts.total} centerLabel="bugs" data={[
+                    { label: "Open", value: bugCounts.open, color: "#ef4444" }, { label: "In Progress", value: bugCounts.progress, color: "#3b82f6" }, { label: "Resolved", value: bugCounts.resolved, color: "#10b981" }, { label: "Won't Fix", value: bugs.filter((bug) => bug.status === "WONT_FIX").length, color: "#94a3b8" },
+                  ]} />}</div>
+                </div>              </div>
+              {/* Recent Tasks */}
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icons.Tasks /></span><div><p className="text-xs font-bold text-slate-700">Recent Tasks</p><p className="text-[10px] text-slate-400">Latest managed work</p></div></div><div className="flex items-center gap-2"><span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-500">{tasks.length} total</span><button onClick={() => setActiveTab("tasks")} className="rounded-lg px-2.5 py-1 text-[10px] font-bold text-indigo-600 transition hover:bg-indigo-50">View all →</button></div></div>
+                {dashboardTasksLoading ? <div className="flex items-center justify-center gap-2 py-8 text-[11px] font-semibold text-slate-400"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />Loading recent tasks...</div> : tasks.length === 0 ? <div className="py-8 text-center"><p className="text-xs font-semibold text-slate-600">No tasks available</p><p className="mt-1 text-[10px] text-slate-400">New managed tasks will appear here.</p></div> : (
+                  <div className="divide-y divide-slate-100">{tasks.slice(0, 5).map((task) => { const dueDate = task.dueDate ? new Date(task.dueDate) : null; const isOverdue = dueDate && !Number.isNaN(dueDate.getTime()) && dueDate < new Date() && task.status !== "DONE"; const projectName = task.projectId?.name || task.project?.name || "No project"; return <button key={task._id} onClick={() => setActiveTab("tasks")} className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="flex min-w-0 items-center gap-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${task.status === "DONE" ? "bg-emerald-50 text-emerald-600" : task.status === "QA_TESTING" ? "bg-violet-50 text-violet-600" : task.status === "ON_HOLD" ? "bg-amber-50 text-amber-600" : "bg-blue-50 text-blue-600"}`}>{task.title?.charAt(0)?.toUpperCase() || "T"}</span><div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-700">{task.title}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400"><span>{projectName}</span><span className="h-1 w-1 rounded-full bg-slate-300" /><span className={isOverdue ? "font-semibold text-red-500" : ""}>{dueDate && !Number.isNaN(dueDate.getTime()) ? `${isOverdue ? "Overdue · " : "Due "}${dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "No due date"}</span></div></div></div><div className="flex items-center gap-2 pl-11 sm:pl-0"><Badge label={task.priority || "Normal"} variant={(task.priority || "").toLowerCase()} /><span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{(task.status || "TODO").replaceAll("_", " ")}</span><span className="text-slate-300">→</span></div></button>; })}</div>
+                )}
               </div>
-
               {/* Project health table */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
           <div className="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

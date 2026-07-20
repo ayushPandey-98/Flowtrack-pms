@@ -129,7 +129,9 @@ export const exportTasksExcel = async (req, res) => {
         Status:
           task.status === "IN_PROGRESS"
             ? "In Progress"
-            : task.status === "QA_TESTING"
+            : task.status === "ON_HOLD"
+              ? "On Hold"
+              : task.status === "QA_TESTING"
               ? "QA Testing"
               : task.status === "DONE"
                 ? "Done"

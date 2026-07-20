@@ -272,6 +272,16 @@ export const createTask = async (req, res) => {
       }
     }
 
+    // if (
+    //   status === "DONE" &&
+    //   req.user.role === "PM" &&
+    //   !isProjectLead
+    // ) {
+    //   return res.status(403).json({
+    //     message: "Only this project's PM can create the task as Done",
+    //   });
+    // }
+
     if (startDate && project.startDate) {
       const taskStart = new Date(startDate);
       const projStart = new Date(project.startDate);
@@ -303,12 +313,15 @@ export const createTask = async (req, res) => {
       dueDate: new Date(dueDate),
       status: status || "TODO",
       assignedAt: new Date(),
+      closedBy: status === "DONE" ? req.user.id : null,
+      closedAt: status === "DONE" ? new Date() : null,
     });
 
     await task.populate([
       { path: "assignees", select: "name email role" },
-      { path: "projectId", select: "name" },
-      { path: "createdBy", select: "name email" },
+      { path: "projectId", select: "name projectLead createdBy teamMembers" },
+      { path: "createdBy", select: "name email role" },
+      { path: "closedBy", select: "name email role" },
     ]);
 
     // 🔔 NOTIFICATION: Notify assignees + PM about new task
@@ -366,8 +379,9 @@ export const getTasks = async (req, res) => {
     if (q?.trim()) {
       const allTasks = await Task.find(filter)
         .populate("assignees", "name email role")
-        .populate("projectId", "name")
-        .populate("createdBy", "name email")
+        .populate("projectId", "name projectLead createdBy teamMembers")
+        .populate("createdBy", "name email role")
+        .populate("closedBy", "name email role")
         .sort({ createdAt: -1 });
 
       const filteredTasks = filterTasksBySearch(allTasks, q);
@@ -379,8 +393,9 @@ export const getTasks = async (req, res) => {
      
       let query = Task.find(filter)
         .populate("assignees", "name email role")
-        .populate("projectId", "name")
-        .populate("createdBy", "name email")
+        .populate("projectId", "name projectLead createdBy teamMembers")
+        .populate("createdBy", "name email role")
+        .populate("closedBy", "name email role")
         .sort({ createdAt: -1 });
 
       if (limit) {
@@ -418,8 +433,9 @@ export const getTaskById = async (req, res) => {
 
     const task = await Task.findById(id)
       .populate("assignees", "name email role")
-      .populate("projectId", "name")
-      .populate("createdBy", "name email")
+      .populate("projectId", "name projectLead createdBy teamMembers")
+      .populate("createdBy", "name email role")
+      .populate("closedBy", "name email role")
       .populate("comments.user", "name role");
 
     if (!task) {
@@ -584,14 +600,48 @@ export const updateTask = async (req, res) => {
     if (startDate !== undefined)
       task.startDate = startDate ? new Date(startDate) : null;
     if (dueDate) task.dueDate = new Date(dueDate);
-    if (status) task.status = status;
+    if (status && status !== oldStatus) {
+      if (status === "DONE") {
+        const taskCreator = await User.findById(task.createdBy).select("role");
+        const wasAssignedByAdminOrPm = ["ADMIN", "PM"].includes(
+          taskCreator?.role,
+        );
+
+        if (wasAssignedByAdminOrPm) {
+          const requesterId = req.user.id.toString();
+          const isRelatedProjectPm =
+            req.user.role === "PM" &&
+            (project.projectLead?.toString() === requesterId ||
+              project.createdBy?.toString() === requesterId ||
+              project.teamMembers?.some(
+                (memberId) => memberId.toString() === requesterId,
+              ));
+
+          if (!isAdmin && !isRelatedProjectPm) {
+            return res.status(403).json({
+              message:
+                "Only an Admin or this project's PM can close an Admin/PM-assigned task",
+            });
+          }
+        }
+
+        task.closedBy = req.user.id;
+        task.closedAt = new Date();
+      } else if (oldStatus === "DONE") {
+        task.closedBy = null;
+        task.closedAt = null;
+      }
+
+      task.status = status;
+    }
 
     await task.save();
 
     await task.populate([
       { path: "assignees", select: "name email role _id" },
-      { path: "projectId", select: "name _id" },
-      { path: "createdBy", select: "name email" },
+      { path: "projectId", select: "name _id projectLead createdBy teamMembers" },
+      { path: "createdBy", select: "name email role" },
+      { path: "closedBy", select: "name email role" },
     ]);
 
     // 🔔 NOTIFICATIONS - AFTER SAVE & POPULATE (FIX 500 ERROR)
@@ -770,6 +820,8 @@ export const deleteTask = async (req, res) => {
       metadata: { deletedBy: req.user.name },
     });
 
+    await Task.findByIdAndDelete(id);
+
     emitTaskRealtime({
       action: "deleted",
       taskId: task._id,
@@ -777,8 +829,6 @@ export const deleteTask = async (req, res) => {
       occurredAt: Date.now(),
       performedBy: req.user.id,
     });
-
-    await Task.findByIdAndDelete(id);
 
     res.json({
       message: "Task deleted successfully",
@@ -960,8 +1010,9 @@ export const qaAssignTester = async (req, res) => {
     });
     const updated = await Task.findById(id)
       .populate("assignees", "name email role _id")
-      .populate("projectId", "name _id")
-      .populate("createdBy", "name email")
+      .populate("projectId", "name _id projectLead createdBy teamMembers")
+      .populate("createdBy", "name email role")
+      .populate("closedBy", "name email role")
       .exec();
 
     // ================= NOTIFICATIONS =================
@@ -1050,12 +1101,15 @@ export const getQaTasks = async (req, res) => {
     const tasks = await Task.find({
       // QA dashboard should keep showing tasks even after QA moves them
       // across statuses. Include all statuses QA users should see.
-      status: { $in: ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"] },
+      status: {
+        $in: ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"],
+      },
       assignees: qaId,
     })
       .populate("assignees", "name email role _id")
-      .populate("projectId", "name _id")
-      .populate("createdBy", "name email")
+      .populate("projectId", "name _id projectLead createdBy teamMembers")
+      .populate("createdBy", "name email role")
+      .populate("closedBy", "name email role")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, data: tasks });

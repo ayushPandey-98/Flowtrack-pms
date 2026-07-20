@@ -188,8 +188,9 @@ export const searchTasksGlobal = async (req, res) => {
       ...buildOverdueMatch(req.query.overdue),
     })
       .populate("assignees", "name email role")
-      .populate("projectId", "name")
-      .populate("createdBy", "name email")
+      .populate("projectId", "name projectLead createdBy teamMembers")
+      .populate("createdBy", "name email role")
+      .populate("closedBy", "name email role")
       .sort({ createdAt: -1 });
 
     tasks = filterTasksBySearch(tasks, q);
@@ -322,6 +323,9 @@ export const getTaskSummary = async (req, res) => {
             $cond: [{ $eq: ["$status", "IN_PROGRESS"] }, 1, 0],
           },
         },
+        onHold: {
+          $sum: { $cond: [{ $eq: ["$status", "ON_HOLD"] }, 1, 0] },
+        },
         qaTesting: {
           $sum: {
             $cond: [{ $eq: ["$status", "QA_TESTING"] }, 1, 0],
@@ -353,6 +357,7 @@ export const getTaskSummary = async (req, res) => {
       total: 0,
       todo: 0,
       progress: 0,
+      onHold: 0,
       qaTesting: 0,
       done: 0,
       overdue: 0,

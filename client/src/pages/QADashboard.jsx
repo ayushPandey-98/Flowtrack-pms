@@ -82,8 +82,8 @@ function TaskStatusSelect({ value, onChange, task, user }) {
 
   // Self-created QA tasks can access QA_TESTING
   const options = isSelfCreated
-    ? ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"]
-    : ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"];
+    ? ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]
+    : ["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"];
 
   return (
     <div className="relative w-full min-w-[120px]">
@@ -126,11 +126,13 @@ function TaskStatusSelect({ value, onChange, task, user }) {
           <option key={opt} value={opt}>
             {opt === "IN_PROGRESS"
               ? "In Progress"
-              : opt === "QA_TESTING"
-                ? "QA Testing"
-                : opt === "TODO"
-                  ? "Todo"
-                  : "Done"}
+              : opt === "ON_HOLD"
+                ? "On Hold"
+                : opt === "QA_TESTING"
+                  ? "QA Testing"
+                  : opt === "TODO"
+                    ? "Todo"
+                    : "Done"}
           </option>
         ))}
       </select>
@@ -189,6 +191,70 @@ function DonutChart({ completed, total }) {
   );
 }
 
+function DistributionDonut({ data, centerLabel }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const radius = 38;
+  const circumference = 2 * Math.PI * radius;
+  let consumed = 0;
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row">
+      <div className="relative h-36 w-36 shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="#f1f5f9"
+            strokeWidth="13"
+          />
+          {data.map((item) => {
+            const length = total ? (item.value / total) * circumference : 0;
+            const offset = consumed;
+            consumed += length;
+            return (
+              <circle
+                key={item.label}
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={item.color}
+                strokeWidth="13"
+                strokeDasharray={`${length} ${circumference - length}`}
+                strokeDashoffset={-offset}
+                className="transition-all duration-700"
+              />
+            );
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-2xl font-bold text-slate-900">{total}</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            {centerLabel}
+          </span>
+        </div>
+      </div>
+      <div className="w-full space-y-2">
+        {data.map((item) => (
+          <div key={item.label} className="flex items-center gap-2 text-xs">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: item.color }}
+            />
+            <span className="text-slate-500">{item.label}</span>
+            <span className="ml-auto font-bold text-slate-800">
+              {item.value}
+            </span>
+            <span className="w-9 text-right text-[10px] text-slate-400">
+              {total ? Math.round((item.value / total) * 100) : 0}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 // ── Bug StatusSelect (unchanged) ────────────────────────────────────────────
 function StatusSelect({ value, onChange }) {
   return (
@@ -318,7 +384,8 @@ export default function QADashboard() {
 
     collapseSidebarForViewport();
     window.addEventListener("resize", collapseSidebarForViewport);
-    return () => window.removeEventListener("resize", collapseSidebarForViewport);
+    return () =>
+      window.removeEventListener("resize", collapseSidebarForViewport);
   }, []);
 
   const fetchProjects = async () => {
@@ -511,9 +578,6 @@ export default function QADashboard() {
     try {
       const payload = { status: newStatus };
 
-      // If bug.status update is blocked due to missing reporterId in some responses,
-      // include the current bug payload fields for safer server-side permission checks.
-      // (No harm if server ignores extra fields.)
       const bug = bugs.find((b) => b._id === bugId);
       if (bug?._id) {
         payload.title = bug.title;
@@ -769,31 +833,69 @@ export default function QADashboard() {
     }
   };
   const handleUpdateTaskStatus = async (taskId, status) => {
+    const normalizedStatus = normalizeStatus(status);
+    const currentTask = tasks.find((task) => task._id === taskId);
+    const previousStatus = currentTask?.status;
+
+    // Update only the changed row instead of reloading the complete task list.
+    setTasks((current) =>
+      current.map((task) =>
+        task._id === taskId ? { ...task, status: normalizedStatus } : task,
+      ),
+    );
+
     try {
-      await API.put(`/tasks/${taskId}`, {
-        status,
-      });
+      const response = await API.put(
+        `/tasks/${taskId}`,
+        { status: normalizedStatus },
+        { suppressNotify: true },
+      );
+      const updatedTask = response.data?.data || response.data;
 
-      // Refresh from server so DONE tasks remain visible on QA dashboard
-      // (server now returns QA_TESTING + DONE tasks).
-      await fetchTasks();
+      if (updatedTask && typeof updatedTask === "object") {
+        setTasks((current) =>
+          current.map((task) =>
+            task._id === taskId
+              ? {
+                  ...task,
+                  ...updatedTask,
+                  status: normalizeStatus(updatedTask.status || normalizedStatus),
+                }
+              : task,
+          ),
+        );
+      }
 
+      setTaskDetails((current) =>
+        current?._id === taskId
+          ? { ...current, ...updatedTask, status: normalizedStatus }
+          : current,
+      );
       toast.success("Task updated");
     } catch (err) {
+      setTasks((current) =>
+        current.map((task) =>
+          task._id === taskId ? { ...task, status: previousStatus } : task,
+        ),
+      );
       console.error("STATUS UPDATE ERROR:", err);
-
       toast.error(err?.response?.data?.message || "Failed to update task");
     }
   };
-
   const globalSearchResults = useMemo(() => {
     const query = globalQuery.trim().toLowerCase();
     if (query.length < 2) return [];
 
     const matches = (values) =>
-      values.some((value) => String(value || "").toLowerCase().includes(query));
+      values.some((value) =>
+        String(value || "")
+          .toLowerCase()
+          .includes(query),
+      );
     const startsWithQuery = (value) =>
-      String(value || "").toLowerCase().startsWith(query);
+      String(value || "")
+        .toLowerCase()
+        .startsWith(query);
 
     const projectResults = projects
       .filter((item) => matches([item.name, item.description]))
@@ -813,7 +915,9 @@ export default function QADashboard() {
         type: "sprint",
         tab: "sprints",
         title: item.name || "Unnamed sprint",
-        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        subtitle: [item.projectId?.name, item.status]
+          .filter(Boolean)
+          .join(" · "),
         priority: startsWithQuery(item.name) ? 0 : 1,
       }));
 
@@ -832,7 +936,9 @@ export default function QADashboard() {
         type: "task",
         tab: "tasks",
         title: item.title || "Untitled task",
-        subtitle: [item.projectId?.name, item.status].filter(Boolean).join(" · "),
+        subtitle: [item.projectId?.name, item.status]
+          .filter(Boolean)
+          .join(" · "),
         priority: startsWithQuery(item.title) ? 0 : 1,
       }));
 
@@ -1025,7 +1131,7 @@ export default function QADashboard() {
         <div className="p-2 border-t border-slate-800">
           <button
             onClick={handleLogout}
-            className={`w-full rounded-xl text-slate-400 hover:text-white hover:bg-red-500/10 transition-all ${
+            className={`danger-action w-full rounded-xl text-slate-400 transition-all ${
               sidebarOpen
                 ? "flex items-center gap-3 px-3 py-2.5"
                 : "flex items-center justify-center py-3"
@@ -1180,13 +1286,13 @@ export default function QADashboard() {
 
           {/* ── DASHBOARD ──────────────────────────────────────────────── */}
 
-            {activeTab === "dashboard" && (
+          {activeTab === "dashboard" && (
             <div
               className="mx-auto w-full max-w-[1600px] space-y-4"
               style={{ fontFamily: "'DM Sans','Helvetica Neue',sans-serif" }}
             >
               {/* ── Metric cards ──────────────────────────────────────────────── */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 xl:grid-cols-4">
                 {[
                   {
                     label: "Assigned Projects",
@@ -1207,7 +1313,7 @@ export default function QADashboard() {
                   {
                     label: "Total Tasks",
                     value: taskCounts.total,
-                    sub: "assigned tasks",
+                    sub: `${taskCounts.total ? Math.round((taskCounts.done / taskCounts.total) * 100) : 0}% completion rate`,
                     Icon: Icons.Tasks,
                     loading: taskLoading,
                   },
@@ -1263,168 +1369,29 @@ export default function QADashboard() {
               {/* ── Charts row ────────────────────────────────────────────────── */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {/* Bug Analytics */}
-                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden transition-shadow hover:shadow-md">
                   <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-                        <Icons.Bug />
-                      </div>
-                      <p className="text-sm font-bold text-slate-800">
-                        Bug Analytics
-                      </p>
-                    </div>
-                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                      {counts.total} total
-                    </span>
+                    <div className="flex items-center gap-2"><div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white"><Icons.Bug /></div><div><p className="text-sm font-bold text-slate-800">Bug Status</p><p className="text-[10px] text-slate-400">Current QA issue distribution</p></div></div>
+                    <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded-full">{counts.resolved} resolved</span>
                   </div>
-                  <div className="p-4 space-y-3.5">
-                    {[
-                      { label: "Open", value: counts.open, color: "#dc2626" },
-                      {
-                        label: "In Progress",
-                        value: counts.progress,
-                        color: "#3b82f6",
-                      },
-                      {
-                        label: "Resolved",
-                        value: counts.resolved,
-                        color: "#059669",
-                      },
-                      {
-                        label: "Won't Fix",
-                        value: bugs.filter((b) => b.status === "WONT_FIX")
-                          .length,
-                        color: "#94a3b8",
-                      },
-                    ].map((item) => {
-                      const pct =
-                        counts.total > 0
-                          ? Math.round((item.value / counts.total) * 100)
-                          : 0;
-                      return (
-                        <div key={item.label}>
-                          <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-1.5">
-                              <div
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: item.color }}
-                              />
-                              <p className="text-[11px] font-medium text-slate-600">
-                                {item.label}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-slate-400">
-                                {pct}%
-                              </span>
-                              <span className="text-[11px] font-bold text-slate-800 w-5 text-right">
-                                {item.value}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="w-full h-1.5 rounded-full bg-slate-100">
-                            <div
-                              className="h-1.5 rounded-full transition-all duration-700"
-                              style={{
-                                width: `${pct}%`,
-                                backgroundColor: item.color,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <div className="p-5"><DistributionDonut centerLabel="bugs" data={[
+                    { label: "Open", value: counts.open, color: "#dc2626" }, { label: "In Progress", value: counts.progress, color: "#3b82f6" },
+                    { label: "Resolved", value: counts.resolved, color: "#059669" }, { label: "Won't Fix", value: bugs.filter((b) => b.status === "WONT_FIX").length, color: "#94a3b8" },
+                  ]} /></div>
                 </div>
 
                 {/* Task Analytics */}
-                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden transition-shadow hover:shadow-md">
                   <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
-                        <Icons.Tasks />
-                      </div>
-                      <p className="text-sm font-bold text-slate-800">
-                        Task Analytics
-                      </p>
-                    </div>
-                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                      {taskCounts.total} total
-                    </span>
+                    <div className="flex items-center gap-2"><div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white"><Icons.Tasks /></div><div><p className="text-sm font-bold text-slate-800">Task Progress</p><p className="text-[10px] text-slate-400">Assigned QA workload</p></div></div>
+                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">{taskCounts.total ? Math.round((taskCounts.done / taskCounts.total) * 100) : 0}% done</span>
                   </div>
-                  <div className="p-4 space-y-3.5">
-                    {[
-                      {
-                        label: "Todo",
-                        value: tasks.filter(
-                          (t) => normalizeStatus(t.status) === "TODO",
-                        ).length,
-                        color: "#94a3b8",
-                      },
-                      {
-                        label: "In Progress",
-                        value: tasks.filter(
-                          (t) => normalizeStatus(t.status) === "IN_PROGRESS",
-                        ).length,
-                        color: "#3b82f6",
-                      },
-                      {
-                        label: "QA Testing",
-                        value: tasks.filter(
-                          (t) => normalizeStatus(t.status) === "QA_TESTING",
-                        ).length,
-                        color: "#7c3aed",
-                      },
-                      {
-                        label: "Done",
-                        value: tasks.filter(
-                          (t) => normalizeStatus(t.status) === "DONE",
-                        ).length,
-                        color: "#059669",
-                      },
-                    ].map((item) => {
-                      const pct =
-                        taskCounts.total > 0
-                          ? Math.round((item.value / taskCounts.total) * 100)
-                          : 0;
-                      return (
-                        <div key={item.label}>
-                          <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-1.5">
-                              <div
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: item.color }}
-                              />
-                              <p className="text-[11px] font-medium text-slate-600">
-                                {item.label}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-slate-400">
-                                {pct}%
-                              </span>
-                              <span className="text-[11px] font-bold text-slate-800 w-5 text-right">
-                                {item.value}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="w-full h-1.5 rounded-full bg-slate-100">
-                            <div
-                              className="h-1.5 rounded-full transition-all duration-700"
-                              style={{
-                                width: `${pct}%`,
-                                backgroundColor: item.color,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <div className="p-5"><DistributionDonut centerLabel="tasks" data={[
+                    { label: "Todo", value: taskCounts.todo, color: "#94a3b8" }, { label: "In Progress", value: taskCounts.inProgress, color: "#3b82f6" },
+                    { label: "QA Testing", value: tasks.filter((t) => normalizeStatus(t.status) === "QA_TESTING").length, color: "#7c3aed" }, { label: "Done", value: taskCounts.done, color: "#059669" },
+                  ]} /></div>
                 </div>
               </div>
-
-              {/* ── Severity + Priority ───────────────────────────────────────── */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {/* Bugs by Severity */}
                 <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
@@ -1756,7 +1723,10 @@ export default function QADashboard() {
           </KeepAliveTab>
           {/* Sprint */}
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectPage onRefresh={() => {}} searchRequest={pageSearchRequest} />
+            <ProjectPage
+              onRefresh={() => {}}
+              searchRequest={pageSearchRequest}
+            />
           </KeepAliveTab>
 
           {/* Sprint */}
@@ -1983,6 +1953,8 @@ export default function QADashboard() {
                   <option value="ALL">All Status</option>
                   <option value="TODO">Todo</option>
                   <option value="IN_PROGRESS">Progress</option>
+                  <option value="ON_HOLD">On Hold</option>
+
                   <option value="QA_TESTING">QA Testing</option>
                   <option value="DONE">Done</option>
                 </select>

@@ -39,6 +39,7 @@ export const ROLE_KEYS = {
 export const TASK_STATUS = {
   TODO: "TODO",
   IN_PROGRESS: "IN_PROGRESS",
+  ON_HOLD: "ON_HOLD",
   QA_TESTING: "QA_TESTING",
   DONE: "DONE",
 };

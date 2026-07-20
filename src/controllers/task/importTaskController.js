@@ -200,9 +200,13 @@ export const importTasks = async (req, res) => {
         : "Medium";
 
       // Validate status
-      const status = ["TODO", "IN_PROGRESS", "QA_TESTING", "DONE"].includes(
-        row.status,
-      )
+      const status = [
+        "TODO",
+        "IN_PROGRESS",
+        "ON_HOLD",
+        "QA_TESTING",
+        "DONE",
+      ].includes(row.status)
         ? row.status
         : "TODO";
 
@@ -229,13 +233,16 @@ export const importTasks = async (req, res) => {
           dueDate: dueDateObj,
           status,
           assignedAt: new Date(),
+          closedBy: status === "DONE" ? req.user.id : null,
+          closedAt: status === "DONE" ? new Date() : null,
           ...(createdDateObj ? { createdAt: createdDateObj } : {}),
         });
 
         await task.populate([
           { path: "assignees", select: "name email role _id" },
           { path: "projectId", select: "name" },
-          { path: "createdBy", select: "name email" },
+          { path: "createdBy", select: "name email role" },
+          { path: "closedBy", select: "name email role" },
         ]);
 
         // Notification

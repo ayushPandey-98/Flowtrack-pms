@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { API, DATA_MUTATED_EVENT } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import SprintDetail from "./SprintDetail";
@@ -36,14 +36,66 @@ function getStatusVariant(s) {
 }
 
 // ── Field wrapper ─────────────────────────────────────────────────────────────
-function Field({ label, error, children }) {
+function Field({ label, required = false, error, children }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+      <label className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         {label}
+        {required && <span className="text-sm font-bold leading-none text-red-500">*</span>}
       </label>
       {children}
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+      {error && <p className="mt-1 flex items-center gap-1 text-[11px] text-red-500">{error}</p>}
+    </div>
+  );
+}
+
+function SearchableProjectSelect({ projects, value, onChange, error }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef(null);
+  const inputRef = useRef(null);
+  const selected = projects.find((project) => String(project._id) === String(value));
+  const matches = projects.filter((project) =>
+    (project.name || "").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  useEffect(() => {
+    const onPointerDown = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery("");
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)} className={`flex h-11 w-full items-center justify-between rounded-lg border bg-white px-3 text-left text-sm transition focus:outline-none focus:ring-2 ${error ? "border-red-300 focus:ring-red-100" : "border-slate-200 focus:border-transparent focus:ring-slate-900"}`}>
+        <span className={selected ? "truncate text-slate-800" : "truncate text-slate-400"}>{selected?.name || "Choose project..."}</span>
+        <svg className={`ml-2 h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-100 p-2"><input ref={inputRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects..." className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100" /></div>
+          <div role="listbox" className="max-h-56 overflow-y-auto p-1.5">
+            {matches.length ? matches.map((project) => (
+              <button key={project._id} type="button" role="option" aria-selected={String(project._id) === String(value)} onClick={() => { onChange(project._id); setOpen(false); }} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${String(project._id) === String(value) ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}><span className="truncate">{project.name}</span>{String(project._id) === String(value) && <span className="ml-2 text-blue-600">✓</span>}</button>
+            )) : <p className="px-3 py-5 text-center text-xs text-slate-400">No projects found</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -744,7 +796,7 @@ export default function SprintPage({ searchRequest }) {
       {/* ── Create Sprint Modal ── */}
       {showForm && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+          <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-slate-100 shrink-0 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -820,7 +872,7 @@ export default function SprintPage({ searchRequest }) {
                 </div>
               )}
 
-              <Field label="Sprint Name" error={errors.name}>
+              <Field label="Sprint Name" required error={errors.name}>
                 <input
                   type="text"
                   value={form.name}
@@ -831,21 +883,16 @@ export default function SprintPage({ searchRequest }) {
                 />
               </Field>
 
-              <Field label="Project" error={errors.projectId}>
-                <select
+              <Field label="Project" required error={errors.projectId}>
+                <SearchableProjectSelect
+                  projects={projects}
                   value={form.projectId}
-                  onChange={(e) =>
-                    setForm({ ...form, projectId: e.target.value })
-                  }
-                  className={inputCls}
-                >
-                  <option value="">Choose project...</option>
-                  {projects.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  error={errors.projectId}
+                  onChange={(projectId) => {
+                    setForm({ ...form, projectId });
+                    setErrors((current) => ({ ...current, projectId: undefined }));
+                  }}
+                />
                 {selectedProject?.startDate && (
                   <p className="text-[11px] text-slate-400 mt-1.5 flex items-center gap-1">
                     <svg
@@ -875,7 +922,7 @@ export default function SprintPage({ searchRequest }) {
               </Field>
 
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Start Date" error={errors.startDate}>
+                <Field label="Start Date" required error={errors.startDate}>
                   <input
                     type="date"
                     min={projectMinDateStr}
@@ -886,7 +933,7 @@ export default function SprintPage({ searchRequest }) {
                     className={inputCls}
                   />
                 </Field>
-                <Field label="End Date" error={errors.endDate}>
+                <Field label="End Date" required error={errors.endDate}>
                   <input
                     type="date"
                     min={form.startDate}
