@@ -1162,7 +1162,16 @@ export default function BugReportPage({ searchRequest }) {
               return (
                 <div
                   key={bug._id}
-                  className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 items-center hover:bg-slate-50 transition-colors group"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleViewBug(bug)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      handleViewBug(bug);
+                    }
+                  }}
+                  className="grid cursor-pointer grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 items-center hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 transition-colors group"
                 >
                   {/* Bug title */}
                   <div className="min-w-0">
@@ -1208,6 +1217,7 @@ export default function BugReportPage({ searchRequest }) {
                           handleUpdateStatus(bug._id, e.target.value)
                         }
                         onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
                         className={`h-7 px-2 rounded-full border text-[10.5px] font-bold focus:outline-none focus:ring-2 focus:ring-slate-900 transition cursor-pointer ${
                           bug.status === "RESOLVED"
                             ? "bg-emerald-50 border-emerald-200 text-emerald-700"
@@ -1240,7 +1250,10 @@ export default function BugReportPage({ searchRequest }) {
 
                   {/* Actions */}
                   <button
-                    onClick={() => handleViewBug(bug)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleViewBug(bug);
+                    }}
                     className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50 transition"
                     title="View details"
                   >

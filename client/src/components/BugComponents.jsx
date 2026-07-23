@@ -329,7 +329,7 @@ export function BugDetailModal({
         <div className={`h-1 w-full ${sev.bar} shrink-0`} />
 
         {/* Header */}
-        <div className="shrink-0 border-b border-slate-100 bg-gradient-to-r from-white to-slate-50 px-4 py-4 sm:px-6">
+        <div className="shrink-0 border-b border-slate-100 bg-white px-4 py-4 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-1.5">

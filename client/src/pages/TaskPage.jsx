@@ -89,33 +89,61 @@ function MultiStatusFilter({ value, onChange }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
-  const toggle = (status) => onChange(
-    value.includes(status)
-      ? value.filter((item) => item !== status)
-      : [...value, status],
-  );
-  const label = value.length === 0
-    ? "All Status"
-    : value.length === 1
-      ? TASK_STATUS_OPTIONS.find((option) => option.value === value[0])?.label
-      : `${value.length} Statuses`;
+  const toggle = (status) =>
+    onChange(
+      value.includes(status)
+        ? value.filter((item) => item !== status)
+        : [...value, status],
+    );
+  const label =
+    value.length === 0
+      ? "All Status"
+      : value.length === 1
+        ? TASK_STATUS_OPTIONS.find((option) => option.value === value[0])?.label
+        : `${value.length} Statuses`;
   return (
     <div ref={rootRef} className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((current) => !current)} className="flex h-9 min-w-28 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200" aria-haspopup="listbox" aria-expanded={open}>
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="flex h-9 min-w-28 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
         <span>{label}</span>
-        <span className={`text-[10px] text-slate-400 transition ${open ? "rotate-180" : ""}`}>▼</span>
+        <span
+          className={`text-[10px] text-slate-400 transition ${open ? "rotate-180" : ""}`}
+        >
+          ▼
+        </span>
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-40 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-          <button type="button" onClick={() => onChange([])} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-slate-50">
-            <span className={`flex h-4 w-4 items-center justify-center rounded border ${value.length === 0 ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300"}`}>{value.length === 0 ? "✓" : ""}</span>
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-slate-50"
+          >
+            <span
+              className={`flex h-4 w-4 items-center justify-center rounded border ${value.length === 0 ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300"}`}
+            >
+              {value.length === 0 ? "✓" : ""}
+            </span>
             All Status
           </button>
           {TASK_STATUS_OPTIONS.map((option) => {
             const checked = value.includes(option.value);
             return (
-              <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs hover:bg-slate-50">
-                <input type="checkbox" checked={checked} onChange={() => toggle(option.value)} className="h-4 w-4 rounded border-slate-300 accent-slate-900" />
+              <label
+                key={option.value}
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs hover:bg-slate-50"
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggle(option.value)}
+                  className="h-4 w-4 rounded border-slate-300 accent-slate-900"
+                />
                 {option.label}
               </label>
             );
@@ -171,8 +199,7 @@ function StatusSelect({ value, onChange, task, user }) {
   const isSameProjectPm =
     user?.role === "PM" &&
     [projectLeadId, projectCreatorId, ...projectMemberIds].some(
-      (memberId) =>
-        memberId?.toString() === currentUserId?.toString(),
+      (memberId) => memberId?.toString() === currentUserId?.toString(),
     );
   const canCloseAdminPmTask = user?.role === "ADMIN" || isSameProjectPm;
   const visibleOptions =
@@ -237,7 +264,9 @@ function SearchableProjectSelect({ projects, value, onChange }) {
   const rootRef = useRef(null);
   const searchRef = useRef(null);
 
-  const selectedProject = projects.find((project) => String(project._id) === String(value));
+  const selectedProject = projects.find(
+    (project) => String(project._id) === String(value),
+  );
   const filteredProjects = projects.filter((project) =>
     (project.name || "").toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -272,10 +301,19 @@ function SearchableProjectSelect({ projects, value, onChange }) {
         onClick={() => setOpen((current) => !current)}
         className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-sm text-slate-800 transition-all hover:border-slate-300 hover:bg-white focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
       >
-        <span className={selectedProject ? "truncate" : "truncate text-slate-400"}>
+        <span
+          className={selectedProject ? "truncate" : "truncate text-slate-400"}
+        >
           {selectedProject?.name || "Select project..."}
         </span>
-        <svg className={`ml-2 h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <svg
+          className={`ml-2 h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
@@ -284,7 +322,14 @@ function SearchableProjectSelect({ projects, value, onChange }) {
         <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
           <div className="border-b border-slate-100 p-2">
             <div className="relative">
-              <svg className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <svg
+                className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
@@ -299,23 +344,30 @@ function SearchableProjectSelect({ projects, value, onChange }) {
             </div>
           </div>
           <div role="listbox" className="max-h-52 overflow-y-auto p-1.5">
-            {filteredProjects.length ? filteredProjects.map((project) => {
-              const selected = String(project._id) === String(value);
-              return (
-                <button
-                  key={project._id}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => { onChange(project._id); setOpen(false); }}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${selected ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}
-                >
-                  <span className="truncate">{project.name}</span>
-                  {selected && <span className="ml-2 text-blue-600">✓</span>}
-                </button>
-              );
-            }) : (
-              <p className="px-3 py-5 text-center text-xs text-slate-400">No projects found</p>
+            {filteredProjects.length ? (
+              filteredProjects.map((project) => {
+                const selected = String(project._id) === String(value);
+                return (
+                  <button
+                    key={project._id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onChange(project._id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${selected ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}
+                  >
+                    <span className="truncate">{project.name}</span>
+                    {selected && <span className="ml-2 text-blue-600">✓</span>}
+                  </button>
+                );
+              })
+            ) : (
+              <p className="px-3 py-5 text-center text-xs text-slate-400">
+                No projects found
+              </p>
             )}
           </div>
         </div>
@@ -374,6 +426,9 @@ export default function TasksPage({ onTaskUpdated }) {
   const [taskSearchInput, setTaskSearchInput] = useState("");
   // const searchQuery = useDebouncedValue(taskSearchInput, 350);
   const searchQuery = useDebouncedValue(taskSearchInput, 400);
+  useEffect(() => {
+    if (taskSearchInput !== searchQuery) setSearchLoading(true);
+  }, [taskSearchInput, searchQuery]);
   const [showOverdueOnly, setShowOverdueOnly] = useState(false);
   const [showTaskSearchSuggestions, setShowTaskSearchSuggestions] =
     useState(false);
@@ -401,7 +456,8 @@ export default function TasksPage({ onTaskUpdated }) {
   const exportTasksExcel = async () => {
     try {
       const params = new URLSearchParams();
-      if (filterStatuses.length > 0) params.set("status", filterStatuses.join(","));
+      if (filterStatuses.length > 0)
+        params.set("status", filterStatuses.join(","));
       if (filterPriority !== "ALL") params.set("priority", filterPriority);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
 
@@ -637,7 +693,13 @@ export default function TasksPage({ onTaskUpdated }) {
       fetchPaginatedTasks({ reset: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterStatuses, filterPriority, filterCreated, searchQuery, showOverdueOnly]);
+  }, [
+    filterStatuses,
+    filterPriority,
+    filterCreated,
+    searchQuery,
+    showOverdueOnly,
+  ]);
 
   const fetchInitialMeta = async () => {
     const [projectsRes, employeesRes] = await Promise.all([
@@ -1330,6 +1392,12 @@ export default function TasksPage({ onTaskUpdated }) {
   const hasGlobalSearch = user?.role === "ADMIN" || user?.role === "PM";
 
   const baseTasks = hasGlobalSearch ? globalSearchResults : tasks;
+  const hasActiveTaskFilters =
+    filterStatuses.length > 0 ||
+    filterPriority !== "ALL" ||
+    filterCreated !== "ALL" ||
+    Boolean(taskSearchInput.trim()) ||
+    showOverdueOnly;
 
   const filtered = showOverdueOnly
     ? [...baseTasks]
@@ -1378,7 +1446,6 @@ export default function TasksPage({ onTaskUpdated }) {
       console.error("Error fetching task summary counts:", err);
     }
   };
-
 
   return (
     // <div
@@ -2031,15 +2098,15 @@ export default function TasksPage({ onTaskUpdated }) {
           filterCreated !== "ALL" ||
           taskSearchInput ||
           showOverdueOnly) && (
-        <div className="mb-2">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-2">
-            {/* Search */}
-            <div className="relative w-full lg:flex-1 min-w-0">
-              <input
-                ref={searchInputRef}
-                autoFocus
-                placeholder="Search task, project, assignee..."
-                className="
+          <div className="mb-2">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+              {/* Search */}
+              <div className="relative w-full lg:flex-1 min-w-0">
+                <input
+                  ref={searchInputRef}
+                  autoFocus
+                  placeholder="Search task, project, assignee..."
+                  className="
       h-9 w-full rounded-xl border border-slate-200 bg-white
       pl-9 pr-9 text-[13px] text-slate-700
       placeholder:text-slate-400
@@ -2047,49 +2114,49 @@ export default function TasksPage({ onTaskUpdated }) {
       focus:border-slate-300
       transition-all
     "
-                value={taskSearchInput}
-                onFocus={() => setShowTaskSearchSuggestions(true)}
-                onBlur={() =>
-                  setTimeout(() => setShowTaskSearchSuggestions(false), 150)
-                }
-                onChange={(e) => {
-                  const value = e.target.value;
-
-                  setTaskSearchInput(value);
-
-                  setShowTaskSearchSuggestions(true);
-
-                  if (value.trim().length >= 2) {
-                    setSearchLoading(true);
+                  value={taskSearchInput}
+                  onFocus={() => setShowTaskSearchSuggestions(true)}
+                  onBlur={() =>
+                    setTimeout(() => setShowTaskSearchSuggestions(false), 150)
                   }
-                }}
-              />
+                  onChange={(e) => {
+                    const value = e.target.value;
 
-              {/* Search Icon */}
-              <svg
-                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+                    setTaskSearchInput(value);
 
-              {/* Clear X Button */}
-              {taskSearchInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTaskSearchInput("");
-                    setShowTaskSearchSuggestions(false);
+                    setShowTaskSearchSuggestions(true);
 
-                    if (searchInputRef?.current) {
-                      searchInputRef.current.focus();
+                    if (value.trim().length >= 2) {
+                      setSearchLoading(true);
                     }
                   }}
-                  className="
+                />
+
+                {/* Search Icon */}
+                <svg
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  viewBox="0 0 24 24"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+
+                {/* Clear X Button */}
+                {taskSearchInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTaskSearchInput("");
+                      setShowTaskSearchSuggestions(false);
+
+                      if (searchInputRef?.current) {
+                        searchInputRef.current.focus();
+                      }
+                    }}
+                    className="
         absolute right-2 top-1/2
         flex h-5 w-5 -translate-y-1/2
         items-center justify-center
@@ -2099,115 +2166,118 @@ export default function TasksPage({ onTaskUpdated }) {
         hover:bg-slate-100
         hover:text-slate-700
       "
-                >
-                  <Icons.X />
-                </button>
-              )}
+                  >
+                    <Icons.X />
+                  </button>
+                )}
 
-              {/* Suggestions */}
-              {showTaskSearchSuggestions &&
-                taskSearchSuggestions.length > 0 && (
-                  <div
-                    className="
+                {/* Suggestions */}
+                {showTaskSearchSuggestions &&
+                  taskSearchSuggestions.length > 0 && (
+                    <div
+                      className="
           absolute left-0 right-0 top-10 z-30
           overflow-hidden rounded-lg
           border border-slate-200 bg-white
           shadow-md
         "
-                  >
-                    {taskSearchSuggestions.map((suggestedUser) => {
-                      const label =
-                        suggestedUser.name || suggestedUser.email || "";
+                    >
+                      {taskSearchSuggestions.map((suggestedUser) => {
+                        const label =
+                          suggestedUser.name || suggestedUser.email || "";
 
-                      return (
-                        <button
-                          key={suggestedUser._id || suggestedUser.email}
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => {
-                            setTaskSearchInput(label);
+                        return (
+                          <button
+                            key={suggestedUser._id || suggestedUser.email}
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              setTaskSearchInput(label);
 
-                            setShowTaskSearchSuggestions(false);
-                          }}
-                          className="
+                              setShowTaskSearchSuggestions(false);
+                            }}
+                            className="
                 flex w-full items-center gap-2
                 px-2.5 py-2 text-left
                 transition hover:bg-slate-50
               "
-                        >
-                          {/* Avatar */}
-                          <span
-                            className="
+                          >
+                            {/* Avatar */}
+                            <span
+                              className="
                   flex h-6 w-6 shrink-0
                   items-center justify-center
                   rounded-full bg-slate-900
                   text-[10px] font-bold text-white
                 "
-                          >
-                            {label.charAt(0).toUpperCase()}
-                          </span>
+                            >
+                              {label.charAt(0).toUpperCase()}
+                            </span>
 
-                          {/* Name */}
-                          <span
-                            className="
+                            {/* Name */}
+                            <span
+                              className="
                   truncate text-[11px]
                   font-medium text-slate-700
                 "
-                          >
-                            {suggestedUser.name || "Unnamed"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-            </div>
+                            >
+                              {suggestedUser.name || "Unnamed"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+              </div>
 
-            {/* Status */}
-            <MultiStatusFilter value={filterStatuses} onChange={setFilterStatuses} />
+              {/* Status */}
+              <MultiStatusFilter
+                value={filterStatuses}
+                onChange={setFilterStatuses}
+              />
 
-            {/* Priority */}
-            <select
-              className="
+              {/* Priority */}
+              <select
+                className="
           h-9 rounded-xl border border-slate-200 bg-white
           px-3 text-[12px] font-medium text-slate-700
           focus:outline-none focus:ring-2 focus:ring-slate-200
           focus:border-slate-300
           transition-all
         "
-              value={filterPriority}
-              onChange={(e) => setFilterPriority(e.target.value)}
-            >
-              <option value="ALL">All Priority</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </select>
+                value={filterPriority}
+                onChange={(e) => setFilterPriority(e.target.value)}
+              >
+                <option value="ALL">All Priority</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
 
-            {/* Created date */}
-            <select
-              className="
+              {/* Created date */}
+              <select
+                className="
           h-9 rounded-xl border border-slate-200 bg-white
           px-3 text-[12px] font-medium text-slate-700
           focus:outline-none focus:ring-2 focus:ring-slate-200
           focus:border-slate-300
           transition-all
         "
-              value={filterCreated}
-              onChange={(e) => setFilterCreated(e.target.value)}
-              title="Filter by task created date"
-            >
-              <option value="ALL">All Created</option>
-              <option value="TODAY">Created Today</option>
-              <option value="LAST_7_DAYS">Last 7 Days</option>
-              <option value="LAST_30_DAYS">Last 30 Days</option>
-              <option value="THIS_MONTH">This Month</option>
-            </select>
+                value={filterCreated}
+                onChange={(e) => setFilterCreated(e.target.value)}
+                title="Filter by task created date"
+              >
+                <option value="ALL">All Created</option>
+                <option value="TODAY">Created Today</option>
+                <option value="LAST_7_DAYS">Last 7 Days</option>
+                <option value="LAST_30_DAYS">Last 30 Days</option>
+                <option value="THIS_MONTH">This Month</option>
+              </select>
 
-            {/* Overdue */}
-            <button
-              onClick={() => setShowOverdueOnly(!showOverdueOnly)}
-              className={`
+              {/* Overdue */}
+              <button
+                onClick={() => setShowOverdueOnly(!showOverdueOnly)}
+                className={`
           h-9 rounded-xl border px-3
           text-[12px] font-semibold
           transition-all
@@ -2218,43 +2288,43 @@ export default function TasksPage({ onTaskUpdated }) {
               : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
           }
         `}
-            >
-              <span>Overdue</span>
+              >
+                <span>Overdue</span>
 
-              {counts.overdue > 0 && !showOverdueOnly && (
-                <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
-                  {counts.overdue}
-                </span>
-              )}
-            </button>
+                {counts.overdue > 0 && !showOverdueOnly && (
+                  <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                    {counts.overdue}
+                  </span>
+                )}
+              </button>
 
-            {/* Clear */}
-            {(filterStatuses.length > 0 ||
-              filterPriority !== "ALL" ||
-              filterCreated !== "ALL" ||
-              taskSearchInput ||
-              showOverdueOnly) && (
-              <button
-                onClick={() => {
-                  setFilterStatuses([]);
-                  setFilterPriority("ALL");
-                  setFilterCreated("ALL");
-                  setTaskSearchInput("");
-                  setShowOverdueOnly(false);
-                }}
-                className="
+              {/* Clear */}
+              {(filterStatuses.length > 0 ||
+                filterPriority !== "ALL" ||
+                filterCreated !== "ALL" ||
+                taskSearchInput ||
+                showOverdueOnly) && (
+                <button
+                  onClick={() => {
+                    setFilterStatuses([]);
+                    setFilterPriority("ALL");
+                    setFilterCreated("ALL");
+                    setTaskSearchInput("");
+                    setShowOverdueOnly(false);
+                  }}
+                  className="
             h-8 rounded-lg border border-slate-200
             bg-red-500 px-3
             text-[12px] font-bold text-white
             transition-all hover:bg-red-600
           "
-              >
-                Clear
-              </button>
-            )}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
       {/* Overdue banner */}
       {/* {counts.overdue > 0 && ( */}
       {counts.overdue > 0 && !showOverdueOnly && (
@@ -2269,7 +2339,7 @@ export default function TasksPage({ onTaskUpdated }) {
       )}
 
       {/* Tasks table */}
-      {loading ? (
+      {loading || (searchLoading && baseTasks.length === 0) ? (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="animate-pulse">
             <div className="bg-slate-50 border-b border-slate-200">
@@ -2375,11 +2445,13 @@ export default function TasksPage({ onTaskUpdated }) {
           <div className="px-6 py-4 border-t border-slate-200 bg-white">
             <div className="flex items-center justify-center gap-3 text-xs text-slate-500">
               <div className="h-3 w-3 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin" />
-              Loading tasks...
+              {searchLoading || hasActiveTaskFilters
+                ? "Filtering tasks..."
+                : "Loading tasks..."}
             </div>
           </div>
         </div>
-      ) : baseTasks.length === 0 ? (
+      ) : baseTasks.length === 0 && !hasActiveTaskFilters ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
           <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
             <Icons.Tasks />
@@ -2667,7 +2739,8 @@ export default function TasksPage({ onTaskUpdated }) {
                       page: String(nextPage),
                       limit: String(limit),
                     };
-                    if (filterStatuses.length > 0) params.status = filterStatuses.join(",");
+                    if (filterStatuses.length > 0)
+                      params.status = filterStatuses.join(",");
                     if (filterPriority !== "ALL")
                       params.priority = filterPriority;
                     if (searchQuery.trim().length >= 2) {
