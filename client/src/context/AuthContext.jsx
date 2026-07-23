@@ -167,36 +167,21 @@ export const AuthProvider = ({ children }) => {
     refreshUser();
   }, [token, refreshUser]);
 
-  // Keep permissions current across tabs and provide a fallback if a socket
-  // reconnect briefly misses the role-change event.
+  // Socket events keep roles current. Refresh once when the user returns to the
+  // app instead of polling /users/me every 30 seconds.
   useEffect(() => {
     if (!token) return;
-
-    let lastLiveRefreshAt = 0;
+    let lastRefreshAt = 0;
     const refreshVisibleState = () => {
       if (document.visibilityState === "hidden") return;
       const now = Date.now();
-      if (now - lastLiveRefreshAt < 1000) return;
-      lastLiveRefreshAt = now;
-
+      if (now - lastRefreshAt < 1000) return;
+      lastRefreshAt = now;
       refreshUser();
-      clearApiGetCache();
-      window.dispatchEvent(
-        new CustomEvent(DATA_MUTATED_EVENT, {
-          detail: {
-            source: "tab-focus",
-            action: "refresh",
-            timestamp: now,
-          },
-        }),
-      );
     };
-    const intervalId = window.setInterval(refreshUser, 30000);
     window.addEventListener("focus", refreshVisibleState);
     document.addEventListener("visibilitychange", refreshVisibleState);
-
     return () => {
-      window.clearInterval(intervalId);
       window.removeEventListener("focus", refreshVisibleState);
       document.removeEventListener("visibilitychange", refreshVisibleState);
     };

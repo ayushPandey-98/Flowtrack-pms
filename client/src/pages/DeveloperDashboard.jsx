@@ -277,25 +277,17 @@ export default function DeveloperDashboard() {
   const [globalQuery, setGlobalQuery] = useState("");
   const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
   const [pageSearchRequest, setPageSearchRequest] = useState(null);
-  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({});
+  const { tabCounts, fetchTabCounts, setTabCounts } = useAdminSidebarTabCounts({});
 
   useEffect(() => {
     if (!["projects", "tasks", "sprints"].includes(activeTab)) return;
-    let cancelled = false;
-    const clearOpenedTab = async () => {
-      try {
-        await adminNotificationAPI.markAdminTabRead({ tab: activeTab });
-      } catch (error) {
-        console.error("Failed to clear Developer notification dot", error);
-      } finally {
-        if (!cancelled) fetchTabCounts();
-      }
-    };
-    clearOpenedTab();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab, fetchTabCounts, tabCounts[activeTab]]);
+    if ((tabCounts[activeTab] || 0) === 0) return;
+    setTabCounts((current) => ({ ...current, [activeTab]: 0 }));
+    adminNotificationAPI.markAdminTabRead({ tab: activeTab }).catch((error) => {
+      console.error("Failed to clear Developer notification dot", error);
+      fetchTabCounts();
+    });
+  }, [activeTab, fetchTabCounts, setTabCounts, tabCounts]);
 
   // keep eslint happy for legacy code paths
   void updatingTask;

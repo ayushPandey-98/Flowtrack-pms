@@ -4,6 +4,17 @@ import Task from "../../models/taskModel.js";
 import Project from "../../models/projectModel.js";
 import mongoose from "mongoose";
 
+const TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]);
+const getStatusCondition = (value) => {
+  const statuses = String(value || "")
+    .split(",")
+    .map((status) => status.trim().toUpperCase())
+    .filter((status) => TASK_STATUSES.has(status));
+  if (statuses.length === 0) return null;
+  return statuses.length === 1 ? statuses[0] : { $in: statuses };
+};
+
+
 // Keep the logic identical to the one in taskController.js
 // (no behavior changes).
 
@@ -26,8 +37,9 @@ const buildAccessibleTaskFilter = async (req) => {
   const { status, priority, projectId } = req.query;
   const filter = {};
 
-  if (status && status !== "ALL") {
-    filter.status = status;
+  const statusCondition = getStatusCondition(status);
+  if (statusCondition) {
+    filter.status = statusCondition;
   }
 
   if (priority && priority !== "ALL") {
@@ -91,7 +103,8 @@ export const exportTasksExcel = async (req, res) => {
     // RBAC filter (same rules as UI list)
     const filter = await buildAccessibleTaskFilter(req);
 
-    if (status && status !== "ALL") filter.status = status;
+    const statusCondition = getStatusCondition(status);
+    if (statusCondition) filter.status = statusCondition;
     if (priority && priority !== "ALL") filter.priority = priority;
     if (projectId) filter.projectId = projectId;
 

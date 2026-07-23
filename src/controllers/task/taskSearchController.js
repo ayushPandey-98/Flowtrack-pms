@@ -2,10 +2,24 @@ import Task from "../../models/taskModel.js";
 import Project from "../../models/projectModel.js";
 import mongoose from "mongoose";
 
+const TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]);
+const getStatusCondition = (value) => {
+  const statuses = String(value || "")
+    .split(",")
+    .map((status) => status.trim().toUpperCase())
+    .filter((status) => TASK_STATUSES.has(status));
+  if (statuses.length === 0) return null;
+  return statuses.length === 1 ? statuses[0] : { $in: statuses };
+};
+
+
+const escapeRegex = (value = "") =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const matchesSearchQuery = (task, query) => {
   const q = query.trim();
   if (!q) return true;
-  const regex = new RegExp(q, "i");
+  const regex = new RegExp(escapeRegex(q), "i");
 
   if (regex.test(task.title || "")) return true;
   if (regex.test(task.description || "")) return true;
@@ -21,8 +35,9 @@ const buildAccessibleTaskFilter = async (req) => {
   const { status, priority, projectId } = req.query;
   const filter = {};
 
-  if (status && status !== "ALL") {
-    filter.status = status;
+  const statusCondition = getStatusCondition(status);
+  if (statusCondition) {
+    filter.status = statusCondition;
   }
 
   if (priority && priority !== "ALL") {
@@ -31,7 +46,9 @@ const buildAccessibleTaskFilter = async (req) => {
 
   if (req.user.role === "ADMIN") {
     if (projectId) {
-      filter.projectId = projectId;
+      filter.projectId = mongoose.Types.ObjectId.isValid(projectId)
+        ? new mongoose.Types.ObjectId(projectId)
+        : projectId;
     }
     return filter;
   }
@@ -55,7 +72,9 @@ const buildAccessibleTaskFilter = async (req) => {
           "Access denied: You are not assigned to the requested project.",
         );
       }
-      filter.projectId = projectId;
+      filter.projectId = mongoose.Types.ObjectId.isValid(projectId)
+        ? new mongoose.Types.ObjectId(projectId)
+        : projectId;
       return filter;
     }
 
@@ -69,7 +88,9 @@ const buildAccessibleTaskFilter = async (req) => {
         "Access denied: You are not assigned to the requested project.",
       );
     }
-    filter.projectId = projectId;
+    filter.projectId = mongoose.Types.ObjectId.isValid(projectId)
+      ? new mongoose.Types.ObjectId(projectId)
+      : projectId;
     return filter;
   }
 
@@ -84,7 +105,7 @@ const parsePaginationParams = (req) => {
 
   let limit;
 
-  // If no limit provided → return all data
+  // If no limit provided â†’ return all data
   if (!req.query.limit) {
     limit = null;
   } else {
@@ -180,28 +201,142 @@ export const searchTasksGlobal = async (req, res) => {
   try {
     const { q } = req.query;
     const filter = await buildAccessibleTaskFilter(req);
-    const { page, limit } = parsePaginationParams(req);
+    const { page, limit, skip } = parsePaginationParams(req);
 
-    let tasks = await Task.find({
+    const baseMatch = {
       ...filter,
-      ...getCreatedAtRangeMatch(req.query.createdAtRange || req.query.filterCreated),
       ...buildOverdueMatch(req.query.overdue),
-    })
-      .populate("assignees", "name email role")
-      .populate("projectId", "name projectLead createdBy teamMembers")
-      .populate("createdBy", "name email role")
-      .populate("closedBy", "name email role")
-      .sort({ createdAt: -1 });
-
-    tasks = filterTasksBySearch(tasks, q);
-    // overdue + createdAtRange are now applied in the DB query above
-    // (kept this comment to avoid UI regressions)
-    const paged = paginateTasks(tasks, page, limit);
-
+    };
+    const range = getCreatedAtRangeMatch(
+      req.query.createdAtRange || req.query.filterCreated,
+    );
+    if (range) baseMatch.createdAt = range;
+    const pipeline = [{ $match: baseMatch }];
+    if (q?.trim()) {
+      const regex = new RegExp(escapeRegex(q.trim()), "i");
+      pipeline.push(
+        {
+          $lookup: {
+            from: "users",
+            localField: "assignees",
+            foreignField: "_id",
+            as: "searchAssignees",
+          },
+        },
+        {
+          $lookup: {
+            from: "projects",
+            localField: "projectId",
+            foreignField: "_id",
+            as: "searchProjects",
+          },
+        },
+        {
+          $lookup: {
+            from: "users",
+            localField: "createdBy",
+            foreignField: "_id",
+            as: "searchCreators",
+          },
+        },
+        {
+          $match: {
+            $or: [
+              { title: regex },
+              { description: regex },
+              { "searchProjects.name": regex },
+              { "searchAssignees.name": regex },
+              { "searchAssignees.email": regex },
+              { "searchCreators.name": regex },
+              { "searchCreators.email": regex },
+            ],
+          },
+        },
+      );
+    }
+    pipeline.push(
+      { $sort: { createdAt: -1, _id: -1 } },
+      {
+        $facet: {
+          rows: [
+            { $skip: skip },
+            ...(limit ? [{ $limit: limit }] : []),
+            { $project: { _id: 1 } },
+          ],
+          meta: [
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                todo: { $sum: { $cond: [{ $eq: ["$status", "TODO"] }, 1, 0] } },
+                progress: {
+                  $sum: { $cond: [{ $eq: ["$status", "IN_PROGRESS"] }, 1, 0] },
+                },
+                onHold: {
+                  $sum: { $cond: [{ $eq: ["$status", "ON_HOLD"] }, 1, 0] },
+                },
+                qaTesting: {
+                  $sum: { $cond: [{ $eq: ["$status", "QA_TESTING"] }, 1, 0] },
+                },
+                done: { $sum: { $cond: [{ $eq: ["$status", "DONE"] }, 1, 0] } },
+                overdue: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ["$dueDate", null] },
+                          { $ne: ["$status", "DONE"] },
+                          {
+                            $lt: [
+                              "$dueDate",
+                              new Date(new Date().setHours(0, 0, 0, 0)),
+                            ],
+                          },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    );
+    const [result] = await Task.aggregate(pipeline).allowDiskUse(true);
+    const ids = result?.rows?.map((row) => row._id) || [];
+    const docs = ids.length
+      ? await Task.find({ _id: { $in: ids } })
+          .populate("assignees", "name email role")
+          .populate("projectId", "name projectLead createdBy teamMembers")
+          .populate("createdBy", "name email role")
+          .populate("closedBy", "name email role")
+          .lean()
+      : [];
+    const byId = new Map(docs.map((task) => [String(task._id), task]));
+    const summary = result?.meta?.[0] || {
+      total: 0,
+      todo: 0,
+      progress: 0,
+      onHold: 0,
+      qaTesting: 0,
+      done: 0,
+      overdue: 0,
+    };
+    delete summary._id;
+    const total = summary.total;
     res.json({
       success: true,
-      data: paged.tasks,
-      pagination: paged.pagination,
+      data: ids.map((id) => byId.get(String(id))).filter(Boolean),
+      summary,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: limit ? Math.max(Math.ceil(total / limit), 1) : 1,
+      },
     });
   } catch (error) {
     console.error("GLOBAL TASK SEARCH ERROR:", error.message);
@@ -217,9 +352,17 @@ export const getTaskSummary = async (req, res) => {
     // Base RBAC filter (project/assignee access)
     const filter = await buildAccessibleTaskFilter(req);
 
-    if (status && status !== "ALL") filter.status = status;
+    const statusCondition = getStatusCondition(status);
+    if (statusCondition) filter.status = statusCondition;
     if (priority && priority !== "ALL") filter.priority = priority;
-    if (projectId) filter.projectId = projectId;
+    if (projectId)
+      filter.projectId = mongoose.Types.ObjectId.isValid(projectId)
+        ? new mongoose.Types.ObjectId(projectId)
+        : projectId;
+    const range = getCreatedAtRangeMatch(
+      req.query.createdAtRange || req.query.filterCreated,
+    );
+    if (range) filter.createdAt = range;
 
     if (
       typeof filter.projectId === "string" &&
@@ -238,7 +381,7 @@ export const getTaskSummary = async (req, res) => {
 
     // Optional search (q) using aggregation + lookups
     if (q?.trim()) {
-      const regex = new RegExp(q.trim(), "i");
+      const regex = new RegExp(escapeRegex(q.trim()), "i");
 
       pipeline.push(
         {
@@ -372,4 +515,3 @@ export const getTaskSummary = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-

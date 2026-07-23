@@ -71,6 +71,60 @@ function useDebouncedValue(value, delay = 350) {
   return debouncedValue;
 }
 
+const TASK_STATUS_OPTIONS = [
+  { value: "TODO", label: "Todo" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "ON_HOLD", label: "On Hold" },
+  { value: "QA_TESTING", label: "QA Testing" },
+  { value: "DONE", label: "Done" },
+];
+
+function MultiStatusFilter({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  useEffect(() => {
+    const close = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  const toggle = (status) => onChange(
+    value.includes(status)
+      ? value.filter((item) => item !== status)
+      : [...value, status],
+  );
+  const label = value.length === 0
+    ? "All Status"
+    : value.length === 1
+      ? TASK_STATUS_OPTIONS.find((option) => option.value === value[0])?.label
+      : `${value.length} Statuses`;
+  return (
+    <div ref={rootRef} className="relative shrink-0">
+      <button type="button" onClick={() => setOpen((current) => !current)} className="flex h-9 min-w-28 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-200" aria-haspopup="listbox" aria-expanded={open}>
+        <span>{label}</span>
+        <span className={`text-[10px] text-slate-400 transition ${open ? "rotate-180" : ""}`}>▼</span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-10 z-40 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+          <button type="button" onClick={() => onChange([])} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-slate-50">
+            <span className={`flex h-4 w-4 items-center justify-center rounded border ${value.length === 0 ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300"}`}>{value.length === 0 ? "✓" : ""}</span>
+            All Status
+          </button>
+          {TASK_STATUS_OPTIONS.map((option) => {
+            const checked = value.includes(option.value);
+            return (
+              <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs hover:bg-slate-50">
+                <input type="checkbox" checked={checked} onChange={() => toggle(option.value)} className="h-4 w-4 rounded border-slate-300 accent-slate-900" />
+                {option.label}
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 function StatusSelect({ value, onChange, task, user }) {
   const options = [
     {
@@ -314,7 +368,7 @@ export default function TasksPage({ onTaskUpdated }) {
   const [newComment, setNewComment] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
   const [taskLoading, setTaskLoading] = useState(false);
-  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterStatuses, setFilterStatuses] = useState([]);
   const [filterPriority, setFilterPriority] = useState("ALL");
   const [filterCreated, setFilterCreated] = useState("ALL");
   const [taskSearchInput, setTaskSearchInput] = useState("");
@@ -347,7 +401,7 @@ export default function TasksPage({ onTaskUpdated }) {
   const exportTasksExcel = async () => {
     try {
       const params = new URLSearchParams();
-      if (filterStatus !== "ALL") params.set("status", filterStatus);
+      if (filterStatuses.length > 0) params.set("status", filterStatuses.join(","));
       if (filterPriority !== "ALL") params.set("priority", filterPriority);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
 
@@ -463,24 +517,6 @@ export default function TasksPage({ onTaskUpdated }) {
   const inFlightRefreshRef = useRef(null);
   const lastDedupKeyRef = useRef("");
 
-  // Keep latest filter/search values accessible from the socket handler
-  // without re-instantiating the socket listener.
-  const socketViewStateRef = useRef({
-    filterStatus,
-    filterPriority,
-    searchQuery,
-    showOverdueOnly,
-  });
-
-  useEffect(() => {
-    socketViewStateRef.current = {
-      filterStatus,
-      filterPriority,
-      searchQuery,
-      showOverdueOnly,
-    };
-  }, [filterStatus, filterPriority, searchQuery, showOverdueOnly]);
-
   const refreshFromRealtimeEvent = async (evt) => {
     const now = Date.now();
     if (now - lastSocketEventAtRef.current < 400) return;
@@ -502,20 +538,11 @@ export default function TasksPage({ onTaskUpdated }) {
 
     inFlightRefreshRef.current = (async () => {
       try {
-        const {
-          filterStatus: s,
-          filterPriority: p,
-          searchQuery: q,
-          showOverdueOnly: overdue,
-        } = socketViewStateRef.current;
-
-        if (s !== "ALL" || p !== "ALL" || q.trim() || overdue) {
+        if (user?.role === "ADMIN" || user?.role === "PM") {
           await fetchGlobalSearchTasks({ reset: true });
         } else {
           await fetchPaginatedTasks({ reset: true });
         }
-
-        await refreshTaskSummaryCounts();
       } catch (e) {
         console.error("Realtime refresh failed", e);
       } finally {
@@ -549,9 +576,16 @@ export default function TasksPage({ onTaskUpdated }) {
     window.addEventListener(DATA_MUTATED_EVENT, handleRealtimeMutation);
     return () =>
       window.removeEventListener(DATA_MUTATED_EVENT, handleRealtimeMutation);
-    // Keep latest filters through socketViewStateRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?._id, user?.id]);
+  }, [
+    user?._id,
+    user?.id,
+    filterStatuses,
+    filterPriority,
+    filterCreated,
+    searchQuery,
+    showOverdueOnly,
+  ]);
   useEffect(() => {
     const handleGlobalTyping = (e) => {
       const tag = document.activeElement?.tagName;
@@ -594,12 +628,7 @@ export default function TasksPage({ onTaskUpdated }) {
     // On filter/search change, refetch tasks.
     // - For ADMIN/PM: use global paginated search API so results are still limited by page.
     // - For others: keep existing paginated listing.
-    const shouldUseGlobal =
-      (filterStatus !== "ALL" ||
-        filterPriority !== "ALL" ||
-        searchQuery.trim().length >= 2 ||
-        showOverdueOnly) &&
-      (user?.role === "ADMIN" || user?.role === "PM");
+    const shouldUseGlobal = user?.role === "ADMIN" || user?.role === "PM";
 
     if (shouldUseGlobal) {
       fetchGlobalSearchTasks({ reset: true });
@@ -608,7 +637,7 @@ export default function TasksPage({ onTaskUpdated }) {
       fetchPaginatedTasks({ reset: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterStatus, filterPriority, searchQuery, showOverdueOnly]);
+  }, [filterStatuses, filterPriority, filterCreated, searchQuery, showOverdueOnly]);
 
   const fetchInitialMeta = async () => {
     const [projectsRes, employeesRes] = await Promise.all([
@@ -656,7 +685,7 @@ export default function TasksPage({ onTaskUpdated }) {
         limit: String(limit),
       };
 
-      if (filterStatus !== "ALL") params.status = filterStatus;
+      if (filterStatuses.length > 0) params.status = filterStatuses.join(",");
       if (filterPriority !== "ALL") params.priority = filterPriority;
       if (filterCreated !== "ALL") params.createdAtRange = filterCreated;
       if (searchQuery.trim()) params.q = searchQuery.trim();
@@ -719,12 +748,16 @@ export default function TasksPage({ onTaskUpdated }) {
         limit: String(limit),
       };
 
-      if (filterStatus !== "ALL") {
-        params.status = filterStatus;
+      if (filterStatuses.length > 0) {
+        params.status = filterStatuses.join(",");
       }
 
       if (filterPriority !== "ALL") {
         params.priority = filterPriority;
+      }
+
+      if (filterCreated !== "ALL") {
+        params.createdAtRange = filterCreated;
       }
 
       if (searchQuery.trim().length >= 2) {
@@ -749,6 +782,7 @@ export default function TasksPage({ onTaskUpdated }) {
       const newTasks = Array.isArray(payload?.data) ? payload.data : [];
 
       const pg = payload?.pagination || {};
+      if (payload?.summary) setCounts(payload.summary);
 
       // Ignore old responses
       if (requestId !== latestRequestIdRef.current) {
@@ -792,7 +826,11 @@ export default function TasksPage({ onTaskUpdated }) {
     try {
       setLoading(true);
       await fetchInitialMeta();
-      await fetchPaginatedTasks({ reset: true });
+      if (user?.role === "ADMIN" || user?.role === "PM") {
+        await fetchGlobalSearchTasks({ reset: true });
+      } else {
+        await fetchPaginatedTasks({ reset: true });
+      }
       setHasNewTaskData(false);
     } catch (err) {
       console.error("Error fetching data:", err);
@@ -1289,12 +1327,7 @@ export default function TasksPage({ onTaskUpdated }) {
     return true;
   };
 
-  const hasGlobalSearch =
-    (filterStatus !== "ALL" ||
-      filterPriority !== "ALL" ||
-      searchQuery.trim() ||
-      showOverdueOnly) &&
-    (user?.role === "ADMIN" || user?.role === "PM");
+  const hasGlobalSearch = user?.role === "ADMIN" || user?.role === "PM";
 
   const baseTasks = hasGlobalSearch ? globalSearchResults : tasks;
 
@@ -1324,8 +1357,9 @@ export default function TasksPage({ onTaskUpdated }) {
 
   const getSummaryParams = () => {
     const params = {};
-    if (filterStatus !== "ALL") params.status = filterStatus;
+    if (filterStatuses.length > 0) params.status = filterStatuses.join(",");
     if (filterPriority !== "ALL") params.priority = filterPriority;
+    if (filterCreated !== "ALL") params.createdAtRange = filterCreated;
     if (searchQuery.trim().length >= 2) {
       params.q = searchQuery.trim();
     }
@@ -1345,25 +1379,6 @@ export default function TasksPage({ onTaskUpdated }) {
     }
   };
 
-  useEffect(() => {
-    // Summary cards must use ALL matching tasks (NOT the current paginated list page).
-    // /tasks/summary already returns counts for the full result set.
-
-    // When user toggles overdue or changes filters quickly, debounce summary fetch
-    // to avoid hammering backend.
-    const t = setTimeout(async () => {
-      const fetchSummary = async () => {
-        await refreshTaskSummaryCounts();
-      };
-
-      // Summary is for Admin/PM only in this UI.
-      if (user?.role === "ADMIN" || user?.role === "PM") {
-        await fetchSummary();
-      }
-    }, 250);
-
-    return () => clearTimeout(t);
-  }, [user?.role, filterStatus, filterPriority, searchQuery, showOverdueOnly]);
 
   return (
     // <div
@@ -2009,7 +2024,13 @@ export default function TasksPage({ onTaskUpdated }) {
       )}
 
       {/* Filters */}
-      {!loading && tasks.length > 0 && (
+      {!loading &&
+        (baseTasks.length > 0 ||
+          filterStatuses.length > 0 ||
+          filterPriority !== "ALL" ||
+          filterCreated !== "ALL" ||
+          taskSearchInput ||
+          showOverdueOnly) && (
         <div className="mb-2">
           <div className="flex flex-col lg:flex-row lg:items-center gap-2">
             {/* Search */}
@@ -2143,25 +2164,7 @@ export default function TasksPage({ onTaskUpdated }) {
             </div>
 
             {/* Status */}
-            <select
-              className="
-          h-9 rounded-xl border border-slate-200 bg-white
-          px-3 text-[12px] font-medium text-slate-700
-          focus:outline-none focus:ring-2 focus:ring-slate-200
-          focus:border-slate-300
-          transition-all
-        "
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-            >
-              <option value="ALL">All Status</option>
-              <option value="TODO">Todo</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="ON_HOLD">On Hold</option>
-
-              <option value="QA_TESTING">QA Testing</option>
-              <option value="DONE">Done</option>
-            </select>
+            <MultiStatusFilter value={filterStatuses} onChange={setFilterStatuses} />
 
             {/* Priority */}
             <select
@@ -2226,14 +2229,14 @@ export default function TasksPage({ onTaskUpdated }) {
             </button>
 
             {/* Clear */}
-            {(filterStatus !== "ALL" ||
+            {(filterStatuses.length > 0 ||
               filterPriority !== "ALL" ||
               filterCreated !== "ALL" ||
               taskSearchInput ||
               showOverdueOnly) && (
               <button
                 onClick={() => {
-                  setFilterStatus("ALL");
+                  setFilterStatuses([]);
                   setFilterPriority("ALL");
                   setFilterCreated("ALL");
                   setTaskSearchInput("");
@@ -2376,7 +2379,7 @@ export default function TasksPage({ onTaskUpdated }) {
             </div>
           </div>
         </div>
-      ) : tasks.length === 0 ? (
+      ) : baseTasks.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
           <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-300">
             <Icons.Tasks />
@@ -2404,7 +2407,7 @@ export default function TasksPage({ onTaskUpdated }) {
 
           <button
             onClick={() => {
-              setFilterStatus("ALL");
+              setFilterStatuses([]);
               setFilterPriority("ALL");
               setFilterCreated("ALL");
               setTaskSearchInput("");
@@ -2664,7 +2667,7 @@ export default function TasksPage({ onTaskUpdated }) {
                       page: String(nextPage),
                       limit: String(limit),
                     };
-                    if (filterStatus !== "ALL") params.status = filterStatus;
+                    if (filterStatuses.length > 0) params.status = filterStatuses.join(",");
                     if (filterPriority !== "ALL")
                       params.priority = filterPriority;
                     if (searchQuery.trim().length >= 2) {

@@ -130,5 +130,7 @@ taskSchema.index({ assignees: 1, status: 1 });
 taskSchema.index({ dueDate: 1, status: 1 });
 taskSchema.index({ priority: 1, status: 1 });
 taskSchema.index({ createdBy: 1, createdAt: -1 });
+taskSchema.index({ projectId: 1, createdAt: -1 });
+taskSchema.index({ projectId: 1, priority: 1, status: 1, createdAt: -1 });
 
 export default mongoose.model("Task", taskSchema);

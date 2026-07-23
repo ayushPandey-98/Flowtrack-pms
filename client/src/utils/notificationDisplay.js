@@ -90,6 +90,37 @@ export function getNotificationSummary(notification) {
   return `${actor} ${action} ${subject}${context}`;
 }
 
+export function getCompactNotificationText(notification) {
+  const actor = getActorName(notification);
+  const entity = getEntityLabel(notification).toLowerCase();
+  const entityName = getEntityName(notification);
+  const subject = entityName ? `${entity} ${entityName}` : entity;
+  const type = notification?.type || "";
+  const status = notification?.metadata?.newStatus;
+
+  if (type === "taskStatusChanged") {
+    const actions = {
+      TODO: "moved",
+      IN_PROGRESS: "started",
+      ON_HOLD: "put on hold",
+      QA_TESTING: "sent to QA",
+      DONE: "completed",
+    };
+    const action = actions[status] || "changed";
+    return action === "moved"
+      ? `${actor} moved ${subject} to todo`
+      : `${actor} ${action} ${subject}`;
+  }
+  if (type === "taskUpdated") return `${actor} updated ${subject}`;
+  if (type === "taskCreated") return `${actor} created ${subject}`;
+  if (type === "taskAssigned") return `${actor} assigned ${subject}`;
+  if (type === "taskDeleted") return `${actor} deleted ${subject}`;
+  if (type === "taskDeadlineUpdated") return `${actor} changed deadline for ${subject}`;
+  if (type === "taskCommentAdded") return `${actor} commented on ${subject}`;
+
+  const action = getActivityLabel(notification?.activityType).toLowerCase();
+  return `${actor} ${action} ${subject}`;
+}
 export function getNotificationMessage(notification) {
   return cleanActorText(notification?.message, getActorName(notification));
 }

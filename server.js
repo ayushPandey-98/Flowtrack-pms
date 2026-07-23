@@ -300,7 +300,9 @@ app.use((err, req, res, next) => {
 ========================================================= */
 
 // Notification cleanup scheduler (fallback)
-const cleanupIntervalMs = Number(process.env.NOTIFICATION_CLEANUP_INTERVAL_MS || 60 * 60 * 1000); // hourly
+const cleanupIntervalMs = Number(
+  process.env.NOTIFICATION_CLEANUP_INTERVAL_MS || 60 * 60 * 1000,
+); // hourly
 
 const startNotificationCleanupScheduler = () => {
   // Run immediately on boot
@@ -310,6 +312,18 @@ const startNotificationCleanupScheduler = () => {
     cleanupOldNotifications().catch(() => {});
   }, cleanupIntervalMs);
 };
+
+httpServer.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(
+      `Port ${PORT} is already in use. Stop the existing backend process or configure a different PORT.`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+  console.error("HTTP server failed to start:", error);
+  process.exitCode = 1;
+});
 
 httpServer.listen(PORT, () => {
   console.log("====================================");

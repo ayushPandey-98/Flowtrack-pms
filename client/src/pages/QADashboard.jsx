@@ -349,25 +349,18 @@ export default function QADashboard() {
   const [globalQuery, setGlobalQuery] = useState("");
   const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
   const [pageSearchRequest, setPageSearchRequest] = useState(null);
-  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({});
+  const { tabCounts, fetchTabCounts, setTabCounts } = useAdminSidebarTabCounts({});
 
   useEffect(() => {
     if (!["projects", "tasks", "sprints", "bugs"].includes(activeTab)) return;
-    let cancelled = false;
-    const clearOpenedTab = async () => {
-      try {
-        await adminNotificationAPI.markAdminTabRead({ tab: activeTab });
-      } catch (error) {
-        console.error("Failed to clear QA notification dot", error);
-      } finally {
-        if (!cancelled) fetchTabCounts();
-      }
-    };
-    clearOpenedTab();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab, fetchTabCounts, tabCounts[activeTab]]);
+    if ((tabCounts[activeTab] || 0) === 0) return;
+    // Update locally; do not issue another tabs-counts GET after mark-tab-read.
+    setTabCounts((current) => ({ ...current, [activeTab]: 0 }));
+    adminNotificationAPI.markAdminTabRead({ tab: activeTab }).catch((error) => {
+      console.error("Failed to clear notification dot", error);
+      fetchTabCounts();
+    });
+  }, [activeTab, fetchTabCounts, setTabCounts, tabCounts]);
 
   // Bug detail modal state
   const [selectedBug, setSelectedBug] = useState(null);
@@ -487,17 +480,30 @@ export default function QADashboard() {
   }, []);
 
   useEffect(() => {
-    const handleDataMutation = () => {
-      fetchProjects();
-      fetchSprints();
-      fetchTasks();
-      fetchBugs();
+    let refreshTimer;
+    const handleDataMutation = (event) => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        const url = event?.detail?.url || "";
+        const isTaskChange = event?.detail?.entity === "task" || url.includes("/tasks");
+        if (activeTab === "tasks" && isTaskChange) fetchTasks();
+        else if (activeTab === "bugs" && url.includes("/bugs")) fetchBugs();
+        else if (activeTab === "projects" && url.includes("/projects")) fetchProjects();
+        else if (activeTab === "sprints" && url.includes("/sprints")) fetchSprints();
+        else if (activeTab === "dashboard") {
+          if (isTaskChange) fetchTasks();
+          if (url.includes("/bugs")) fetchBugs();
+          if (url.includes("/projects")) fetchProjects();
+          if (url.includes("/sprints")) fetchSprints();
+        }
+      }, 120);
     };
-
     window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-    return () =>
+    return () => {
+      window.clearTimeout(refreshTimer);
       window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-  }, []);
+    };
+  }, [activeTab]);
 
   // Reset pagination when filters or search changes
   useEffect(() => {

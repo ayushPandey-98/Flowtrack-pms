@@ -3,6 +3,17 @@ import User from "../models/userModel.js";
 import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
 import mongoose from "mongoose";
+
+const TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]);
+const getStatusCondition = (value) => {
+  const statuses = String(value || "")
+    .split(",")
+    .map((status) => status.trim().toUpperCase())
+    .filter((status) => TASK_STATUSES.has(status));
+  if (statuses.length === 0) return null;
+  return statuses.length === 1 ? statuses[0] : { $in: statuses };
+};
+
 export { searchTasksGlobal, getTaskSummary } from "./task/taskSearchController.js";
 
 
@@ -25,8 +36,9 @@ const buildAccessibleTaskFilter = async (req) => {
   const { status, priority, projectId } = req.query;
   const filter = {};
 
-  if (status && status !== "ALL") {
-    filter.status = status;
+  const statusCondition = getStatusCondition(status);
+  if (statusCondition) {
+    filter.status = statusCondition;
   }
 
   if (priority && priority !== "ALL") {
@@ -721,8 +733,12 @@ export const updateTask = async (req, res) => {
         });
       }
 
-      // Generic update (always)
-      if (Object.keys(req.body).length > 0) {
+      // Specialized status/assignment/deadline notifications above are enough.
+      // Only emit a generic update when another task field actually changed.
+      const genericChangedFields = Object.keys(req.body).filter(
+        (field) => !["status", "assignees", "dueDate"].includes(field),
+      );
+      if (genericChangedFields.length > 0) {
         const updateTargets = await getNotificationTargets(
           projectIdStr,
           task._id.toString(),
@@ -739,7 +755,7 @@ export const updateTask = async (req, res) => {
           performedBy: req.user.id,
           metadata: {
             updatedBy: updaterName,
-            changes: Object.keys(req.body).join(", "),
+            changes: genericChangedFields.join(", "),
           },
         });
       }

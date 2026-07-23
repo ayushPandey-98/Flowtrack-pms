@@ -18,6 +18,7 @@ export default function useAdminSidebarTabCounts({
   const [loading, setLoading] = useState(false);
 
   const inFlightRef = useRef(false);
+  const mutationTimerRef = useRef(null);
 
   const fetchTabCounts = useCallback(async () => {
     if (inFlightRef.current) return;
@@ -58,24 +59,26 @@ export default function useAdminSidebarTabCounts({
   // Refresh whenever data changes anywhere in the app
   useEffect(() => {
     const handleMutation = () => {
-      // Wait a moment for backend notification creation
-      setTimeout(fetchTabCounts, 150);
+      window.clearTimeout(mutationTimerRef.current);
+      mutationTimerRef.current = window.setTimeout(fetchTabCounts, 150);
     };
-
     window.addEventListener(DATA_MUTATED_EVENT, handleMutation);
-
     return () => {
+      window.clearTimeout(mutationTimerRef.current);
       window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
     };
   }, [fetchTabCounts]);
 
-  // Safety polling (keeps counts synced even if another user makes changes)
+  // Socket/data events keep counts current. Refresh once when the tab becomes
+  // visible instead of polling every five seconds in the background.
   useEffect(() => {
-    const interval = setInterval(fetchTabCounts, 5000);
-
-    return () => clearInterval(interval);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") fetchTabCounts();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () =>
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
   }, [fetchTabCounts]);
-
   return {
     tabCounts,
     loading,

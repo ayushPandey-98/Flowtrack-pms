@@ -425,12 +425,18 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    const handleDataMutation = () => fetchStats();
-
+    if (activeTab !== "dashboard") return undefined;
+    let refreshTimer;
+    const handleDataMutation = () => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(fetchStats, 120);
+    };
     window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-    return () =>
+    return () => {
+      window.clearTimeout(refreshTimer);
       window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-  }, []);
+    };
+  }, [activeTab]);
 
   const handleLogout = () => {
     toast.custom(
@@ -528,51 +534,25 @@ export default function AdminDashboard() {
         : 0,
   };
 
-  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({
+  const { tabCounts, fetchTabCounts, setTabCounts } = useAdminSidebarTabCounts({
     employeeId: adminEmployeeId || undefined,
     projectId: adminProjectId || undefined,
   });
 
-  // If admin opens a tab, mark corresponding unread as read and then refresh badge counts.
+  // Mark only tabs with unread activity and clear the badge locally.
   useEffect(() => {
-    const shouldMark =
-      activeTab === "projects" ||
-      activeTab === "tasks" ||
-      activeTab === "sprints" ||
-      activeTab === "bugs" ||
-      activeTab === "notifications";
-
-    if (!shouldMark) return;
-
-    let cancelled = false;
-
-    const run = async () => {
-      try {
-        await adminNotificationAPI.markAdminTabRead({
-          tab: activeTab,
-          employeeId: adminEmployeeId || undefined,
-          performedById: undefined,
-          projectId: adminProjectId || undefined,
-        });
-      } catch (e) {
-        console.error("Failed to mark admin tab notifications as read", e);
-      } finally {
-        if (!cancelled) fetchTabCounts();
-      }
-    };
-
-    run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    activeTab,
-    adminEmployeeId,
-    adminProjectId,
-    fetchTabCounts,
-    tabCounts[activeTab],
-  ]);
+    const shouldMark = ["projects", "tasks", "sprints", "bugs", "notifications"].includes(activeTab);
+    if (!shouldMark || (tabCounts[activeTab] || 0) === 0) return;
+    setTabCounts((current) => ({ ...current, [activeTab]: 0 }));
+    adminNotificationAPI.markAdminTabRead({
+      tab: activeTab,
+      employeeId: adminEmployeeId || undefined,
+      projectId: adminProjectId || undefined,
+    }).catch((error) => {
+      console.error("Failed to mark admin tab notifications as read", error);
+      fetchTabCounts();
+    });
+  }, [activeTab, adminEmployeeId, adminProjectId, fetchTabCounts, setTabCounts, tabCounts]);
 
   const globalSearchResults = useMemo(() => {
     const query = globalQuery.trim().toLowerCase();

@@ -184,25 +184,18 @@ export default function ManagerDashboard() {
   const [globalQuery, setGlobalQuery] = useState("");
   const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
   const [pageSearchRequest, setPageSearchRequest] = useState(null);
-  const { tabCounts, fetchTabCounts } = useAdminSidebarTabCounts({});
+  const { tabCounts, fetchTabCounts, setTabCounts } = useAdminSidebarTabCounts({});
 
   useEffect(() => {
     if (!["projects", "tasks", "sprints", "bugs"].includes(activeTab)) return;
-    let cancelled = false;
-    const clearOpenedTab = async () => {
-      try {
-        await adminNotificationAPI.markAdminTabRead({ tab: activeTab });
-      } catch (error) {
-        console.error("Failed to clear PM notification dot", error);
-      } finally {
-        if (!cancelled) fetchTabCounts();
-      }
-    };
-    clearOpenedTab();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab, fetchTabCounts, tabCounts[activeTab]]);
+    if ((tabCounts[activeTab] || 0) === 0) return;
+    // Update locally; do not issue another tabs-counts GET after mark-tab-read.
+    setTabCounts((current) => ({ ...current, [activeTab]: 0 }));
+    adminNotificationAPI.markAdminTabRead({ tab: activeTab }).catch((error) => {
+      console.error("Failed to clear notification dot", error);
+      fetchTabCounts();
+    });
+  }, [activeTab, fetchTabCounts, setTabCounts, tabCounts]);
 
   // Bug detail modal state
   const [selectedBug, setSelectedBug] = useState(null);
@@ -292,15 +285,21 @@ export default function ManagerDashboard() {
   }, [fetchData, refreshKey]);
 
   useEffect(() => {
+    if (activeTab !== "dashboard") return undefined;
+    let refreshTimer;
     const handleDataMutation = () => {
-      fetchData();
-      fetchBugs();
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        fetchData();
+        fetchBugs();
+      }, 120);
     };
-
     window.addEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-    return () =>
+    return () => {
+      window.clearTimeout(refreshTimer);
       window.removeEventListener(DATA_MUTATED_EVENT, handleDataMutation);
-  }, [fetchData]);
+    };
+  }, [activeTab, fetchData]);
 
   const handleRefresh = useCallback(() => {
     setRefreshKey((prev) => prev + 1);

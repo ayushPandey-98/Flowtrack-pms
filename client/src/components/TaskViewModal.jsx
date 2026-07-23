@@ -111,6 +111,22 @@ function TaskViewModal({
               <p className="font-semibold text-slate-900 text-lg break-words">
                 {selectedTask.title}
               </p>
+              <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
+                  {(selectedTask.createdBy?.name || "U").charAt(0).toUpperCase()}
+                </span>
+                <span>
+                  Created by{" "}
+                  <span className="font-semibold text-slate-700">
+                    {selectedTask.createdBy?.name || "Unknown user"}
+                  </span>
+                  {selectedTask.createdBy?.role && (
+                    <span className="ml-1 text-slate-400">
+                      · {selectedTask.createdBy.role.replaceAll("_", " ")}
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
 
             {selectedTask.description && (
