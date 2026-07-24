@@ -43,6 +43,7 @@ const projectSchema = new mongoose.Schema(
       {
         fileName: { type: String },
         storedName: { type: String },
+        blobName: { type: String },
         fileMime: { type: String },
         fileSize: { type: Number },
         fileUrl: { type: String },
@@ -56,8 +57,7 @@ const projectSchema = new mongoose.Schema(
       ref: "User",
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
-
 
 export default mongoose.model("Project", projectSchema);

@@ -10,7 +10,6 @@ import {
   deleteProject
 } from "../controllers/projectController.js";
 import { uploadProjectAttachments } from "../controllers/project/projectAttachmentsController.js";
-import { projectAttachmentsUpload } from "../middleware/projectAttachmentsUpload.js";
 
 import { cloneProject } from "../controllers/project/cloneProjectController.js";
 import { protect } from "../middleware/authmiddleware.js";
@@ -48,7 +47,6 @@ router.post(
   "/:id/attachments",
   protect,
   allowRoles("ADMIN", "PM"),
-  projectAttachmentsUpload.array("files", 20),
   uploadProjectAttachments,
 );
 

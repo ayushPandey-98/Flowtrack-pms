@@ -94,7 +94,7 @@ app.use(
 );
 
 // Increase payload limit to avoid PayloadTooLargeError for large notification queries
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 /* =========================================================
@@ -103,16 +103,6 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 const __dirname = path.resolve();
 const clientDistPath = path.join(__dirname, "client", "dist");
-
-// Serve uploaded project files from the backend. Attachment URLs stored in
-// MongoDB use the stable `/uploads/...` path below.
-app.use(
-  "/uploads",
-  express.static(path.join(__dirname, "uploads"), {
-    fallthrough: false,
-    index: false,
-  }),
-);
 
 const setFrontendCacheHeaders = (res, filePath) => {
   const fileName = path.basename(filePath);

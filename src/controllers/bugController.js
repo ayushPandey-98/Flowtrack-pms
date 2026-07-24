@@ -3,6 +3,11 @@ import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
 
 import Project from "../models/projectModel.js";
+import {
+  createReadUrl,
+  deleteAttachments,
+  uploadAttachment,
+} from "../config/blobStorage.js";
 
 const isSameId = (a, b) => {
   if (!a || !b) return false;
@@ -16,6 +21,13 @@ const isProjectAssignedToUser = (project, userId) =>
   isSameId(project?.createdBy, userId) ||
   isSameId(project?.projectLead, userId) ||
   (project?.teamMembers || []).some((member) => isSameId(member, userId));
+
+const refreshBugAttachmentUrls = (bug) => {
+  for (const attachment of bug?.attachments || []) {
+    if (attachment.blobName) attachment.url = createReadUrl(attachment.blobName);
+  }
+  return bug;
+};
 
 const getReporterId = (bug) =>
   bug?.reportedBy && typeof bug.reportedBy === "object"
@@ -34,6 +46,7 @@ const canManageBug = ({ role, userId, bug, project }) => {
 
 // ================= CREATE BUG =================
 export const createBug = async (req, res) => {
+  const uploadedBlobNames = [];
   try {
     const { title, description, severity, taskId, status, attachments } =
       req.body;
@@ -69,6 +82,51 @@ export const createBug = async (req, res) => {
       });
     }
 
+    const allowedBugExtensions = new Set(["csv", "xls", "xlsx"]);
+    const incomingAttachments = Array.isArray(attachments) ? attachments : [];
+    const preparedAttachments = incomingAttachments.map((file) => ({
+      ...file,
+      extension: String(file.fileName || "").split(".").pop().toLowerCase(),
+      buffer: Buffer.from(file.contentBase64 || "", "base64"),
+    }));
+    const totalSize = preparedAttachments.reduce(
+      (sum, file) => sum + file.buffer.length,
+      0,
+    );
+    const invalidFile = preparedAttachments.find(
+      (file) =>
+        !allowedBugExtensions.has(file.extension) ||
+        !file.buffer.length ||
+        file.buffer.length > 10 * 1024 * 1024,
+    );
+    if (invalidFile || totalSize > 30 * 1024 * 1024) {
+      return res.status(400).json({
+        message: invalidFile
+          ? `File "${invalidFile.fileName}" is not an allowed bug attachment`
+          : "Bug attachments cannot exceed 30 MB in total",
+      });
+    }
+
+    const uploadedAttachments = [];
+    for (const file of preparedAttachments) {
+      const uploaded = await uploadAttachment({
+        buffer: file.buffer,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        scope: "bugs",
+        parentId: taskId,
+      });
+      uploadedBlobNames.push(uploaded.blobName);
+      uploadedAttachments.push({
+        fileName: file.fileName,
+        fileSize: file.buffer.length,
+        mimeType: file.mimeType,
+        url: uploaded.url,
+        blobName: uploaded.blobName,
+        uploadedAt: new Date(),
+      });
+    }
+
     const bug = await Bug.create({
       title,
       description,
@@ -76,7 +134,7 @@ export const createBug = async (req, res) => {
       status: status || undefined,
       taskId,
       reportedBy,
-      attachments: Array.isArray(attachments) ? attachments : undefined,
+      attachments: uploadedAttachments,
     });
 
     // 🔔 NOTIFY DEVELOPER/PM about new bug
@@ -119,9 +177,10 @@ export const createBug = async (req, res) => {
 
     res.status(201).json({
       message: "Bug reported successfully",
-      data: bug,
+      data: refreshBugAttachmentUrls(bug),
     });
   } catch (error) {
+    await deleteAttachments(uploadedBlobNames).catch(() => {});
     console.error("Create bug error:", error);
     res.status(500).json({
       message: "Server error creating bug",
@@ -208,7 +267,7 @@ export const getBugs = async (req, res) => {
 
     res.json({
       message: "Bugs fetched successfully",
-      data: bugs,
+      data: bugs.map(refreshBugAttachmentUrls),
     });
   } catch (error) {
     console.error("Get bugs error:", error);
@@ -235,7 +294,7 @@ export const updateBug = async (req, res) => {
       },
     ]);
 
-    // Basic attachment validation: app stores attachments as JSON array in DB (no multer)
+    // Validate attachment metadata when an existing bug is updated.
     if (typeof attachments !== "undefined") {
       if (!Array.isArray(attachments)) {
         return res.status(400).json({ message: "Invalid attachments format" });
@@ -245,8 +304,8 @@ export const updateBug = async (req, res) => {
         "fileName",
         "fileSize",
         "mimeType",
-        "contentBase64",
         "url",
+        "blobName",
         "uploadedAt",
       ]);
 
@@ -273,14 +332,6 @@ export const updateBug = async (req, res) => {
           return res
             .status(400)
             .json({ message: "Invalid attachment fileSize" });
-        }
-        if (
-          "contentBase64" in normalized &&
-          typeof normalized.contentBase64 !== "string"
-        ) {
-          return res
-            .status(400)
-            .json({ message: "Invalid attachment contentBase64" });
         }
         if ("url" in normalized && typeof normalized.url !== "string") {
           return res.status(400).json({ message: "Invalid attachment url" });
@@ -404,7 +455,7 @@ export const updateBug = async (req, res) => {
 
     res.json({
       message: "Bug updated successfully",
-      data: bug,
+      data: refreshBugAttachmentUrls(bug),
     });
   } catch (error) {
     console.error("Update bug error:", error.message, error.stack);

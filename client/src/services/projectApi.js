@@ -1,4 +1,5 @@
 import { API } from "./api.js";
+import { fileToBlobPayload } from "../utils/fileToBlobPayload.js";
 
   // Project-specific API calls
 export const projectAPI = {
@@ -61,21 +62,15 @@ export const projectAPI = {
 
   // Upload project attachments (ADMIN/PM)
   uploadProjectAttachments: async (projectId, files) => {
-    const formData = new FormData();
-    (files || []).forEach((f) => {
-      formData.append("files", f);
-    });
-
-    // NOTE: API wrapper uses JSON by default; axios detects FormData automatically.
-    const response = await API.post(
-      `/projects/${projectId}/attachments`,
-      formData,
-      {
-        headers: { "Content-Type": "multipart/form-data" },
-      },
-    );
-
-    return response.data;
+    const results = [];
+    for (const file of files || []) {
+      const payload = await fileToBlobPayload(file);
+      const response = await API.post(`/projects/${projectId}/attachments`, {
+        files: [payload],
+      });
+      results.push(response.data);
+    }
+    return results;
   },
 };
 

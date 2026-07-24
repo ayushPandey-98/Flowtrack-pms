@@ -32,17 +32,14 @@ const bugSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
-    // Optional attachments metadata (Excel only)
-    // Note: This app currently does not implement file storage (multer). Attachments are persisted as JSON.
+    // File bytes are stored in Azure Blob Storage; only metadata is stored here.
     attachments: [
       {
         fileName: { type: String, trim: true },
         fileSize: { type: Number },
         mimeType: { type: String, trim: true },
-        // base64 content (optional)
-        contentBase64: { type: String },
-        // optional URL if uploaded elsewhere
         url: { type: String, trim: true },
+        blobName: { type: String, trim: true },
         uploadedAt: { type: Date },
       },
     ],

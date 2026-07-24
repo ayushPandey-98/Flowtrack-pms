@@ -401,14 +401,7 @@ export default function ProjectsPage({
       const projectId = created?.data?.project?._id;
 
       if (projectId && Array.isArray(attachments) && attachments.length > 0) {
-        const formData = new FormData();
-        attachments.forEach((f) => formData.append("files", f));
-
-        await API.post(`/projects/${projectId}/attachments`, formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-          // prevent double-notify if API wrapper triggers it
-          suppressNotify: true,
-        });
+        await projectAPI.uploadProjectAttachments(projectId, attachments);
       }
 
       setSuccessMsg("Project created successfully!");

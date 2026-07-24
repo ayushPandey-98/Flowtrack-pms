@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { fileToBlobPayload } from "../utils/fileToBlobPayload.js";
 import { toast } from "sonner";
 import { API, DATA_MUTATED_EVENT } from "../services/api";
 import Icons from "../components/Icons";
@@ -442,13 +443,16 @@ export default function BugReportPage({ searchRequest }) {
     setSubmitting(true);
     setFormError("");
     try {
+      const attachments = await Promise.all(
+        newBug.attachments.map(fileToBlobPayload),
+      );
       const res = await API.post("/bugs", {
         title,
         description: newBug.description,
         severity: newBug.severity,
         status: newBug.status,
         taskId: newBug.taskId,
-        attachments: newBug.attachments,
+        attachments,
       });
       const created = res?.data?.data || res?.data;
       setBugs((prev) => [created, ...(Array.isArray(prev) ? prev : [])]);
@@ -940,34 +944,19 @@ export default function BugReportPage({ searchRequest }) {
                         return;
                       }
                       setFormError("");
-                      const toB64 = (f) =>
-                        new Promise((res, rej) => {
-                          const r = new FileReader();
-                          r.onload = () => res(r.result);
-                          r.onerror = rej;
-                          r.readAsDataURL(f);
-                        });
-                      const attachments = await Promise.all(
-                        files.map(async (f) => ({
-                          fileName: f.name,
-                          fileSize: f.size,
-                          mimeType: f.type || "",
-                          contentBase64: await toB64(f),
-                        })),
-                      );
-                      setNewBug((p) => ({ ...p, attachments }));
+                      setNewBug((p) => ({ ...p, attachments: files }));
                     }}
                   />
                   {newBug.attachments?.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2">
                       {newBug.attachments.map((attachment, index) => (
                         <span
-                          key={`${attachment.fileName}-${index}`}
+                          key={`${attachment.name}-${index}`}
                           className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-purple-100 bg-purple-50 px-2 py-1 text-[10px] font-semibold text-purple-700"
                         >
                           <Icons.File />
                           <span className="max-w-[240px] truncate">
-                            {attachment.fileName}
+                            {attachment.name}
                           </span>
                         </span>
                       ))}

@@ -475,11 +475,7 @@ export function BugDetailModal({
               {hasAttachments ? (
                 <div className="space-y-2.5">
                   {bug.attachments.map((att, idx) => {
-                    const href =
-                      typeof att?.contentBase64 === "string" &&
-                      att.contentBase64.startsWith("data:")
-                        ? att.contentBase64
-                        : att?.url;
+                    const href = att?.url;
                     return (
                       <div
                         key={idx}

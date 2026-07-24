@@ -5,9 +5,17 @@ import Sprint from "../models/sprintModel.js";
 import User from "../models/userModel.js";
 import createNotification from "../utils/createNotification.js";
 import getNotificationTargets from "../utils/notificationTargets.js";
+import { createReadUrl } from "../config/blobStorage.js";
 /* -------------------------------------------------------------------------- */
 /*                                HELPER METHODS                              */
 /* -------------------------------------------------------------------------- */
+
+const refreshProjectAttachmentUrls = (project) => {
+  for (const attachment of project?.attachments || []) {
+    if (attachment.blobName) attachment.fileUrl = createReadUrl(attachment.blobName);
+  }
+  return project;
+};
 
 const isPMOrAdmin = (user) => user.role === "PM" || user.role === "ADMIN";
 
@@ -229,6 +237,7 @@ export const getProjectById = async (req, res) => {
       .populate("assignees", "name role")
       .populate("projectId", "name");
 
+    refreshProjectAttachmentUrls(project);
     res.json({
       ...project.toObject(),
       sprints,
@@ -735,7 +744,7 @@ export const getProjects = async (req, res) => {
         };
       });
 
-      return res.json(projects);
+      return res.json(projects.map(refreshProjectAttachmentUrls));
     }
 
     // No filters: keep old logic (fastest)
@@ -753,7 +762,7 @@ export const getProjects = async (req, res) => {
         .populate("teamMembers", "name role");
     }
 
-    res.json(projects);
+    res.json(projects.map(refreshProjectAttachmentUrls));
   } catch (error) {
     console.error("========== PROJECT SEARCH ERROR ==========");
     console.error(error);

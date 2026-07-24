@@ -543,7 +543,7 @@ export default function QADashboard() {
     setError("");
 
     try {
-      // attachments: [{fileName,fileSize,mimeType,contentBase64,url,uploadedAt}] (optional)
+      // Existing attachment metadata is preserved when updating the bug.
       const res = await API.post("/bugs", {
         title: newBug.title,
         description: newBug.description,
