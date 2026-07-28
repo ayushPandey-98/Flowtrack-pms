@@ -211,7 +211,7 @@ app.use("/api/bugs", bugRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/user-issues", userIssueRoutes);
 app.use("/api/client-groups", clientGroupRoutes);
-app.use("/admin/logs", logRoutes);
+app.use("/api/admin/logs", logRoutes);
 
 /* =========================================================
    ✅ HEALTH CHECK ROUTE

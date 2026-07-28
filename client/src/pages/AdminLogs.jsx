@@ -515,7 +515,7 @@ export default function AdminLogs() {
     setError("");
     try {
       const token = localStorage.getItem("token");
-      const response = await axios.get(`${API_ORIGIN}/admin/logs`, {
+      const response = await axios.get(`${API_ORIGIN}/api/admin/logs`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { limit: 1000 },
       });
