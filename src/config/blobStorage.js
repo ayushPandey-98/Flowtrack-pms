@@ -5,6 +5,7 @@ import {
   SASProtocol,
   StorageSharedKeyCredential,
 } from "@azure/storage-blob";
+import { writeAuditLog } from "../utils/auditLogger.js";
 
 let containerPromise;
 
@@ -86,17 +87,23 @@ export const uploadAttachment = async ({
   scope,
   parentId,
 }) => {
-  const container = await getAttachmentContainer();
-  const blobName = `${scope}/${parentId}/${Date.now()}-${Math.round(Math.random() * 1e9)}-${safeFileName(fileName)}`;
-  const blob = container.getBlockBlobClient(blobName);
-  await blob.uploadData(buffer, {
-    blobHTTPHeaders: {
-      blobContentType: mimeType || "application/octet-stream",
-      blobContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-      blobCacheControl: "private, max-age=3600",
-    },
-  });
-  return { blobName, url: createReadUrl(blobName) };
+  try {
+    const container = await getAttachmentContainer();
+    const blobName = `${scope}/${parentId}/${Date.now()}-${Math.round(Math.random() * 1e9)}-${safeFileName(fileName)}`;
+    const blob = container.getBlockBlobClient(blobName);
+    await blob.uploadData(buffer, {
+      blobHTTPHeaders: {
+        blobContentType: mimeType || "application/octet-stream",
+        blobContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        blobCacheControl: "private, max-age=3600",
+      },
+    });
+    writeAuditLog({ type: "cloud", provider: "azure_blob_storage", event: "attachment_uploaded", scope, parentId, blobName });
+    return { blobName, url: createReadUrl(blobName) };
+  } catch (error) {
+    writeAuditLog({ level: "error", type: "cloud", provider: "azure_blob_storage", event: "attachment_upload_failed", scope, parentId, fileName, error });
+    throw error;
+  }
 };
 
 export const deleteAttachments = async (blobNames = []) => {

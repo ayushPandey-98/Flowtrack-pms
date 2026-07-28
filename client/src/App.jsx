@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminLogs from "./pages/AdminLogs";
 
 import QADashboard from "./pages/QADashboard";
 import BusinessUserDashboard from "./pages/BusinessUserDashboard";
@@ -221,6 +222,14 @@ function App() {
               }
             />
 
+            <Route
+              path="/admin/logs"
+              element={
+                <ProtectedRoute allowedRoles={["ADMIN"]}>
+                  <AdminLogs />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/Project-manager"
               element={

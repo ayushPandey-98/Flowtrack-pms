@@ -202,22 +202,18 @@ export const getBugs = async (req, res) => {
       if (req.user.role === "QA") {
         filter.reportedBy = req.user.id;
       } else {
-        const userProjects = await Project.find({
+        const projectIds = await Project.distinct("_id", {
           $or: [
             { createdBy: req.user.id },
             { projectLead: req.user.id },
             { teamMembers: req.user.id },
           ],
-        }).select("_id");
-
-        const projectIds = userProjects.map((p) => p._id);
+        });
 
         // Get tasks inside accessible projects
-        const tasks = await Task.find({
+        const taskIds = await Task.distinct("_id", {
           projectId: { $in: projectIds },
-        }).select("_id");
-
-        const taskIds = tasks.map((t) => t._id);
+        });
 
         if (req.user.role === "PM") {
           filter.taskId = { $in: taskIds };
@@ -263,7 +259,8 @@ export const getBugs = async (req, res) => {
       })
       .populate("reportedBy", "name email role")
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(100)
+      .lean();
 
     res.json({
       message: "Bugs fetched successfully",

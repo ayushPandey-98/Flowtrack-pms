@@ -14,7 +14,8 @@ const populateGroup = (query) =>
       "projects",
       "name description status priority startDate endDate createdAt updatedAt",
     )
-    .populate("createdBy", "name email");
+    .populate("createdBy", "name email")
+    .lean();
 
 export const getClientGroups = async (_req, res) => {
   try {

@@ -154,7 +154,9 @@ export const NotificationProvider = ({ children }) => {
   useEffect(() => {
     if (isAuthenticated && !authLoading && !initialized) {
       const init = async () => {
-        await Promise.all([fetchUnreadCount(), fetchNotifications()]);
+        // The notifications response already includes unreadCount.
+        // Avoid a duplicate count query during application startup.
+        await fetchNotifications();
         setInitialized(true);
       };
       init();

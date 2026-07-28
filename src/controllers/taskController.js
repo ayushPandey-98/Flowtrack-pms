@@ -58,7 +58,9 @@ const buildAccessibleTaskFilter = async (req) => {
       { projectLead: req.user.id },
       { teamMembers: req.user.id },
     ],
-  }).select("_id");
+  })
+    .select("_id")
+    .lean();
 
   const userProjectIds = userProjects.map((p) => p._id);
 
@@ -394,27 +396,47 @@ export const getTasks = async (req, res) => {
         .populate("projectId", "name projectLead createdBy teamMembers")
         .populate("createdBy", "name email role")
         .populate("closedBy", "name email role")
-        .sort({ createdAt: -1 });
+        .sort({ createdAt: -1 })
+        .lean();
 
       const filteredTasks = filterTasksBySearch(allTasks, q);
       const paged = paginateTasks(filteredTasks, page, limit);
       tasks = paged.tasks;
       pagination = paged.pagination;
     } else {
-      const total = await Task.countDocuments(filter);
-     
-      let query = Task.find(filter)
-        .populate("assignees", "name email role")
-        .populate("projectId", "name projectLead createdBy teamMembers")
-        .populate("createdBy", "name email role")
-        .populate("closedBy", "name email role")
-        .sort({ createdAt: -1 });
+      const dashboardView = req.query.view === "dashboard";
+      let query = Task.find(filter);
+
+      if (dashboardView) {
+        query = query
+          .select("title projectId status priority dueDate createdAt")
+          .populate("projectId", "name");
+      } else {
+        query = query
+          .populate("assignees", "name email role")
+          .populate("projectId", "name projectLead createdBy teamMembers")
+          .populate("createdBy", "name email role")
+          .populate("closedBy", "name email role");
+      }
+
+      query = query.sort({ createdAt: -1 }).lean();
 
       if (limit) {
         query = query.skip(skip).limit(limit);
       }
 
-      tasks = await query;
+      let total;
+      if (dashboardView && !limit) {
+        tasks = await query;
+        total = tasks.length;
+      } else {
+        const [count, taskResults] = await Promise.all([
+          Task.countDocuments(filter),
+          query,
+        ]);
+        total = count;
+        tasks = taskResults;
+      }
 
       pagination = {
         page,

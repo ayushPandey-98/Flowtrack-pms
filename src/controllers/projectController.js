@@ -12,7 +12,17 @@ import { createReadUrl } from "../config/blobStorage.js";
 
 const refreshProjectAttachmentUrls = (project) => {
   for (const attachment of project?.attachments || []) {
-    if (attachment.blobName) attachment.fileUrl = createReadUrl(attachment.blobName);
+    if (!attachment.blobName) continue;
+    try {
+      attachment.fileUrl = createReadUrl(attachment.blobName);
+    } catch (error) {
+      // Invalid Azure configuration must not make project reads fail.
+      // Preserve the stored URL; attachment operations report cloud failures.
+      console.warn(
+        `Unable to refresh attachment URL for ${attachment.blobName}:`,
+        error.message,
+      );
+    }
   }
   return project;
 };
@@ -109,7 +119,8 @@ const hasProjectAssignedTasks = async (projectId, userId) => {
 const getProjectWithBasicPopulate = (projectId) =>
   Project.findById(projectId)
     .populate("projectLead", "name email role")
-    .populate("teamMembers", "name email role");
+    .populate("teamMembers", "name email role")
+    .lean();
 
 /* -------------------------------------------------------------------------- */
 /*                               CREATE PROJECT                               */
@@ -239,7 +250,7 @@ export const getProjectById = async (req, res) => {
 
     refreshProjectAttachmentUrls(project);
     res.json({
-      ...project.toObject(),
+      ...project,
       sprints,
       tasks,
     });
@@ -288,7 +299,8 @@ export const getProjectEmployees = async (req, res) => {
 
     const project = await Project.findById(projectId)
       .populate("projectLead", "name email role")
-      .populate("teamMembers", "name email role");
+      .populate("teamMembers", "name email role")
+    .lean();
 
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
@@ -751,15 +763,18 @@ export const getProjects = async (req, res) => {
     if (isAdmin) {
       projects = await Project.find()
         .populate("projectLead", "name email role")
-        .populate("teamMembers", "name email role");
+        .populate("teamMembers", "name email role")
+    .lean();
     } else if (isPM) {
       projects = await Project.find(baseFilter)
         .populate("projectLead", "name role")
-        .populate("teamMembers", "name role");
+        .populate("teamMembers", "name role")
+        .lean();
     } else {
       projects = await Project.find(baseFilter)
         .populate("projectLead", "name role")
-        .populate("teamMembers", "name role");
+        .populate("teamMembers", "name role")
+        .lean();
     }
 
     res.json(projects.map(refreshProjectAttachmentUrls));

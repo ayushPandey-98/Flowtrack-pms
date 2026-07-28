@@ -31,7 +31,7 @@ export default function useAdminSidebarTabCounts({
         employeeId: employeeId || undefined,
         performedById: performedById || undefined,
         projectId: projectId || undefined,
-        noCache: true,
+        noCache: false,
       });
 
       setTabCounts(

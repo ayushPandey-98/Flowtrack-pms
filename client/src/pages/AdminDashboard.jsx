@@ -373,7 +373,7 @@ export default function AdminDashboard() {
       })
       .finally(() => setEmployeeLoading(false));
 
-    const clientGroupRequest = API.get("/client-groups", { cache: false })
+    const clientGroupRequest = API.get("/client-groups")
       .catch(() => ({ data: { data: [] } }))
       .then((res) => {
         const clientGroups = res.data?.data || res.data || [];
@@ -409,15 +409,15 @@ export default function AdminDashboard() {
         }));
       });
 
-    await Promise.all([
+    // Secondary datasets must not hold the dashboard skeleton open.
+    await Promise.allSettled([
       projectRequest,
       employeeRequest,
       taskRequest,
       bugRequest,
-      sprintRequest,
-      clientGroupRequest,
     ]);
     setMetricsLoading(false);
+    await Promise.allSettled([sprintRequest, clientGroupRequest]);
   };
   // metricsLoading will be turned off in finally above
   useEffect(() => {

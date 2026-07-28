@@ -1,5 +1,9 @@
+import { writeAuditLog } from "../../utils/auditLogger.js";
 import Project from "../../models/projectModel.js";
-import { deleteAttachments, uploadAttachment } from "../../config/blobStorage.js";
+import {
+  deleteAttachments,
+  uploadAttachment,
+} from "../../config/blobStorage.js";
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/png",
@@ -15,7 +19,16 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const ALLOWED_EXTENSIONS = new Set([
-  "png", "jpg", "jpeg", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "pdf",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
 ]);
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
@@ -37,7 +50,10 @@ export const uploadProjectAttachments = async (req, res) => {
     const preparedFiles = [];
     const invalid = [];
     for (const file of files) {
-      const extension = String(file.fileName || "").split(".").pop().toLowerCase();
+      const extension = String(file.fileName || "")
+        .split(".")
+        .pop()
+        .toLowerCase();
       const buffer = Buffer.from(file.contentBase64 || "", "base64");
       if (!ALLOWED_EXTENSIONS.has(extension)) {
         invalid.push({ file: file.fileName, reason: "Invalid extension" });
@@ -90,6 +106,14 @@ export const uploadProjectAttachments = async (req, res) => {
   } catch (error) {
     await deleteAttachments(uploadedBlobNames).catch(() => {});
     console.error("uploadProjectAttachments error:", error);
+    writeAuditLog({
+      level: "error",
+      type: "cloud",
+      provider: "azure_blob_storage",
+      event: "attachment_upload_failed",
+      projectId: req.params.id,
+      error,
+    });
     res.status(500).json({
       message: "Failed to upload attachments to Blob Storage",
     });

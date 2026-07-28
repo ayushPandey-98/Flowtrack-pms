@@ -24,7 +24,7 @@ const {
 } = req.query;
 
     const pageNum = Math.max(1, parseInt(page));
-    const limitNum = Math.max(1, parseInt(limit));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 20));
     const skip = (pageNum - 1) * limitNum;
 
     const filter = {};
@@ -58,8 +58,11 @@ const {
         .populate("bugId", "title status")
         .sort({ createdAt: -1 })
         .limit(limitNum)
-        .skip(skip),
-      Notification.countDocuments(filter),
+        .skip(skip)
+        .lean(),
+      Object.keys(filter).length === 0
+        ? Notification.estimatedDocumentCount()
+        : Notification.countDocuments(filter),
     ]);
 
     res.json({
@@ -120,13 +123,6 @@ export const getAdminSidebarTabCounts = async (req, res) => {
     if (performedById) base.performedBy = performedById;
     if (projectId) base.projectId = projectId;
 
-    const mk = async (typePrefixes) => {
-      const filter = { ...base };
-      filter.type = { $in: typePrefixes };
-      return Notification.countDocuments(filter);
-    };
-
-    // Using `type` enum values from notificationModel.js.
     const projectTypes = [
       "projectCreated",
       "projectUpdated",
@@ -152,14 +148,29 @@ export const getAdminSidebarTabCounts = async (req, res) => {
     ];
     const bugTypes = ["bugCreated", "bugUpdated", "bugDeleted", "bugStatusChanged"];
 
-    const [projects, tasks, sprints, bugs, notifications] = await Promise.all([
-      mk(projectTypes),
-      mk(taskTypes),
-      mk(sprintTypes),
-      mk(bugTypes),
-      Notification.countDocuments(base),
+    // Calculate every badge in one indexed MongoDB scan.
+    const [counts = {}] = await Notification.aggregate([
+      { $match: base },
+      {
+        $group: {
+          _id: null,
+          notifications: { $sum: 1 },
+          projects: { $sum: { $cond: [{ $in: ["$type", projectTypes] }, 1, 0] } },
+          tasks: { $sum: { $cond: [{ $in: ["$type", taskTypes] }, 1, 0] } },
+          sprints: { $sum: { $cond: [{ $in: ["$type", sprintTypes] }, 1, 0] } },
+          bugs: { $sum: { $cond: [{ $in: ["$type", bugTypes] }, 1, 0] } },
+        },
+      },
+      { $project: { _id: 0 } },
     ]);
 
+    const {
+      projects = 0,
+      tasks = 0,
+      sprints = 0,
+      bugs = 0,
+      notifications = 0,
+    } = counts;
     res.json({
       success: true,
       tabs: {

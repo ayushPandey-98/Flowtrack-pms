@@ -71,4 +71,7 @@ const sprintSchema = new mongoose.Schema(
 
 );
 
+sprintSchema.index({ projectId: 1, createdAt: -1 });
+sprintSchema.index({ status: 1, createdAt: -1 });
+
 export default mongoose.model("Sprint", sprintSchema);

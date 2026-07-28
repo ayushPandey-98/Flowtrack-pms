@@ -1,5 +1,6 @@
 import User from "../models/userModel.js";
 import createNotification from "../utils/createNotification.js";
+import { invalidateAuthUserCache } from "../middleware/authmiddleware.js";
 
 export const getPendingUsers = async (req, res) => {
   try {
@@ -107,6 +108,7 @@ export const reApproveUser = async (req, res) => {
     user.editedAt = null;
 
     await user.save();
+    invalidateAuthUserCache(user._id);
 
     const userData = user.toObject();
     delete userData.password;
@@ -149,6 +151,7 @@ export const approveUser = async (req, res) => {
     user.editedAt = null;
 
     await user.save();
+    invalidateAuthUserCache(user._id);
 
     // Notify the approved user
     await createNotification({
@@ -192,6 +195,7 @@ export const rejectUser = async (req, res) => {
     user.rejectedBy = req.user.id;
     user.rejectedAt = new Date();
     await user.save();
+    invalidateAuthUserCache(user._id);
 
     // Notify the rejected user
     await createNotification({
@@ -249,6 +253,7 @@ export const updateUser = async (req, res) => {
     const roleChanged = role && role !== previousRole;
 
     await user.save();
+    invalidateAuthUserCache(user._id);
 
     if (roleChanged) {
       global.io?.to(`user_${user._id}`).emit("user:role-changed", {

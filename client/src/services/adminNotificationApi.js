@@ -44,7 +44,7 @@ getAdminSidebarTabsCounts: ({
   employeeId,
  performedById,
   projectId,
-  noCache = true,
+  noCache = false,
 } = {}) =>
   API.get(
     "/notifications/admin/tabs-counts",

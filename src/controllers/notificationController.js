@@ -11,48 +11,37 @@ const buildUserNotificationFilter = (userId) => ({ userId });
 export const getNotifications = async (req, res) => {
   try {
     const userId = req.user.id;
-    const {
-      page = 1,
-      limit = 20,
-      unreadOnly = "false",
-      readOnly = "false",
-    } = req.query;
-    const skip = (page - 1) * limit;
-
+    const { page = 1, limit = 20, unreadOnly = "false", readOnly = "false" } = req.query;
+    const pageNumber = Math.max(Number.parseInt(page, 10) || 1, 1);
+    const limitNumber = Math.min(Math.max(Number.parseInt(limit, 10) || 20, 1), 100);
+    const skip = (pageNumber - 1) * limitNumber;
     const baseFilter = buildUserNotificationFilter(userId);
 
-    // Add unread filter if requested
-    if (unreadOnly === "true") {
-      baseFilter.isRead = false;
-    } else if (readOnly === "true") {
-      baseFilter.isRead = true;
-    }
+    if (unreadOnly === "true") baseFilter.isRead = false;
+    else if (readOnly === "true") baseFilter.isRead = true;
 
-    const notifications = await Notification.find(baseFilter)
-      .populate("userId", "name email role")
+    const notificationQuery = Notification.find(baseFilter)
       .populate("performedBy", "name email role")
       .populate("taskId", "title status assignees projectId")
       .populate("projectId", "name status")
       .populate("sprintId", "name status")
       .populate("bugId", "title status")
       .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip(skip * 1);
+      .limit(limitNumber)
+      .skip(skip)
+      .lean();
 
-    const totalCount = await Notification.countDocuments(baseFilter);
-
-    const unreadFilter = { ...baseFilter, isRead: false };
-    const unreadCount = await Notification.countDocuments(unreadFilter);
+    const [notifications, totalCount, unreadCount] = await Promise.all([
+      notificationQuery,
+      Notification.countDocuments(baseFilter),
+      Notification.countDocuments({ ...baseFilter, isRead: false }),
+    ]);
 
     res.json({
       success: true,
       data: notifications,
       unreadCount,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total: totalCount,
-      },
+      pagination: { page: pageNumber, limit: limitNumber, total: totalCount },
     });
   } catch (error) {
     console.error("GET NOTIFICATIONS ERROR:", error);

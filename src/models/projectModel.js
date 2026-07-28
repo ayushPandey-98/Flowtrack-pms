@@ -60,4 +60,9 @@ const projectSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+projectSchema.index({ createdBy: 1, createdAt: -1 });
+projectSchema.index({ projectLead: 1, createdAt: -1 });
+projectSchema.index({ teamMembers: 1, createdAt: -1 });
+projectSchema.index({ status: 1, priority: 1, createdAt: -1 });
+
 export default mongoose.model("Project", projectSchema);

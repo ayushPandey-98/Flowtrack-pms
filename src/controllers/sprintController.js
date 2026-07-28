@@ -112,71 +112,40 @@ export const createSprint = async (req, res) => {
 export const getSprints = async (req, res) => {
   try {
     const { projectId } = req.query;
+    const filter = {};
 
-    let filter = {};
-
-    if (projectId) {
-      filter.projectId = projectId;
-    }
-
-    let sprints = await Sprint.find(filter)
-      .populate("projectId", "name")
-      .populate("createdBy", "name email role")
-      .sort({ createdAt: -1 });
-
-    // RBAC: Filter sprints based on user role and project access
-    if (req.user.role === "PM") {
-      // PM can see sprints in projects they lead, created, or are team members of
-      const pmProjects = await Project.find({
+    if (req.user.role !== "ADMIN") {
+      const allowedProjectIds = await Project.distinct("_id", {
         $or: [
           { createdBy: req.user.id },
           { projectLead: req.user.id },
           { teamMembers: req.user.id },
         ],
-      }).select("_id");
+      });
 
-      const allowedIds = pmProjects.map((p) => p._id.toString());
-
-      sprints = sprints.filter((s) =>
-        allowedIds.includes(
-          s.projectId?._id?.toString() || s.projectId?.toString(),
-        ),
-      );
-
-      // If specific projectId requested, verify PM has access
-      if (projectId && !allowedIds.includes(projectId)) {
+      if (
+        projectId &&
+        !allowedProjectIds.some((id) => String(id) === String(projectId))
+      ) {
         return res.status(403).json({
           success: false,
           message: "Access denied. You are not assigned to this project.",
         });
       }
-    } else if (req.user.role !== "ADMIN") {
-      // Non-admin, non-PM users (Developer, QA, Business User)
-      const projects = await Project.find({
-        $or: [
-          { createdBy: req.user.id },
-          { projectLead: req.user.id },
-          { teamMembers: req.user.id },
-        ],
-      }).select("_id");
-
-      const allowedIds = projects.map((p) => p._id.toString());
-
-      sprints = sprints.filter((s) =>
-        allowedIds.includes(
-          s.projectId?._id?.toString() || s.projectId?.toString(),
-        ),
-      );
+      filter.projectId = projectId || { $in: allowedProjectIds };
+    } else if (projectId) {
+      filter.projectId = projectId;
     }
 
-    res.json({
-      message: "Sprints fetched successfully",
-      data: sprints,
-    });
+    const sprints = await Sprint.find(filter)
+      .populate("projectId", "name")
+      .populate("createdBy", "name email role")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({ message: "Sprints fetched successfully", data: sprints });
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
+    res.status(500).json({ message: error.message });
   }
 };
 

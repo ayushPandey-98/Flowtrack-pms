@@ -1,6 +1,9 @@
 import express from "express";
 import User from "../models/userModel.js";
-import { protect } from "../middleware/authmiddleware.js";
+import {
+  invalidateAuthUserCache,
+  protect,
+} from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
 import {
   isTrustedDomain,
@@ -20,7 +23,7 @@ router.get("/", protect, async (req, res) => {
     let users;
 
     if (["ADMIN", "HR", "PM", "DEVELOPER", "QA"].includes(req.user.role)) {
-      users = await User.find().select("-password");
+      users = await User.find().select("-password").lean();
     } else {
       return res.status(403).json({
         message: "Access denied - Insufficient permissions to view users",
@@ -85,27 +88,11 @@ router.post("/", protect, allowRoles("HR"), async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router.get("/me", protect, async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id).select("-password");
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    res.json({
-      success: true,
-      user,
-    });
-  } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
-  }
+router.get("/me", protect, (req, res) => {
+  res.json({
+    success: true,
+    user: req.user,
+  });
 });
 /**
  * UPDATE USER (Admin/HR only) - Generic update
@@ -140,6 +127,7 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
     if (password) user.password = password;
 
     const updatedUser = await user.save();
+    invalidateAuthUserCache(updatedUser._id);
 
     if (updatedUser.role !== previousRole) {
       global.io?.to(`user_${updatedUser._id}`).emit("user:role-changed", {
@@ -186,6 +174,7 @@ router.put("/:id", protect, allowRoles("ADMIN", "HR"), async (req, res) => {
 router.delete("/:id", protect, allowRoles("HR"), async (req, res) => {
   try {
     await User.findByIdAndDelete(req.params.id);
+    invalidateAuthUserCache(req.params.id);
     res.json({ message: "User deleted" });
   } catch (err) {
     res.status(500).json({ error: err.message });

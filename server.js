@@ -21,6 +21,16 @@ import bugRoutes from "./src/routes/bug.route.js";
 import notificationRoutes from "./src/routes/notification.routes.js";
 import userIssueRoutes from "./src/routes/userIssue.route.js";
 import clientGroupRoutes from "./src/routes/clientGroup.route.js";
+import logRoutes from "./src/routes/log.route.js";
+import { apiResponseCache } from "./src/middleware/apiResponseCache.js";
+import {
+  apiAuditMiddleware,
+  startDeploymentMonitor,
+  stopDeploymentMonitor,
+  writeAuditLog,
+} from "./src/utils/auditLogger.js";
+
+const processStartedAt = new Date();
 
 dotenv.config();
 
@@ -58,7 +68,7 @@ if (missingAzureVars.length > 0) {
    ✅ DATABASE CONNECTION
 ========================================================= */
 
-connectDB();
+const databaseConnection = connectDB();
 
 /* =========================================================
    ✅ APP INITIALIZATION
@@ -96,6 +106,8 @@ app.use(
 // Increase payload limit to avoid PayloadTooLargeError for large notification queries
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(apiAuditMiddleware);
+app.use(apiResponseCache);
 
 /* =========================================================
    ✅ STATIC FRONTEND BUILD
@@ -199,6 +211,7 @@ app.use("/api/bugs", bugRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/user-issues", userIssueRoutes);
 app.use("/api/client-groups", clientGroupRoutes);
+app.use("/admin/logs", logRoutes);
 
 /* =========================================================
    ✅ HEALTH CHECK ROUTE
@@ -279,6 +292,14 @@ io.on("connection", (socket) => {
 
 app.use((err, req, res, next) => {
   console.error("❌ Server Error:", err);
+  writeAuditLog({
+    level: "error",
+    type: "server",
+    event: "unhandled_request_error",
+    method: req.method,
+    path: req.originalUrl?.split("?")[0],
+    error: err,
+  });
 
   res.status(err.status || 500).json({
     message: err.message || "Internal Server Error",
@@ -315,7 +336,7 @@ httpServer.on("error", (error) => {
   process.exitCode = 1;
 });
 
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, async () => {
   console.log("====================================");
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`🌍 Mode: ${process.env.NODE_ENV}`);
@@ -323,6 +344,17 @@ httpServer.listen(PORT, () => {
   console.log("====================================");
 
   startNotificationCleanupScheduler();
+
+  const connection = await databaseConnection;
+  if (connection) {
+    await startDeploymentMonitor({
+      processStartedAt,
+      readyAt: new Date(),
+      port: PORT,
+    }).catch((error) => {
+      console.error("Deployment monitor failed to start:", error.message);
+    });
+  }
 });
 
 /* =========================================================
@@ -330,12 +362,20 @@ httpServer.listen(PORT, () => {
    No existing functionality changed
 ========================================================= */
 
-process.on("SIGINT", () => {
-  console.log("🛑 Server shutting down...");
-  process.exit(0);
-});
+let isShuttingDown = false;
 
-process.on("SIGTERM", () => {
-  console.log("🛑 Server terminated...");
-  process.exit(0);
-});
+const gracefulShutdown = async (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`Server shutting down (${signal})...`);
+
+  await stopDeploymentMonitor("stopped").catch((error) => {
+    console.error("Deployment shutdown tracking failed:", error.message);
+  });
+
+  httpServer.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 10000).unref();
+};
+
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));

@@ -126,4 +126,9 @@ const notificationSchema = new mongoose.Schema(
   },
 );
 
+notificationSchema.index({ createdAt: -1 });
+notificationSchema.index({ userId: 1, type: 1, isRead: 1 });
+notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
+
 export default mongoose.model("Notification", notificationSchema);

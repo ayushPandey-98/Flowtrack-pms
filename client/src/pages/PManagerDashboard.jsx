@@ -235,7 +235,7 @@ export default function ManagerDashboard() {
       setProjectsLoading(true);
 
       await Promise.allSettled([
-        API.get("/tasks")
+        API.get("/tasks", { params: { view: "dashboard" } })
           .then((res) => setTasks(res.data?.data || res.data || []))
           .catch(() => setTasks([]))
           .finally(() => setDashboardTasksLoading(false)),

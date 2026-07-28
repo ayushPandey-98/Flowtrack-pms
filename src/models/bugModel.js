@@ -50,6 +50,7 @@ const bugSchema = new mongoose.Schema(
 // Index for efficient QA queries
 bugSchema.index({ reportedBy: 1, status: 1 });
 bugSchema.index({ taskId: 1 });
+bugSchema.index({ taskId: 1, createdAt: -1 });
 bugSchema.index({ status: 1, severity: 1 });
 
 export default mongoose.model("Bug", bugSchema);

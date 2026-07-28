@@ -20,6 +20,8 @@ export const AuthProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
   const socketRef = useRef(null);
   const userRef = useRef(null);
+  const refreshUserInFlightRef = useRef(false);
+  const lastUserRefreshAtRef = useRef(0);
 
   useEffect(() => {
     userRef.current = user;
@@ -114,22 +116,25 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, [login]);
 
-  // Refresh user role/details without requiring logout/login
-  const refreshUser = useCallback(async () => {
-    // Allows other parts of the app (Admin role edit) to force-refresh the logged-in user
-    // without requiring signout/signin.
+  // Refresh user role/details without requiring logout/login.
+  // Requests are deduplicated and normal refreshes are limited to once per 5 minutes.
+  const refreshUser = useCallback(async ({ force = false } = {}) => {
+    const now = Date.now();
+    if (refreshUserInFlightRef.current) return userRef.current;
+    if (!force && now - lastUserRefreshAtRef.current < 5 * 60 * 1000) {
+      return userRef.current;
+    }
 
+    const tokenToUse = localStorage.getItem("token");
+    if (!tokenToUse) return;
+
+    refreshUserInFlightRef.current = true;
+    lastUserRefreshAtRef.current = now;
     try {
-      const tokenToUse = localStorage.getItem("token");
-      if (!tokenToUse) return;
-
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/users/me`, {
         method: "GET",
-        headers: {
-          Authorization: `Bearer ${tokenToUse}`,
-        },
+        headers: { Authorization: `Bearer ${tokenToUse}` },
       });
-
       if (!res.ok) return;
 
       const data = await res.json();
@@ -137,7 +142,6 @@ export const AuthProvider = ({ children }) => {
       if (!freshUser) return;
 
       const previousRole = userRef.current?.role;
-
       setUser(freshUser);
       localStorage.setItem("user", JSON.stringify(freshUser));
 
@@ -154,38 +158,20 @@ export const AuthProvider = ({ children }) => {
           }),
         );
       }
-
       return freshUser;
     } catch {
       return;
+    } finally {
+      refreshUserInFlightRef.current = false;
     }
   }, []);
 
   // After restoring token/user, refresh user from DB so role changes are reflected
   useEffect(() => {
     if (!token) return;
-    refreshUser();
+    refreshUser({ force: true });
   }, [token, refreshUser]);
 
-  // Socket events keep roles current. Refresh once when the user returns to the
-  // app instead of polling /users/me every 30 seconds.
-  useEffect(() => {
-    if (!token) return;
-    let lastRefreshAt = 0;
-    const refreshVisibleState = () => {
-      if (document.visibilityState === "hidden") return;
-      const now = Date.now();
-      if (now - lastRefreshAt < 1000) return;
-      lastRefreshAt = now;
-      refreshUser();
-    };
-    window.addEventListener("focus", refreshVisibleState);
-    document.addEventListener("visibilitychange", refreshVisibleState);
-    return () => {
-      window.removeEventListener("focus", refreshVisibleState);
-      document.removeEventListener("visibilitychange", refreshVisibleState);
-    };
-  }, [token, refreshUser]);
 
   // Listen for admin-triggered role updates so dashboard updates instantly
   useEffect(() => {
@@ -203,7 +189,7 @@ export const AuthProvider = ({ children }) => {
           return;
         }
 
-        await refreshUser();
+        await refreshUser({ force: true });
       } catch {
         // ignore
       }
@@ -230,7 +216,7 @@ export const AuthProvider = ({ children }) => {
       });
 
       socketRef.current.on("user:role-changed", () => {
-        refreshUser();
+        refreshUser({ force: true });
       });
 
       const notifyRealtimeRefresh = (event = {}) => {
@@ -330,6 +316,7 @@ export const AuthProvider = ({ children }) => {
       loading,
       error,
       login,
+      logout,
       refreshUser,
       isAuthenticated,
       hasRole,
