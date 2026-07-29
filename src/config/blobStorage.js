@@ -9,12 +9,52 @@ import { writeAuditLog } from "../utils/auditLogger.js";
 
 let containerPromise;
 
+export const parseStorageConnectionString = (connectionString = "") =>
+  String(connectionString)
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .reduce((values, part) => {
+      const separatorIndex = part.indexOf("=");
+      if (separatorIndex <= 0) return values;
+
+      const key = part.slice(0, separatorIndex).trim().toLowerCase();
+      const value = part.slice(separatorIndex + 1).trim();
+      if (key && value) values[key] = value;
+      return values;
+    }, {});
+
+const getStorageSettings = () => {
+  const connectionValues = parseStorageConnectionString(
+    process.env.STORAGE_CONNECTION_STRING,
+  );
+  const accountName =
+    process.env.STORAGE_ACCOUNT_NAME || connectionValues.accountname;
+  const accountKey =
+    process.env.STORAGE_ACCOUNT_KEY || connectionValues.accountkey;
+  const protocol =
+    connectionValues.defaultendpointsprotocol?.toLowerCase() || "https";
+  const endpointSuffix = connectionValues.endpointsuffix || "core.windows.net";
+  const blobEndpoint =
+    connectionValues.blobendpoint ||
+    (accountName ? `${protocol}://${accountName}.blob.${endpointSuffix}` : "");
+  const sharedAccessSignature = String(
+    connectionValues.sharedaccesssignature || "",
+  ).replace(/^\?/, "");
+
+  return {
+    accountName,
+    accountKey,
+    blobEndpoint: blobEndpoint.replace(/\/+$/, ""),
+    sharedAccessSignature,
+  };
+};
+
 const getCredential = () => {
-  const accountName = process.env.STORAGE_ACCOUNT_NAME;
-  const accountKey = process.env.STORAGE_ACCOUNT_KEY;
+  const { accountName, accountKey } = getStorageSettings();
   if (!accountName || !accountKey) {
     throw new Error(
-      "STORAGE_ACCOUNT_NAME and STORAGE_ACCOUNT_KEY are required",
+      "Azure Storage account name/key are required. Configure either STORAGE_CONNECTION_STRING with AccountName and AccountKey, or STORAGE_ACCOUNT_NAME and STORAGE_ACCOUNT_KEY.",
     );
   }
   return new StorageSharedKeyCredential(accountName, accountKey);
@@ -26,11 +66,13 @@ const getBlobServiceClient = () => {
       process.env.STORAGE_CONNECTION_STRING,
     );
   }
-  const accountName = process.env.STORAGE_ACCOUNT_NAME;
-  return new BlobServiceClient(
-    `https://${accountName}.blob.core.windows.net`,
-    getCredential(),
-  );
+  const { blobEndpoint } = getStorageSettings();
+  if (!blobEndpoint) {
+    throw new Error(
+      "Azure Blob Storage is not configured. Set STORAGE_CONNECTION_STRING or the STORAGE_ACCOUNT_NAME/STORAGE_ACCOUNT_KEY variables.",
+    );
+  }
+  return new BlobServiceClient(blobEndpoint, getCredential());
 };
 
 const getContainerName = () => {
@@ -63,7 +105,17 @@ const safeFileName = (fileName = "attachment") =>
 
 export const createReadUrl = (blobName, expiresInMinutes = 60) => {
   if (!blobName) return null;
-  const accountName = process.env.STORAGE_ACCOUNT_NAME;
+  const { accountName, accountKey, blobEndpoint, sharedAccessSignature } =
+    getStorageSettings();
+  if (!blobEndpoint) {
+    throw new Error("Azure Blob Storage endpoint could not be determined");
+  }
+
+  const blobUrl = `${blobEndpoint}/${getContainerName()}/${blobName}`;
+  if (!accountKey && sharedAccessSignature) {
+    return `${blobUrl}?${sharedAccessSignature}`;
+  }
+
   const startsOn = new Date(Date.now() - 5 * 60 * 1000);
   const expiresOn = new Date(Date.now() + expiresInMinutes * 60 * 1000);
   const sas = generateBlobSASQueryParameters(
@@ -77,7 +129,7 @@ export const createReadUrl = (blobName, expiresInMinutes = 60) => {
     },
     getCredential(),
   ).toString();
-  return `https://${accountName}.blob.core.windows.net/${getContainerName()}/${blobName}?${sas}`;
+  return `${blobUrl}?${sas}`;
 };
 
 export const uploadAttachment = async ({
@@ -98,10 +150,26 @@ export const uploadAttachment = async ({
         blobCacheControl: "private, max-age=3600",
       },
     });
-    writeAuditLog({ type: "cloud", provider: "azure_blob_storage", event: "attachment_uploaded", scope, parentId, blobName });
+    writeAuditLog({
+      type: "cloud",
+      provider: "azure_blob_storage",
+      event: "attachment_uploaded",
+      scope,
+      parentId,
+      blobName,
+    });
     return { blobName, url: createReadUrl(blobName) };
   } catch (error) {
-    writeAuditLog({ level: "error", type: "cloud", provider: "azure_blob_storage", event: "attachment_upload_failed", scope, parentId, fileName, error });
+    writeAuditLog({
+      level: "error",
+      type: "cloud",
+      provider: "azure_blob_storage",
+      event: "attachment_upload_failed",
+      scope,
+      parentId,
+      fileName,
+      error,
+    });
     throw error;
   }
 };
