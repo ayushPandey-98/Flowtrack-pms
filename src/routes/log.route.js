@@ -45,8 +45,11 @@ router.get("/", protect, allowRoles("ADMIN"), async (req, res) => {
     services: {
       database: databaseStates[mongoose.connection.readyState] || "unknown",
       azureBlobStorage:
-        process.env.STORAGE_CONNECTION_STRING ||
-        (process.env.STORAGE_ACCOUNT_NAME && process.env.STORAGE_ACCOUNT_KEY)
+        (process.env.STORAGE_CONNECTION_STRING ||
+          process.env.CUSTOMCONNSTR_STORAGE_CONNECTION_STRING ||
+          process.env.AZURE_STORAGE_CONNECTION_STRING ||
+          (process.env.STORAGE_ACCOUNT_NAME && process.env.STORAGE_ACCOUNT_KEY)) &&
+        process.env.STORAGE_CONTAINER_NAME
           ? "configured"
           : "not_configured",
     },

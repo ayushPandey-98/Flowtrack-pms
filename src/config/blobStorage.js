@@ -9,6 +9,12 @@ import { writeAuditLog } from "../utils/auditLogger.js";
 
 let containerPromise;
 
+const getStorageConnectionString = () =>
+  process.env.STORAGE_CONNECTION_STRING ||
+  process.env.CUSTOMCONNSTR_STORAGE_CONNECTION_STRING ||
+  process.env.AZURE_STORAGE_CONNECTION_STRING ||
+  "";
+
 export const parseStorageConnectionString = (connectionString = "") =>
   String(connectionString)
     .split(";")
@@ -26,7 +32,7 @@ export const parseStorageConnectionString = (connectionString = "") =>
 
 const getStorageSettings = () => {
   const connectionValues = parseStorageConnectionString(
-    process.env.STORAGE_CONNECTION_STRING,
+    getStorageConnectionString(),
   );
   const accountName =
     process.env.STORAGE_ACCOUNT_NAME || connectionValues.accountname;
@@ -61,10 +67,9 @@ const getCredential = () => {
 };
 
 const getBlobServiceClient = () => {
-  if (process.env.STORAGE_CONNECTION_STRING) {
-    return BlobServiceClient.fromConnectionString(
-      process.env.STORAGE_CONNECTION_STRING,
-    );
+  const connectionString = getStorageConnectionString();
+  if (connectionString) {
+    return BlobServiceClient.fromConnectionString(connectionString);
   }
   const { blobEndpoint } = getStorageSettings();
   if (!blobEndpoint) {
@@ -86,7 +91,11 @@ export const getAttachmentContainer = async () => {
     containerPromise = (async () => {
       const container =
         getBlobServiceClient().getContainerClient(getContainerName());
-      await container.createIfNotExists();
+      const createContainerSetting = process.env.STORAGE_CREATE_CONTAINER;
+      const shouldCreateContainer = createContainerSetting
+        ? createContainerSetting.toLowerCase() !== "false"
+        : process.env.NODE_ENV !== "production";
+      if (shouldCreateContainer) await container.createIfNotExists();
       return container;
     })().catch((error) => {
       containerPromise = undefined;
@@ -182,4 +191,68 @@ export const deleteAttachments = async (blobNames = []) => {
       container.deleteBlob(blobName, { deleteSnapshots: "include" }),
     ),
   );
+};
+
+export const getBlobStorageErrorDetails = (error = {}) => {
+  const providerCode = String(
+    error.code || error.details?.errorCode || error.name || "",
+  );
+  const statusCode = Number(error.statusCode || error.status || 0);
+  const message = String(error.message || "");
+
+  if (
+    /not configured|required|could not be determined/i.test(message) ||
+    providerCode === "InvalidEnvironmentVariable"
+  ) {
+    return {
+      code: "STORAGE_NOT_CONFIGURED",
+      message:
+        "Blob Storage is not configured in production. Add STORAGE_CONNECTION_STRING (as an App Setting) or CUSTOMCONNSTR_STORAGE_CONNECTION_STRING, plus STORAGE_CONTAINER_NAME, then restart the app.",
+    };
+  }
+
+  if (statusCode === 401 || /AuthenticationFailed/i.test(providerCode)) {
+    return {
+      code: "STORAGE_AUTHENTICATION_FAILED",
+      message:
+        "Blob Storage authentication failed. Verify the production connection string/account key and restart the app.",
+    };
+  }
+
+  if (
+    statusCode === 403 ||
+    /AuthorizationPermissionMismatch|AuthorizationFailure/i.test(providerCode)
+  ) {
+    return {
+      code: "STORAGE_AUTHORIZATION_FAILED",
+      message:
+        "Blob Storage denied this operation. Grant blob read/write access and confirm the Storage firewall allows the production App Service.",
+    };
+  }
+
+  if (statusCode === 404 || /ContainerNotFound/i.test(providerCode)) {
+    return {
+      code: "STORAGE_CONTAINER_NOT_FOUND",
+      message:
+        "The configured Blob Storage container does not exist. Create it or correct STORAGE_CONTAINER_NAME.",
+    };
+  }
+
+  if (
+    /ENOTFOUND|ETIMEDOUT|ECONNREFUSED|REQUEST_SEND_ERROR/i.test(
+      `${providerCode} ${message}`,
+    )
+  ) {
+    return {
+      code: "STORAGE_NETWORK_ERROR",
+      message:
+        "The production server cannot reach Blob Storage. Check the Storage firewall, private endpoint, DNS, and App Service networking settings.",
+    };
+  }
+
+  return {
+    code: "STORAGE_REQUEST_FAILED",
+    message:
+      "Blob Storage request failed. Check the production audit log for the Azure provider error code.",
+  };
 };

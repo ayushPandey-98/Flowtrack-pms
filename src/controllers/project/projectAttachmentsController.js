@@ -2,6 +2,7 @@ import { writeAuditLog } from "../../utils/auditLogger.js";
 import Project from "../../models/projectModel.js";
 import {
   deleteAttachments,
+  getBlobStorageErrorDetails,
   uploadAttachment,
 } from "../../config/blobStorage.js";
 
@@ -104,6 +105,7 @@ export const uploadProjectAttachments = async (req, res) => {
       attachments,
     });
   } catch (error) {
+    const storageError = getBlobStorageErrorDetails(error);
     await deleteAttachments(uploadedBlobNames).catch(() => {});
     console.error("uploadProjectAttachments error:", error);
     writeAuditLog({
@@ -113,9 +115,15 @@ export const uploadProjectAttachments = async (req, res) => {
       event: "attachment_upload_failed",
       projectId: req.params.id,
       error,
+      metadata: {
+        storageErrorCode: storageError.code,
+        providerCode: error.code || error.details?.errorCode || null,
+        statusCode: error.statusCode || error.status || null,
+      },
     });
     res.status(500).json({
-      message: "Failed to upload attachments to Blob Storage",
+      message: storageError.message,
+      code: storageError.code,
     });
   }
 };
