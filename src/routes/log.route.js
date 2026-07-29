@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
 import { getDeploymentSummary, readAuditLogs } from "../utils/auditLogger.js";
+import { getBlobStorageConfigurationStatus } from "../config/blobStorage.js";
 
 const router = express.Router();
 
@@ -36,6 +37,7 @@ router.get("/", protect, allowRoles("ADMIN"), async (req, res) => {
     (log) => Number(log.statusCode) >= 500,
   ).length;
   const adminPmChanges = logs.filter((log) => log.type === "change").length;
+  const blobStorageStatus = getBlobStorageConfigurationStatus();
 
   res.setHeader("Cache-Control", "no-store");
   res.json({
@@ -44,14 +46,10 @@ router.get("/", protect, allowRoles("ADMIN"), async (req, res) => {
     storage: mongoose.connection.readyState === 1 ? "mongodb" : "file_fallback",
     services: {
       database: databaseStates[mongoose.connection.readyState] || "unknown",
-      azureBlobStorage:
-        (process.env.STORAGE_CONNECTION_STRING ||
-          process.env.CUSTOMCONNSTR_STORAGE_CONNECTION_STRING ||
-          process.env.AZURE_STORAGE_CONNECTION_STRING ||
-          (process.env.STORAGE_ACCOUNT_NAME && process.env.STORAGE_ACCOUNT_KEY)) &&
-        process.env.STORAGE_CONTAINER_NAME
-          ? "configured"
-          : "not_configured",
+      azureBlobStorage: blobStorageStatus.configured
+        ? "configured"
+        : "not_configured",
+      azureBlobStorageDetails: blobStorageStatus,
     },
     summary: {
       totalRecords: logs.length,

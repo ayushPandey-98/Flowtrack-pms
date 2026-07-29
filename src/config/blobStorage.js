@@ -9,10 +9,33 @@ import { writeAuditLog } from "../utils/auditLogger.js";
 
 let containerPromise;
 
-const getStorageConnectionString = () =>
-  process.env.STORAGE_CONNECTION_STRING ||
-  process.env.CUSTOMCONNSTR_STORAGE_CONNECTION_STRING ||
-  process.env.AZURE_STORAGE_CONNECTION_STRING ||
+const getStorageConnectionString = () => {
+  const knownValue =
+    process.env.STORAGE_CONNECTION_STRING ||
+    process.env.CUSTOMCONNSTR_STORAGE_CONNECTION_STRING ||
+    process.env.AZURE_STORAGE_CONNECTION_STRING ||
+    process.env.CUSTOMCONNSTR_AZURE_STORAGE ||
+    process.env.CUSTOMCONNSTR_BLOB_STORAGE ||
+    process.env.CUSTOMCONNSTR_AZURE_BLOB_STORAGE ||
+    process.env.AzureWebJobsStorage;
+
+  if (knownValue) return knownValue;
+
+  const customStorageEntry = Object.entries(process.env).find(
+    ([key, value]) =>
+      key.startsWith("CUSTOMCONNSTR_") &&
+      /storage|blob/i.test(key) &&
+      /AccountName=|BlobEndpoint=/i.test(String(value || "")),
+  );
+
+  return customStorageEntry?.[1] || "";
+};
+
+const getContainerNameValue = () =>
+  process.env.STORAGE_CONTAINER_NAME ||
+  process.env.AZURE_STORAGE_CONTAINER_NAME ||
+  process.env.BLOB_CONTAINER_NAME ||
+  process.env.AZURE_BLOB_CONTAINER_NAME ||
   "";
 
 export const parseStorageConnectionString = (connectionString = "") =>
@@ -56,6 +79,30 @@ const getStorageSettings = () => {
   };
 };
 
+export const getBlobStorageConfigurationStatus = () => {
+  const connectionString = getStorageConnectionString();
+  const settings = getStorageSettings();
+  const containerName = getContainerNameValue();
+
+  return {
+    configured: Boolean(
+      containerName &&
+        settings.blobEndpoint &&
+        (settings.accountKey || settings.sharedAccessSignature),
+    ),
+    connectionStringDetected: Boolean(connectionString),
+    accountNameDetected: Boolean(settings.accountName),
+    accountKeyDetected: Boolean(settings.accountKey),
+    sasDetected: Boolean(settings.sharedAccessSignature),
+    blobEndpointDetected: Boolean(settings.blobEndpoint),
+    containerNameDetected: Boolean(containerName),
+    authenticationMode: settings.sharedAccessSignature
+      ? "sas"
+      : settings.accountKey
+        ? "account_key"
+        : "none",
+  };
+};
 const getCredential = () => {
   const { accountName, accountKey } = getStorageSettings();
   if (!accountName || !accountKey) {
@@ -81,7 +128,7 @@ const getBlobServiceClient = () => {
 };
 
 const getContainerName = () => {
-  const name = process.env.STORAGE_CONTAINER_NAME;
+  const name = getContainerNameValue();
   if (!name) throw new Error("STORAGE_CONTAINER_NAME is required");
   return name;
 };
@@ -200,14 +247,23 @@ export const getBlobStorageErrorDetails = (error = {}) => {
   const statusCode = Number(error.statusCode || error.status || 0);
   const message = String(error.message || "");
 
+  if (/STORAGE_CONTAINER_NAME is required/i.test(message)) {
+    return {
+      code: "STORAGE_CONTAINER_NOT_CONFIGURED",
+      message:
+        "Blob connection is available, but the container name is missing. Add STORAGE_CONTAINER_NAME with the exact existing Azure container name, then restart the App Service.",
+    };
+  }
+
   if (
-    /not configured|required|could not be determined/i.test(message) ||
-    providerCode === "InvalidEnvironmentVariable"
+    /not configured|account name\/key are required|could not be determined/i.test(
+      message,
+    ) || providerCode === "InvalidEnvironmentVariable"
   ) {
     return {
-      code: "STORAGE_NOT_CONFIGURED",
+      code: "STORAGE_CONNECTION_NOT_CONFIGURED",
       message:
-        "Blob Storage is not configured in production. Add STORAGE_CONNECTION_STRING (as an App Setting) or CUSTOMCONNSTR_STORAGE_CONNECTION_STRING, plus STORAGE_CONTAINER_NAME, then restart the app.",
+        "Blob connection string is missing. Add STORAGE_CONNECTION_STRING under App Service Environment variables > App settings, then restart the App Service.",
     };
   }
 

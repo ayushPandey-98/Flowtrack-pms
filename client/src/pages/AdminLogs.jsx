@@ -5,9 +5,9 @@ import { useNavigate } from "react-router-dom";
 const API_ORIGIN = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const LOGS_PAGE_SIZE = 20;
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    ICONS
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const PATHS = {
   back: "M15 18l-6-6 6-6",
   refresh:
@@ -49,9 +49,9 @@ function Icon({ name, className = "h-4 w-4" }) {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    FORMATTERS
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const formatTime = (value) => {
   if (!value) return "Unknown";
   return new Intl.DateTimeFormat("en-IN", {
@@ -88,9 +88,9 @@ const changePreview = (changes) => {
   );
 };
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    STYLE MAPS
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const METHOD_STYLES = {
   GET: "bg-sky-50 text-sky-700 ring-sky-200",
   POST: "bg-violet-50 text-violet-700 ring-violet-200",
@@ -112,9 +112,9 @@ const TYPE_LEFT_BORDER = {
   change: "border-l-fuchsia-400",
 };
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    SKELETON ROW
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function SkeletonRow() {
   return (
     <tr className="animate-pulse">
@@ -133,9 +133,9 @@ function SkeletonRow() {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    METRIC CARD
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function MetricCard({ label, value, sub, icon, color }) {
   const colors = {
     blue: {
@@ -185,9 +185,9 @@ function MetricCard({ label, value, sub, icon, color }) {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    SERVICE PILL
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function ServicePill({ name, value, icon, detail }) {
   const ok = value === "connected" || value === "configured";
   return (
@@ -215,9 +215,9 @@ function ServicePill({ name, value, icon, detail }) {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    CHANGE CARD
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function ChangeCard({ log }) {
   const [expanded, setExpanded] = useState(false);
   const ts = log.createdAt || log.timestamp;
@@ -290,9 +290,9 @@ function ChangeCard({ log }) {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    LOG TABLE ROW
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function LogRow({ log }) {
   const [expanded, setExpanded] = useState(false);
   const ts = log.createdAt || log.timestamp;
@@ -405,7 +405,7 @@ function LogRow({ log }) {
               </div>
             </div>
           ) : (
-            <span className="text-[11px] text-slate-300">—</span>
+            <span className="text-[11px] text-slate-300">â€”</span>
           )}
         </td>
 
@@ -461,9 +461,9 @@ function LogRow({ log }) {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    SECTION HEADER
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function SectionHeader({ title, sub, badge, badgeColor = "slate" }) {
   const colors = {
     slate: "bg-slate-100 text-slate-600",
@@ -490,9 +490,9 @@ function SectionHeader({ title, sub, badge, badgeColor = "slate" }) {
   );
 }
 
-/* ─────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    MAIN COMPONENT
-───────────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 export default function AdminLogs() {
   const navigate = useNavigate();
   const [logs, setLogs] = useState([]);
@@ -672,7 +672,7 @@ export default function AdminLogs() {
 
   return (
     <main className="min-h-screen bg-[#f4f6fb]">
-      {/* ─── HEADER ──────────────────────────────────────── */}
+      {/* â”€â”€â”€ HEADER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-8">
           <div className="flex items-center gap-3">
@@ -700,8 +700,8 @@ export default function AdminLogs() {
                 )}
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                API • Database • Cloud • Server — all in one view
-                {generatedAt && ` · Updated ${formatRelativeTime(generatedAt)}`}
+                API â€¢ Database â€¢ Cloud â€¢ Server â€” all in one view
+                {generatedAt && ` Â· Updated ${formatRelativeTime(generatedAt)}`}
               </p>
             </div>
           </div>
@@ -726,7 +726,7 @@ export default function AdminLogs() {
                 name="refresh"
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
               />
-              {loading ? "Loading…" : "Refresh"}
+              {loading ? "Loadingâ€¦" : "Refresh"}
             </button>
           </div>
         </div>
@@ -744,7 +744,7 @@ export default function AdminLogs() {
           </div>
         )}
 
-        {/* ─── METRIC CARDS ───────────────────────────────── */}
+        {/* â”€â”€â”€ METRIC CARDS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
             label="API Calls"
@@ -763,7 +763,7 @@ export default function AdminLogs() {
           <MetricCard
             label="Active Failures"
             value={failedEndpoints.length.toLocaleString()}
-            sub={`${metrics.failed} recorded server errors · ${metrics.clientErrors} client errors`}
+            sub={`${metrics.failed} recorded server errors Â· ${metrics.clientErrors} client errors`}
             icon="warning"
             color={failedEndpoints.length > 0 ? "rose" : "emerald"}
           />
@@ -776,7 +776,7 @@ export default function AdminLogs() {
           />
         </section>
 
-        {/* ─── SERVICES ───────────────────────────────────── */}
+        {/* â”€â”€â”€ SERVICES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <section className="grid gap-3 lg:grid-cols-2">
           <ServicePill
             name="MongoDB Database"
@@ -792,7 +792,43 @@ export default function AdminLogs() {
           />
         </section>
 
-        {/* ─── DEPLOYMENT + STORAGE ───────────────────────── */}
+        {services.azureBlobStorage === "not_configured" && (
+          <section className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-rose-900 shadow-sm">
+            <div className="flex items-start gap-3">
+              <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div className="min-w-0">
+                <p className="text-sm font-black">Blob Storage configuration is incomplete</p>
+                <p className="mt-1 text-[12px] text-rose-700">
+                  These checks only show whether settings reached the running server; secret values are never exposed.
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ["Connection string", services.azureBlobStorageDetails?.connectionStringDetected],
+                    ["Container name", services.azureBlobStorageDetails?.containerNameDetected],
+                    ["Blob endpoint", services.azureBlobStorageDetails?.blobEndpointDetected],
+                    ["Authentication", services.azureBlobStorageDetails?.authenticationMode !== "none"],
+                  ].map(([label, detected]) => (
+                    <div
+                      key={label}
+                      className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${
+                        detected
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-rose-200 bg-white text-rose-700"
+                      }`}
+                    >
+                      {detected ? "Detected" : "Missing"}: {label}
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] font-semibold text-rose-700">
+                  Add missing values in Azure App Service → Settings → Environment variables → App settings, select Apply, then restart the App Service.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* â”€â”€â”€ DEPLOYMENT + STORAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <section className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
           {/* Deployment card */}
           <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
@@ -829,25 +865,25 @@ export default function AdminLogs() {
                   "Last deployed",
                   displayedDeployment?.deployedAt
                     ? formatTime(displayedDeployment.deployedAt)
-                    : "—",
+                    : "â€”",
                 ],
                 [
                   "Startup",
                   displayedDeployment
                     ? formatDuration(displayedDeployment.startupDurationMs)
-                    : "—",
+                    : "â€”",
                 ],
                 [
                   "Downtime",
                   displayedDeployment
                     ? formatDuration(displayedDeployment.downtimeMs)
-                    : "—",
+                    : "â€”",
                 ],
                 [
                   "Heartbeat",
                   displayedDeployment?.lastHeartbeatAt
                     ? formatRelativeTime(displayedDeployment.lastHeartbeatAt)
-                    : "—",
+                    : "â€”",
                 ],
               ].map(([lbl, val]) => (
                 <div key={lbl} className="bg-white px-4 py-3.5">
@@ -896,7 +932,7 @@ export default function AdminLogs() {
           </article>
         </section>
 
-        {/* ─── CHANGE MONITOR ─────────────────────────────── */}
+        {/* â”€â”€â”€ CHANGE MONITOR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <SectionHeader
             title="Admin & PM Change Monitor"
@@ -912,7 +948,7 @@ export default function AdminLogs() {
             <input
               value={changeSearch}
               onChange={(event) => setChangeSearch(event.target.value)}
-              placeholder="Search person, role, endpoint, or changed field…"
+              placeholder="Search person, role, endpoint, or changed fieldâ€¦"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-[12px] outline-none transition focus:border-fuchsia-400 focus:bg-white focus:ring-2 focus:ring-fuchsia-100"
             />
           </label>
@@ -965,7 +1001,7 @@ export default function AdminLogs() {
           })()}
         </section>
 
-        {/* ─── API HEALTH + FAILED ENDPOINTS ──────────────── */}
+        {/* â”€â”€â”€ API HEALTH + FAILED ENDPOINTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
           {/* API health */}
           <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -1008,7 +1044,7 @@ export default function AdminLogs() {
             <div className="mt-4 grid grid-cols-3 gap-3">
               {[
                 {
-                  label: "Successful (2xx–3xx)",
+                  label: "Successful (2xxâ€“3xx)",
                   value: metrics.successful,
                   dot: "bg-emerald-500",
                   bg: "bg-emerald-50",
@@ -1060,7 +1096,7 @@ export default function AdminLogs() {
               <div className="flex flex-col items-center justify-center rounded-2xl bg-emerald-50 py-10 text-center text-emerald-700">
                 <Icon name="check" className="h-7 w-7 mb-2" />
                 <p className="text-[13px] font-bold">
-                  All clear — no failed endpoints
+                  All clear â€” no failed endpoints
                 </p>
               </div>
             ) : (
@@ -1090,7 +1126,7 @@ export default function AdminLogs() {
                         {ep.lastStatus}
                       </span>
                       <p className="mt-1 text-[10px] font-bold text-slate-400">
-                        {ep.count}×
+                        {ep.count}Ã—
                       </p>
                     </div>
                   </div>
@@ -1100,7 +1136,7 @@ export default function AdminLogs() {
           </article>
         </section>
 
-        {/* ─── ALL OPERATIONS LOG TABLE ────────────────────── */}
+        {/* â”€â”€â”€ ALL OPERATIONS LOG TABLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           {/* Table header / filters */}
           <div className="border-b border-slate-200 px-5 py-4">
@@ -1135,7 +1171,7 @@ export default function AdminLogs() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search endpoint, event, user, error…"
+                  placeholder="Search endpoint, event, user, errorâ€¦"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-[12px] outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
                 />
               </label>
@@ -1297,7 +1333,7 @@ export default function AdminLogs() {
             <div className="border-t border-slate-100 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[11px] text-slate-400">
                 Showing {paginatedLogs.length.toLocaleString()} of{" "}
-                {visibleLogs.length.toLocaleString()} records · Auto-refresh
+                {visibleLogs.length.toLocaleString()} records Â· Auto-refresh
                 every 30 s
               </p>
               {hasMoreLogs && (
