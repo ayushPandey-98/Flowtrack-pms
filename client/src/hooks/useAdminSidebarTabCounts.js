@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { adminNotificationAPI } from "../services/adminNotificationApi";
-import { DATA_MUTATED_EVENT } from "../services/api";
 
 export default function useAdminSidebarTabCounts({
   employeeId,
@@ -18,7 +17,6 @@ export default function useAdminSidebarTabCounts({
   const [loading, setLoading] = useState(false);
 
   const inFlightRef = useRef(false);
-  const mutationTimerRef = useRef(null);
 
   const fetchTabCounts = useCallback(async () => {
     if (inFlightRef.current) return;
@@ -31,7 +29,7 @@ export default function useAdminSidebarTabCounts({
         employeeId: employeeId || undefined,
         performedById: performedById || undefined,
         projectId: projectId || undefined,
-        noCache: false,
+        noCache: true,
       });
 
       setTabCounts(
@@ -56,29 +54,38 @@ export default function useAdminSidebarTabCounts({
     fetchTabCounts();
   }, [fetchTabCounts]);
 
-  // Refresh whenever data changes anywhere in the app
+  // Reflect Socket.IO notifications immediately and keep the dot until its tab opens.
   useEffect(() => {
-    const handleMutation = () => {
-      window.clearTimeout(mutationTimerRef.current);
-      mutationTimerRef.current = window.setTimeout(fetchTabCounts, 150);
-    };
-    window.addEventListener(DATA_MUTATED_EVENT, handleMutation);
-    return () => {
-      window.clearTimeout(mutationTimerRef.current);
-      window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
-    };
-  }, [fetchTabCounts]);
+    const handleNotification = (event) => {
+      const type = String(event.detail?.notification?.type || "").toLowerCase();
+      const category = type.startsWith("project")
+        ? "projects"
+        : type.startsWith("task")
+          ? "tasks"
+          : type.startsWith("sprint") || type.startsWith("story")
+            ? "sprints"
+            : type.startsWith("bug")
+              ? "bugs"
+              : null;
 
-  // Socket/data events keep counts current. Refresh once when the tab becomes
-  // visible instead of polling every five seconds in the background.
-  useEffect(() => {
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") fetchTabCounts();
+      setTabCounts((current) => ({
+        ...current,
+        notifications: (current.notifications || 0) + 1,
+        ...(category ? { [category]: (current[category] || 0) + 1 } : {}),
+      }));
     };
-    document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    window.addEventListener(
+      "flowtrack:notification-received",
+      handleNotification,
+    );
     return () =>
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-  }, [fetchTabCounts]);
+      window.removeEventListener(
+        "flowtrack:notification-received",
+        handleNotification,
+      );
+  }, []);
+
   return {
     tabCounts,
     loading,

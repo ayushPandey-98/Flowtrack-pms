@@ -237,6 +237,7 @@ export default function ProjectsPage({
   createRequest,
   openProjectRequest,
   onProjectCreated,
+  onEditSprint,
 }) {
   const { user } = useAuth();
   const dispatch = useAppDispatch();
@@ -437,6 +438,7 @@ export default function ProjectsPage({
           initialProject={projects.find((p) => p._id === selectedProject)}
           onBack={() => setSelectedProject(null)}
           users={users}
+          onEditSprint={onEditSprint}
         />
       </ProtectedRoute>
     );

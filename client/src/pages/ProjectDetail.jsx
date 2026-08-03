@@ -301,7 +301,12 @@ function roleColor(role) {
 // ─────────────────────────────────────────────────────────────────────────────
 const PROJECT_TASKS_PAGE_SIZE = 20;
 
-export default function ProjectDetail({ initialProject, onBack, users = [] }) {
+export default function ProjectDetail({
+  initialProject,
+  onBack,
+  users = [],
+  onEditSprint,
+}) {
   const { user } = useAuth();
   const { projectId } = useParams();
 
@@ -2472,11 +2477,45 @@ export default function ProjectDetail({ initialProject, onBack, users = [] }) {
                               </p>
                             )}
                           </div>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${sc.badge}`}
-                          >
-                            {sprint.status}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {isLead ? (
+                              <select
+                                value={sprint.status}
+                                aria-label={`Update ${sprint.name} status`}
+                                onChange={async (event) => {
+                                  const nextStatus = event.target.value;
+                                  const previousStatus = sprint.status;
+                                  setSprints((current) => current.map((item) => item._id === sprint._id ? { ...item, status: nextStatus } : item));
+                                  try {
+                                    const response = await API.put(`/sprints/${sprint._id}`, { status: nextStatus });
+                                    const updated = response.data?.sprint;
+                                    if (updated) setSprints((current) => current.map((item) => item._id === sprint._id ? updated : item));
+                                    toast.success("Sprint status updated");
+                                  } catch (error) {
+                                    setSprints((current) => current.map((item) => item._id === sprint._id ? { ...item, status: previousStatus } : item));
+                                    toast.error(error.response?.data?.message || "Failed to update sprint status");
+                                  }
+                                }}
+                                className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold outline-none ring-offset-1 focus:ring-2 focus:ring-slate-400 ${sc.badge}`}
+                              >
+                                <option value="Planning">Planning</option>
+                                <option value="Active">Active</option>
+                                <option value="Completed">Completed</option>
+                              </select>
+                            ) : (
+                              <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${sc.badge}`}>{sprint.status}</span>
+                            )}
+                            {isLead && (
+                              <button type="button" onClick={() => onEditSprint?.(sprint._id, false)} className="invisible inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 opacity-0 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 group-hover:visible group-hover:opacity-100 focus:visible focus:opacity-100" title={`View ${sprint.name}`}>
+                                <Icons.Eye /> View
+                              </button>
+                            )}
+                            {isLead && (
+                              <button type="button" onClick={() => onEditSprint?.(sprint._id, true)} className="invisible inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 opacity-0 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 group-hover:visible group-hover:opacity-100 focus:visible focus:opacity-100" title={`Edit ${sprint.name}`}>
+                                <Icons.Edit /> Edit
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         {/* Progress bar */}

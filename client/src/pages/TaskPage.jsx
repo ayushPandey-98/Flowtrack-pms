@@ -79,7 +79,7 @@ const TASK_STATUS_OPTIONS = [
   { value: "DONE", label: "Done" },
 ];
 
-function MultiStatusFilter({ value, onChange }) {
+function MultiStatusFilter({ value, onChange, overdue, onOverdueChange }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   useEffect(() => {
@@ -96,7 +96,11 @@ function MultiStatusFilter({ value, onChange }) {
         : [...value, status],
     );
   const label =
-    value.length === 0
+    overdue && value.length === 0
+      ? "Overdue"
+      : overdue
+        ? `${value.length} Status${value.length === 1 ? "" : "es"} + Overdue`
+        : value.length === 0
       ? "All Status"
       : value.length === 1
         ? TASK_STATUS_OPTIONS.find((option) => option.value === value[0])?.label
@@ -148,6 +152,11 @@ function MultiStatusFilter({ value, onChange }) {
               </label>
             );
           })}
+          <div className="my-1 border-t border-slate-100" />
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-red-700 hover:bg-red-50">
+            <input type="checkbox" checked={overdue} onChange={(event) => onOverdueChange(event.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-red-600" />
+            Overdue
+          </label>
         </div>
       )}
     </div>
@@ -2234,6 +2243,8 @@ export default function TasksPage({ onTaskUpdated }) {
               <MultiStatusFilter
                 value={filterStatuses}
                 onChange={setFilterStatuses}
+                overdue={showOverdueOnly}
+                onOverdueChange={setShowOverdueOnly}
               />
 
               {/* Priority */}

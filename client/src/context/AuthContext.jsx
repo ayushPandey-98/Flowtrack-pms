@@ -8,7 +8,7 @@ import {
   useMemo,
 } from "react";
 import io from "socket.io-client";
-import { clearApiGetCache, DATA_MUTATED_EVENT } from "../services/api.js";
+import { clearApiGetCache } from "../services/api.js";
 
 const AuthContext = createContext();
 
@@ -219,26 +219,6 @@ export const AuthProvider = ({ children }) => {
         refreshUser({ force: true });
       });
 
-      const notifyRealtimeRefresh = (event = {}) => {
-        clearApiGetCache();
-        window.dispatchEvent(
-          new CustomEvent(DATA_MUTATED_EVENT, {
-            detail: {
-              source: "socket",
-              entity: "task",
-              ...event,
-              timestamp: Date.now(),
-            },
-          }),
-        );
-      };
-
-      socketRef.current.on("task:changed", notifyRealtimeRefresh);
-      socketRef.current.on("connect", () => {
-        if (socketRef.current?.recovered) {
-          notifyRealtimeRefresh({ action: "reconnected" });
-        }
-      });
       setSocket(socketRef.current);
       console.log("Socket: Connected once on valid token");
     }

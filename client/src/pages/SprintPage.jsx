@@ -126,6 +126,7 @@ export default function SprintPage({ searchRequest }) {
   const sprintsStatus = useAppSelector(selectSprintsStatus);
   const projectsStatus = useAppSelector(selectProjectsStatus);
   const [selectedSprint, setSelectedSprint] = useState(null);
+  const [openInEditMode, setOpenInEditMode] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
@@ -142,6 +143,13 @@ export default function SprintPage({ searchRequest }) {
     setFilterProject("All");
     setSelectedSprint(null);
   }, [searchRequest]);
+
+  useEffect(() => {
+    if (!["sprint-edit", "sprint-view"].includes(searchRequest?.type) || !searchRequest.sprintId) return;
+    if (!sprints.some((sprint) => sprint._id === searchRequest.sprintId)) return;
+    setOpenInEditMode(searchRequest.type === "sprint-edit");
+    setSelectedSprint(searchRequest.sprintId);
+  }, [searchRequest, sprints]);
 
   const [form, setForm] = useState({
     name: "",
@@ -247,7 +255,11 @@ export default function SprintPage({ searchRequest }) {
     return (
       <SprintDetail
         initialSprint={sprints.find((s) => s._id === selectedSprint)}
-        onBack={() => setSelectedSprint(null)}
+        initialEditing={openInEditMode}
+        onBack={() => {
+          setSelectedSprint(null);
+          setOpenInEditMode(false);
+        }}
         projects={projects}
         onSprintUpdated={async () => {
           await refreshSprintData();

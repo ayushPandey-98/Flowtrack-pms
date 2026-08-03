@@ -100,10 +100,11 @@ export default function SprintDetail({
   onBack,
   projects,
   onSprintUpdated,
+  initialEditing = false,
 }) {
   const { user, hasRole } = useAuth();
   const [sprint, setSprint] = useState(initialSprint);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(initialEditing);
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);

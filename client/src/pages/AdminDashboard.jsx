@@ -819,7 +819,7 @@ export default function AdminDashboard() {
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
                 }`}
               >
-                <div className="relative shrink-0">
+                <div className="relative inline-flex shrink-0 overflow-visible">
                   <span className="shrink-0 text-slate-300 group-hover:text-white">
                     <item.icon />
                   </span>
@@ -832,9 +832,9 @@ export default function AdminDashboard() {
                       (id === "bugs" && tabCounts.bugs > 0) ||
                       (id === "notifications" &&
                         tabCounts.notifications > 0)) && (
-                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                      <span className="absolute -right-1.5 -top-1.5 z-20 flex h-3 w-3 overflow-visible">
                         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" />
-                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+                        <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500 ring-2 ring-slate-900" />
                       </span>
                     )}
                 </div>
@@ -1591,6 +1591,10 @@ export default function AdminDashboard() {
               searchRequest={pageSearchRequest}
               createRequest={projectCreateRequest}
               openProjectRequest={projectOpenRequest}
+              onEditSprint={(sprintId, edit = true) => {
+                setPageSearchRequest({ type: edit ? "sprint-edit" : "sprint-view", sprintId, nonce: Date.now() });
+                setActiveTab("sprints");
+              }}
               onProjectCreated={(project) => {
                 setClientResumeProject(project);
                 setActiveTab("clients");

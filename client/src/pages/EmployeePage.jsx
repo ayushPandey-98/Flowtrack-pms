@@ -24,6 +24,8 @@ const normalizeUsers = (payload) => {
   return [];
 };
 
+const USERS_PER_PAGE = 20;
+
 function roleColor(role) {
   return (
     {
@@ -160,6 +162,7 @@ export default function EmployeesPage({ searchRequest }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
+  const [visibleUserCount, setVisibleUserCount] = useState(USERS_PER_PAGE);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const isSearchingRef = useMemo(() => ({ current: false }), []);
 
@@ -278,6 +281,12 @@ export default function EmployeesPage({ searchRequest }) {
         (u.role || "").toLowerCase().includes(q),
     );
   }, [currentUsers, debouncedSearch]);
+
+  useEffect(() => {
+    setVisibleUserCount(USERS_PER_PAGE);
+  }, [activeTab, debouncedSearch]);
+
+  const visibleUsers = filteredUsers.slice(0, visibleUserCount);
 
   // ── Actions ─────────────────────────────────────────────────────────────────
   const setActing = (id, state) =>
@@ -762,7 +771,7 @@ export default function EmployeesPage({ searchRequest }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {filteredUsers.map((u) => {
+                {visibleUsers.map((u) => {
                   const uid = u.id || u._id;
                   const isActing = actionLoading[uid];
                   const isPending = activeTab === "pending";
@@ -913,6 +922,13 @@ const col4 = isRejected
                 })}
               </tbody>
             </table>
+            {visibleUserCount < filteredUsers.length && (
+              <div className="flex justify-center border-t border-slate-100 px-4 py-4">
+                <button type="button" onClick={() => setVisibleUserCount((count) => count + USERS_PER_PAGE)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+                  Load more ({filteredUsers.length - visibleUserCount} remaining)
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

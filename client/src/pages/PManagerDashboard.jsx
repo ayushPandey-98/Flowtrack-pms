@@ -1052,7 +1052,14 @@ className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-betwee
           )}
 
           <KeepAliveTab active={activeTab === "projects"}>
-            <ProjectsPage onRefresh={handleRefresh} searchRequest={pageSearchRequest} />
+            <ProjectsPage
+              onRefresh={handleRefresh}
+              searchRequest={pageSearchRequest}
+              onEditSprint={(sprintId, edit = true) => {
+                setPageSearchRequest({ type: edit ? "sprint-edit" : "sprint-view", sprintId, nonce: Date.now() });
+                setActiveTab("sprints");
+              }}
+            />
           </KeepAliveTab>
           <KeepAliveTab active={activeTab === "sprints"}>
             <SprintPage onRefresh={handleRefresh} searchRequest={pageSearchRequest} />

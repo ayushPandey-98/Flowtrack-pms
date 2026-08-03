@@ -204,6 +204,13 @@ export const NotificationProvider = ({ children }) => {
       setNotifications((prev) => [notification, ...prev]);
       setUnreadCount((prev) => prev + 1);
 
+      // Keep category-specific sidebar badges in sync with Socket.IO.
+      window.dispatchEvent(
+        new CustomEvent("flowtrack:notification-received", {
+          detail: { notification },
+        }),
+      );
+
       const compactText = getCompactNotificationText(notification);
       const actor = getActorName(notification);
 
