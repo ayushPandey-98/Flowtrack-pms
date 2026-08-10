@@ -719,7 +719,6 @@ export default function SprintStories({ sprint, onClose }) {
     }
   };
 
-
   const handleDelete = (id) => {
     toast.custom((t) => (
       <div className="w-[380px] rounded-2xl border border-red-200 bg-white shadow-2xl p-5">

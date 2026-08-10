@@ -3,6 +3,7 @@ import { API } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import Icons from "./Icons";
+import { getTaskDueDateMinimum, isPastCalendarDate } from "../utils/taskDates";
 
 function Field({ label, required, children }) {
   return (
@@ -93,7 +94,13 @@ export default function CreateTaskModal({
     : undefined;
 
   useEffect(() => {
-    if (formData.dueDate && selectedProject?.startDate) {
+    if (
+      !isEditMode &&
+      formData.dueDate &&
+      isPastCalendarDate(formData.dueDate)
+    ) {
+      setDueDateError("Due date cannot be before today");
+    } else if (formData.dueDate && selectedProject?.startDate) {
       const due = new Date(formData.dueDate);
       const start = new Date(selectedProject.startDate);
       if (due < start) {
@@ -106,7 +113,7 @@ export default function CreateTaskModal({
     } else {
       setDueDateError("");
     }
-  }, [formData.dueDate, selectedProject]);
+  }, [formData.dueDate, selectedProject, isEditMode]);
 
   useEffect(() => {
     if (!allowAdminAssign) return;
@@ -397,9 +404,9 @@ export default function CreateTaskModal({
                     })
                   }
                   min={
-                    selectedProject?.startDate
-                      ? selectedProject.startDate.split("T")[0]
-                      : undefined
+                    isEditMode
+                      ? selectedProject?.startDate?.split("T")[0]
+                      : getTaskDueDateMinimum(selectedProject?.startDate)
                   }
                   required
                   className="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer"

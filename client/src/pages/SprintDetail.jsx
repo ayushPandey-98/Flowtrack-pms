@@ -36,7 +36,12 @@ function Field({ label, required = false, error, children }) {
     <div>
       {label && (
         <label className="block text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-          {label}{required && <span className="ml-1 text-sm font-bold leading-none text-red-500">*</span>}
+          {label}
+          {required && (
+            <span className="ml-1 text-sm font-bold leading-none text-red-500">
+              *
+            </span>
+          )}
         </label>
       )}
       {children}

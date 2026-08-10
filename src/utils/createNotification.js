@@ -28,7 +28,6 @@ export const createNotification = async (options = {}) => {
       includeNonApprovedTargets = false,
     } = options;
 
-
     // =====================================================
     // Validation
     // =====================================================
@@ -56,14 +55,11 @@ export const createNotification = async (options = {}) => {
 
       const users = await User.find(userFilter).select("_id role");
 
-
       userIds = users.map((u) => u._id);
 
       users.forEach((user) => {
         userRolesMap.set(user._id.toString(), [user.role]);
       });
-
-
     }
 
     // =====================================================
@@ -76,7 +72,6 @@ export const createNotification = async (options = {}) => {
       if (!includeNonApprovedTargets) userFilter.approvalStatus = "Approved";
 
       const users = await User.find(userFilter).select("_id role");
-
 
       userIds = users.map((u) => u._id);
 
@@ -170,9 +165,7 @@ export const createNotification = async (options = {}) => {
           .to(`user_${socketUserId.toString()}`)
           .emit("newNotification", notification);
       });
-
     }
-
   } catch (error) {
     console.error("❌ Notification creation failed:", error.message);
   }

@@ -2,7 +2,13 @@ import Task from "../../models/taskModel.js";
 import Project from "../../models/projectModel.js";
 import mongoose from "mongoose";
 
-const TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]);
+const TASK_STATUSES = new Set([
+  "TODO",
+  "IN_PROGRESS",
+  "ON_HOLD",
+  "QA_TESTING",
+  "DONE",
+]);
 const getStatusCondition = (value) => {
   const statuses = String(value || "")
     .split(",")
@@ -11,7 +17,6 @@ const getStatusCondition = (value) => {
   if (statuses.length === 0) return null;
   return statuses.length === 1 ? statuses[0] : { $in: statuses };
 };
-
 
 const escapeRegex = (value = "") =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

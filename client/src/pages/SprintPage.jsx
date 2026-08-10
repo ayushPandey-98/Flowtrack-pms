@@ -41,10 +41,16 @@ function Field({ label, required = false, error, children }) {
     <div>
       <label className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         {label}
-        {required && <span className="text-sm font-bold leading-none text-red-500">*</span>}
+        {required && (
+          <span className="text-sm font-bold leading-none text-red-500">*</span>
+        )}
       </label>
       {children}
-      {error && <p className="mt-1 flex items-center gap-1 text-[11px] text-red-500">{error}</p>}
+      {error && (
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-red-500">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -54,7 +60,9 @@ function SearchableProjectSelect({ projects, value, onChange, error }) {
   const [query, setQuery] = useState("");
   const rootRef = useRef(null);
   const inputRef = useRef(null);
-  const selected = projects.find((project) => String(project._id) === String(value));
+  const selected = projects.find(
+    (project) => String(project._id) === String(value),
+  );
   const matches = projects.filter((project) =>
     (project.name || "").toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -82,17 +90,68 @@ function SearchableProjectSelect({ projects, value, onChange, error }) {
 
   return (
     <div ref={rootRef} className="relative">
-      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)} className={`flex h-11 w-full items-center justify-between rounded-lg border bg-white px-3 text-left text-sm transition focus:outline-none focus:ring-2 ${error ? "border-red-300 focus:ring-red-100" : "border-slate-200 focus:border-transparent focus:ring-slate-900"}`}>
-        <span className={selected ? "truncate text-slate-800" : "truncate text-slate-400"}>{selected?.name || "Choose project..."}</span>
-        <svg className={`ml-2 h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className={`flex h-11 w-full items-center justify-between rounded-lg border bg-white px-3 text-left text-sm transition focus:outline-none focus:ring-2 ${error ? "border-red-300 focus:ring-red-100" : "border-slate-200 focus:border-transparent focus:ring-slate-900"}`}
+      >
+        <span
+          className={
+            selected ? "truncate text-slate-800" : "truncate text-slate-400"
+          }
+        >
+          {selected?.name || "Choose project..."}
+        </span>
+        <svg
+          className={`ml-2 h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
       {open && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-          <div className="border-b border-slate-100 p-2"><input ref={inputRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects..." className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100" /></div>
+          <div className="border-b border-slate-100 p-2">
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search projects..."
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
           <div role="listbox" className="max-h-56 overflow-y-auto p-1.5">
-            {matches.length ? matches.map((project) => (
-              <button key={project._id} type="button" role="option" aria-selected={String(project._id) === String(value)} onClick={() => { onChange(project._id); setOpen(false); }} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${String(project._id) === String(value) ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}><span className="truncate">{project.name}</span>{String(project._id) === String(value) && <span className="ml-2 text-blue-600">✓</span>}</button>
-            )) : <p className="px-3 py-5 text-center text-xs text-slate-400">No projects found</p>}
+            {matches.length ? (
+              matches.map((project) => (
+                <button
+                  key={project._id}
+                  type="button"
+                  role="option"
+                  aria-selected={String(project._id) === String(value)}
+                  onClick={() => {
+                    onChange(project._id);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${String(project._id) === String(value) ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}
+                >
+                  <span className="truncate">{project.name}</span>
+                  {String(project._id) === String(value) && (
+                    <span className="ml-2 text-blue-600">✓</span>
+                  )}
+                </button>
+              ))
+            ) : (
+              <p className="px-3 py-5 text-center text-xs text-slate-400">
+                No projects found
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -145,8 +204,13 @@ export default function SprintPage({ searchRequest }) {
   }, [searchRequest]);
 
   useEffect(() => {
-    if (!["sprint-edit", "sprint-view"].includes(searchRequest?.type) || !searchRequest.sprintId) return;
-    if (!sprints.some((sprint) => sprint._id === searchRequest.sprintId)) return;
+    if (
+      !["sprint-edit", "sprint-view"].includes(searchRequest?.type) ||
+      !searchRequest.sprintId
+    )
+      return;
+    if (!sprints.some((sprint) => sprint._id === searchRequest.sprintId))
+      return;
     setOpenInEditMode(searchRequest.type === "sprint-edit");
     setSelectedSprint(searchRequest.sprintId);
   }, [searchRequest, sprints]);
@@ -292,7 +356,7 @@ export default function SprintPage({ searchRequest }) {
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="14"
-              height="14" 
+              height="14"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -420,11 +484,11 @@ export default function SprintPage({ searchRequest }) {
               </svg>
             ),
           },
-].map((s, i) => (
-  <div
-    key={i}
-    onClick={() => setFilterStatus(i === 0 ? "All" : s.label)}
-    className={`
+        ].map((s, i) => (
+          <div
+            key={i}
+            onClick={() => setFilterStatus(i === 0 ? "All" : s.label)}
+            className={`
       rounded-xl border cursor-pointer
       px-3 py-2.5 transition-all duration-200
       ${
@@ -438,58 +502,60 @@ export default function SprintPage({ searchRequest }) {
           : ""
       }
     `}
-  >
-    <div className="flex items-center justify-between">
-      <div>
-        <p
-          className={`text-[9px] font-bold uppercase tracking-wider ${
-            i === 0 ? "text-slate-300" : "text-slate-500"
-          }`}
-        >
-          {s.label}
-        </p>
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p
+                  className={`text-[9px] font-bold uppercase tracking-wider ${
+                    i === 0 ? "text-slate-300" : "text-slate-500"
+                  }`}
+                >
+                  {s.label}
+                </p>
 
-        <h3
-          className={`mt-1 text-[22px] font-extrabold leading-none ${
-            i === 0 ? "text-white" : "text-slate-900"
-          }`}
-        >
-          {s.value}
-        </h3>
-      </div>
+                <h3
+                  className={`mt-1 text-[22px] font-extrabold leading-none ${
+                    i === 0 ? "text-white" : "text-slate-900"
+                  }`}
+                >
+                  {s.value}
+                </h3>
+              </div>
 
-      <div
-        className={`
+              <div
+                className={`
           h-8 w-8 rounded-lg flex items-center justify-center
           ${s.iconBg}
           ${i === 0 ? "text-white" : s.text}
         `}
-      >
-        {s.icon}
-      </div>
-    </div>
+              >
+                {s.icon}
+              </div>
+            </div>
 
-    <div className="mt-2 flex items-center justify-between">
-      <span
-        className={`text-[10px] ${
-          i === 0 ? "text-slate-400" : "text-slate-500"
-        }`}
-      >
-        Sprints
-      </span>
+            <div className="mt-2 flex items-center justify-between">
+              <span
+                className={`text-[10px] ${
+                  i === 0 ? "text-slate-400" : "text-slate-500"
+                }`}
+              >
+                Sprints
+              </span>
 
-      {(i === 0 ? filterStatus === "All" : filterStatus === s.label) && (
-        <span
-          className={`text-[9px] font-semibold ${
-            i === 0 ? "text-white" : "text-slate-700"
-          }`}
-        >
-          ● Selected
-        </span>
-      )}
-    </div>
-  </div>
-))}
+              {(i === 0
+                ? filterStatus === "All"
+                : filterStatus === s.label) && (
+                <span
+                  className={`text-[9px] font-semibold ${
+                    i === 0 ? "text-white" : "text-slate-700"
+                  }`}
+                >
+                  ● Selected
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* ── Search + Filters ── */}
@@ -902,7 +968,10 @@ export default function SprintPage({ searchRequest }) {
                   error={errors.projectId}
                   onChange={(projectId) => {
                     setForm({ ...form, projectId });
-                    setErrors((current) => ({ ...current, projectId: undefined }));
+                    setErrors((current) => ({
+                      ...current,
+                      projectId: undefined,
+                    }));
                   }}
                 />
                 {selectedProject?.startDate && (

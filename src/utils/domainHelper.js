@@ -1,6 +1,6 @@
 export const isTrustedDomain = (email) => {
   if (!email) return false;
-  return email.toLowerCase().endsWith('@itradiant.com');
+  return email.toLowerCase().endsWith("@itradiant.com");
 };
 
 export const getAutoApprovalDetails = () => ({
@@ -8,5 +8,5 @@ export const getAutoApprovalDetails = () => ({
   approvedBy: null,
   approvalReason: "Trusted company domain",
   approvalSource: "Automatic",
-  approvedAt: new Date()
+  approvedAt: new Date(),
 });

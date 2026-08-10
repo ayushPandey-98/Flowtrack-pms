@@ -97,27 +97,34 @@ API.get = (url, config = {}) => {
     // last arg may be axios config; allow callers to pass
     // a flag to suppress global notifications for local-only updates
     const maybeConfig = args[args.length - 1];
-    const hasConfig = maybeConfig && typeof maybeConfig === "object" && !Array.isArray(maybeConfig);
-    const skipNotify = hasConfig && (maybeConfig.suppressNotify || maybeConfig.suppressEvent || maybeConfig.noNotify);
+    const hasConfig =
+      maybeConfig &&
+      typeof maybeConfig === "object" &&
+      !Array.isArray(maybeConfig);
+    const skipNotify =
+      hasConfig &&
+      (maybeConfig.suppressNotify ||
+        maybeConfig.suppressEvent ||
+        maybeConfig.noNotify);
 
- return originalMethod(...args).then((response) => {
-  // Clear all cached GET responses
-  clearApiGetCache();
+    return originalMethod(...args).then((response) => {
+      // Clear all cached GET responses
+      clearApiGetCache();
 
-  // Dispatch the update event after a short delay
-  // so the backend has finished creating notifications.
-  if (!skipNotify) {
-    setTimeout(() => {
-      notifyDataMutated({
-        method,
-        url: args[0],
-        source: maybeConfig?.mutationSource,
-      });
-    }, 150);
-  }
+      // Dispatch the update event after a short delay
+      // so the backend has finished creating notifications.
+      if (!skipNotify) {
+        setTimeout(() => {
+          notifyDataMutated({
+            method,
+            url: args[0],
+            source: maybeConfig?.mutationSource,
+          });
+        }, 150);
+      }
 
-  return response;
-});
+      return response;
+    });
   };
 });
 
@@ -189,8 +196,8 @@ export const deleteStory = (id) => API.delete(`/stories/${id}`);
 // Story comments
 export const getStoryComments = (id) => API.get(`/stories/${id}/comments`);
 
-export const addStoryComment = (id, text) => API.post(`/stories/${id}/comments`, { text });
-
+export const addStoryComment = (id, text) =>
+  API.post(`/stories/${id}/comments`, { text });
 
 // User Management API functions
 export const getRejectedUsers = () => API.get("/auth/rejected-users");
@@ -228,6 +235,4 @@ export const submitUserIssue = (payload) => {
   return API.post("/user-issues", body);
 };
 
-
 export const getUserIssuesForAdmin = () => API.get("/user-issues");
-

@@ -23,7 +23,13 @@ router.get("/", protect, async (req, res) => {
     let users;
 
     if (["ADMIN", "HR", "PM", "DEVELOPER", "QA"].includes(req.user.role)) {
-      users = await User.find().select("-password").lean();
+      let usersQuery = User.find().select("-password");
+      if (req.user.role === "ADMIN") {
+        usersQuery = usersQuery
+          .populate("approvedBy", "name email")
+          .populate("editedBy", "name email");
+      }
+      users = await usersQuery.lean();
     } else {
       return res.status(403).json({
         message: "Access denied - Insufficient permissions to view users",

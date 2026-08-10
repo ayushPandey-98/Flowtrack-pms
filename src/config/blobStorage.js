@@ -87,8 +87,8 @@ export const getBlobStorageConfigurationStatus = () => {
   return {
     configured: Boolean(
       containerName &&
-        settings.blobEndpoint &&
-        (settings.accountKey || settings.sharedAccessSignature),
+      settings.blobEndpoint &&
+      (settings.accountKey || settings.sharedAccessSignature),
     ),
     connectionStringDetected: Boolean(connectionString),
     accountNameDetected: Boolean(settings.accountName),
@@ -258,7 +258,8 @@ export const getBlobStorageErrorDetails = (error = {}) => {
   if (
     /not configured|account name\/key are required|could not be determined/i.test(
       message,
-    ) || providerCode === "InvalidEnvironmentVariable"
+    ) ||
+    providerCode === "InvalidEnvironmentVariable"
   ) {
     return {
       code: "STORAGE_CONNECTION_NOT_CONFIGURED",

@@ -99,8 +99,8 @@ export default function Rejected() {
             </h1>
 
             <p className="text-sm text-slate-500 leading-6 mt-2 max-w-[290px] mx-auto">
-              Your access request was not approved by the Admin.
-              Please contact your workspace Admin for details.
+              Your access request was not approved by the Admin. Please contact
+              your workspace Admin for details.
             </p>
           </div>
 
@@ -126,8 +126,6 @@ export default function Rejected() {
               <Icon.ArrowLeft />
               Back to Login
             </button>
-
-            
           </div>
         </div>
 

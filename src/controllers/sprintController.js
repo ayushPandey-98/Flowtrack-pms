@@ -2,7 +2,6 @@ import Sprint from "../models/sprintModel.js";
 import Project from "../models/projectModel.js";
 import Story from "../models/storyModel.js";
 
-
 // CREATE SPRINT (Only Admin and Project Manager)
 export const createSprint = async (req, res) => {
   try {
@@ -152,7 +151,6 @@ export const getSprints = async (req, res) => {
 // GET SPRINT BY ID
 
 export const getSprintById = async (req, res) => {
-
   try {
     const { id } = req.params;
 
@@ -206,7 +204,6 @@ export const getSprintById = async (req, res) => {
     });
   }
 };
-
 
 // UPDATE SPRINT (Only Admin and Project Manager)
 export const updateSprint = async (req, res) => {

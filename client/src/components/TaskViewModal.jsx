@@ -5,7 +5,6 @@ import Icons from "./Icons";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 
-
 // ── Badge ─────────────────────────────────────────────────────────────────────
 function Badge({ label, variant }) {
   const styles = {
@@ -74,15 +73,13 @@ function TaskViewModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER */}
-   <div className="p-5 border-b border-slate-200">
-  <div className="flex items-center justify-between">
-    <h3 className="text-xl font-bold text-slate-900">
-      Task Details
-    </h3>
+        <div className="p-5 border-b border-slate-200">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xl font-bold text-slate-900">Task Details</h3>
 
-    <button
-      onClick={onClose}
-      className="
+            <button
+              onClick={onClose}
+              className="
         inline-flex items-center gap-2
         rounded-lg border border-slate-200
         bg-white px-2 py-1
@@ -92,13 +89,12 @@ function TaskViewModal({
         hover:border-slate-300
         active:scale-95
       "
-    >
-  <Icons.X className="w-4 h-4" />
-
-      Close
-    </button>
-  </div>
-</div>
+            >
+              <Icons.X className="w-4 h-4" />
+              Close
+            </button>
+          </div>
+        </div>
 
         {/* CONTENT */}
         <div className="p-6 space-y-8">
@@ -106,14 +102,16 @@ function TaskViewModal({
           <div className="space-y-5">
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                Title 
+                Title
               </label>
               <p className="font-semibold text-slate-900 text-lg break-words">
                 {selectedTask.title}
               </p>
               <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">
-                  {(selectedTask.createdBy?.name || "U").charAt(0).toUpperCase()}
+                  {(selectedTask.createdBy?.name || "U")
+                    .charAt(0)
+                    .toUpperCase()}
                 </span>
                 <span>
                   Created by{" "}
@@ -144,7 +142,7 @@ function TaskViewModal({
             <div className="grid grid-cols-2 gap-6">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                  Project 
+                  Project
                 </label>
                 <p className="font-medium text-slate-800">
                   {getProjectName
@@ -215,8 +213,6 @@ function TaskViewModal({
                 />
               </div>
 
-           
-
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Created
@@ -225,7 +221,7 @@ function TaskViewModal({
                   {new Date(selectedTask.createdAt).toLocaleDateString()}
                 </p>
               </div>
-                 <div>
+              <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                   Due Date
                 </label>

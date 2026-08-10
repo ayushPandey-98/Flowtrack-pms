@@ -6,7 +6,7 @@ import {
   updateSprint,
   deleteSprint,
   getSprintComments,
-  addSprintComment
+  addSprintComment,
 } from "../controllers/sprintController.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
@@ -32,9 +32,6 @@ router.put("/:id", allowRoles("ADMIN", "PM"), updateSprint);
 router.delete("/:id", allowRoles("ADMIN", "PM"), deleteSprint);
 
 // COMMENTS - All authenticated users
-router.route("/:id/comments")
-  .get(getSprintComments)
-  .post(addSprintComment);
-
+router.route("/:id/comments").get(getSprintComments).post(addSprintComment);
 
 export default router;

@@ -11,9 +11,17 @@ const buildUserNotificationFilter = (userId) => ({ userId });
 export const getNotifications = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { page = 1, limit = 20, unreadOnly = "false", readOnly = "false" } = req.query;
+    const {
+      page = 1,
+      limit = 20,
+      unreadOnly = "false",
+      readOnly = "false",
+    } = req.query;
     const pageNumber = Math.max(Number.parseInt(page, 10) || 1, 1);
-    const limitNumber = Math.min(Math.max(Number.parseInt(limit, 10) || 20, 1), 100);
+    const limitNumber = Math.min(
+      Math.max(Number.parseInt(limit, 10) || 20, 1),
+      100,
+    );
     const skip = (pageNumber - 1) * limitNumber;
     const baseFilter = buildUserNotificationFilter(userId);
 

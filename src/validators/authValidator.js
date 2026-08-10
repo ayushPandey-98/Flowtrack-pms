@@ -67,4 +67,3 @@ export const validateLogin = [
     return next();
   },
 ];
-

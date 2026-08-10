@@ -4,7 +4,15 @@ const auditLogSchema = new mongoose.Schema(
   {
     type: {
       type: String,
-      enum: ["api", "change", "database", "cloud", "server", "audit", "deployment"],
+      enum: [
+        "api",
+        "change",
+        "database",
+        "cloud",
+        "server",
+        "audit",
+        "deployment",
+      ],
       default: "api",
       index: true,
     },

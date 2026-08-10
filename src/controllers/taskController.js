@@ -4,7 +4,27 @@ import Project from "../models/projectModel.js";
 import Notification from "../models/notificationModel.js";
 import mongoose from "mongoose";
 
-const TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "ON_HOLD", "QA_TESTING", "DONE"]);
+const TASK_STATUSES = new Set([
+  "TODO",
+  "IN_PROGRESS",
+  "ON_HOLD",
+  "QA_TESTING",
+  "DONE",
+]);
+const toLocalCalendarDay = (value) => {
+  if (!value) return null;
+  const dateOnlyMatch =
+    typeof value === "string" ? value.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+  const date = dateOnlyMatch
+    ? new Date(
+        Number(dateOnlyMatch[1]),
+        Number(dateOnlyMatch[2]) - 1,
+        Number(dateOnlyMatch[3]),
+      )
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+};
 const getStatusCondition = (value) => {
   const statuses = String(value || "")
     .split(",")
@@ -14,8 +34,10 @@ const getStatusCondition = (value) => {
   return statuses.length === 1 ? statuses[0] : { $in: statuses };
 };
 
-export { searchTasksGlobal, getTaskSummary } from "./task/taskSearchController.js";
-
+export {
+  searchTasksGlobal,
+  getTaskSummary,
+} from "./task/taskSearchController.js";
 
 const matchesSearchQuery = (task, query) => {
   const q = query.trim();
@@ -229,6 +251,17 @@ export const createTask = async (req, res) => {
       return res.status(400).json({
         message:
           "Title, projectId, assignees (array), and dueDate are required",
+      });
+    }
+
+    const taskDueDay = toLocalCalendarDay(dueDate);
+    const today = toLocalCalendarDay(new Date());
+    if (!taskDueDay) {
+      return res.status(400).json({ message: "Due date is invalid" });
+    }
+    if (taskDueDay < today) {
+      return res.status(400).json({
+        message: "Due date must be today or a future date",
       });
     }
 
@@ -673,7 +706,10 @@ export const updateTask = async (req, res) => {
 
     await task.populate([
       { path: "assignees", select: "name email role _id" },
-      { path: "projectId", select: "name _id projectLead createdBy teamMembers" },
+      {
+        path: "projectId",
+        select: "name _id projectLead createdBy teamMembers",
+      },
       { path: "createdBy", select: "name email role" },
       { path: "closedBy", select: "name email role" },
     ]);
@@ -871,7 +907,6 @@ export const deleteTask = async (req, res) => {
     res.json({
       message: "Task deleted successfully",
     });
-
   } catch (error) {
     console.error("TASK DELETE ERROR:", error.message);
     res.status(500).json({ error: error.message });

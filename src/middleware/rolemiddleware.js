@@ -8,17 +8,12 @@ export const allowRoles = (...roles) => {
     }
 
     // normalize user role
-    const userRole = req.user.role
-      ?.toString()
-      ?.trim()
-      ?.toUpperCase();
+    const userRole = req.user.role?.toString()?.trim()?.toUpperCase();
 
     // normalize allowed roles
     const normalizedRoles = roles.map((role) =>
       role.toString().trim().toUpperCase(),
     );
-
-
 
     if (!normalizedRoles.includes(userRole)) {
       return res.status(403).json({

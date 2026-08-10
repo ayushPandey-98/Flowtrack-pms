@@ -51,7 +51,8 @@ function formatDate(value) {
 function wasUpdated(item) {
   if (!item?.createdAt || !item?.updatedAt) return false;
   return (
-    new Date(item.updatedAt).getTime() - new Date(item.createdAt).getTime() > 1000
+    new Date(item.updatedAt).getTime() - new Date(item.createdAt).getTime() >
+    1000
   );
 }
 // -- Input style ---------------------------------------------------------------
@@ -97,9 +98,7 @@ export default function AdminClientTab({
       .catch(
         (e) =>
           !cancelled &&
-          toast.error(
-            e.response?.data?.message || "Could not load accounts",
-          ),
+          toast.error(e.response?.data?.message || "Could not load accounts"),
       )
       .finally(() => !cancelled && setLoading(false));
     return () => {
@@ -280,9 +279,7 @@ export default function AdminClientTab({
       Accounts Workspace
     </p> */}
 
-          <h2 className="mt-0 text-xl font-bold text-slate-900">
-            Accounts
-          </h2>
+          <h2 className="mt-0 text-xl font-bold text-slate-900">Accounts</h2>
 
           <p className="mt-1 text-sm text-slate-500">
             Organize projects by account.
@@ -421,9 +418,7 @@ export default function AdminClientTab({
           <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-slate-300">
             <Icons.FolderLg />
           </div>
-          <p className="text-sm font-bold text-slate-700">
-            No accounts yet
-          </p>
+          <p className="text-sm font-bold text-slate-700">No accounts yet</p>
           <p className="text-xs text-slate-400 mt-1 mb-5">
             Create your first account and add projects to it
           </p>
@@ -631,10 +626,14 @@ export default function AdminClientTab({
                     <span className="font-semibold text-slate-600">
                       {selectedGroup.createdBy?.name || "Admin"}
                     </span>
-                  </p>                  <p className="mt-1 text-[10px] text-slate-400">
+                  </p>{" "}
+                  <p className="mt-1 text-[10px] text-slate-400">
                     Created {formatDate(selectedGroup.createdAt)}
                     {wasUpdated(selectedGroup) && (
-                      <span> · Updated {formatDate(selectedGroup.updatedAt)}</span>
+                      <span>
+                        {" "}
+                        · Updated {formatDate(selectedGroup.updatedAt)}
+                      </span>
                     )}
                   </p>
                 </div>
@@ -715,7 +714,8 @@ export default function AdminClientTab({
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2 mb-3">
                       {project.description || "No description provided."}
-                    </p>                    <p className="mb-2.5 text-[10px] text-slate-400">
+                    </p>{" "}
+                    <p className="mb-2.5 text-[10px] text-slate-400">
                       Created {formatDate(project.createdAt)}
                       {wasUpdated(project) && (
                         <span> · Updated {formatDate(project.updatedAt)}</span>
@@ -771,9 +771,7 @@ export default function AdminClientTab({
                 </div>
                 <div>
                   <p className="text-sm font-bold text-slate-900">
-                    {modalMode === "edit"
-                      ? "Edit Account"
-                      : "New Account"}
+                    {modalMode === "edit" ? "Edit Account" : "New Account"}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
                     {modalMode === "edit"
@@ -1017,9 +1015,7 @@ export default function AdminClientTab({
                             type="button"
                             onClick={() => toggleProject(id)}
                             className="text-slate-400 hover:text-red-500 transition ml-0.5"
-                          >
-                        
-                          </button>
+                          ></button>
                         </div>
                       );
                     })}

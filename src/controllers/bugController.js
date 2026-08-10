@@ -24,7 +24,8 @@ const isProjectAssignedToUser = (project, userId) =>
 
 const refreshBugAttachmentUrls = (bug) => {
   for (const attachment of bug?.attachments || []) {
-    if (attachment.blobName) attachment.url = createReadUrl(attachment.blobName);
+    if (attachment.blobName)
+      attachment.url = createReadUrl(attachment.blobName);
   }
   return bug;
 };
@@ -86,7 +87,10 @@ export const createBug = async (req, res) => {
     const incomingAttachments = Array.isArray(attachments) ? attachments : [];
     const preparedAttachments = incomingAttachments.map((file) => ({
       ...file,
-      extension: String(file.fileName || "").split(".").pop().toLowerCase(),
+      extension: String(file.fileName || "")
+        .split(".")
+        .pop()
+        .toLowerCase(),
       buffer: Buffer.from(file.contentBase64 || "", "base64"),
     }));
     const totalSize = preparedAttachments.reduce(
@@ -354,7 +358,7 @@ export const updateBug = async (req, res) => {
 
     // Permission check - validate based on role
     // Note: task/project might be deleted, but we can still allow deletion based on role
-    
+
     if (req.user.role === "ADMIN") {
       // ADMIN can edit any bug - no further checks needed
     } else if (req.user.role === "PM") {
@@ -365,7 +369,8 @@ export const updateBug = async (req, res) => {
           const project = await Project.findById(projectId);
           if (project && !isProjectAssignedToUser(project, req.user.id)) {
             return res.status(403).json({
-              message: "Access denied: PM can only edit bugs in assigned projects",
+              message:
+                "Access denied: PM can only edit bugs in assigned projects",
             });
           }
         }
@@ -489,7 +494,7 @@ export const deleteBug = async (req, res) => {
     // ADMIN: can delete all bugs
     // PM: can delete bugs (we'll check project if it exists)
     // QA/Others: cannot delete
-    
+
     if (req.user.role !== "ADMIN" && req.user.role !== "PM") {
       return res.status(403).json({
         message: "Access denied: Only ADMIN and PM can delete bug reports",
@@ -503,7 +508,8 @@ export const deleteBug = async (req, res) => {
         const project = await Project.findById(projectId);
         if (project && !isProjectAssignedToUser(project, req.user.id)) {
           return res.status(403).json({
-            message: "Access denied: PM can only delete bugs in assigned projects",
+            message:
+              "Access denied: PM can only delete bugs in assigned projects",
           });
         }
       }

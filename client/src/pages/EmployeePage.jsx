@@ -29,12 +29,12 @@ const USERS_PER_PAGE = 20;
 function roleColor(role) {
   return (
     {
-      ADMIN: "bg-red-50 text-red-700 border border-red-200",
-      PM: "bg-violet-50 text-violet-700 border border-violet-200",
-      DEVELOPER: "bg-blue-50 text-blue-700 border border-blue-200",
-      QA: "bg-purple-50 text-purple-700 border border-purple-200",
-      BUSINESS_USER: "bg-teal-50 text-teal-700 border border-teal-200",
-    }[role] || "bg-slate-100 text-slate-600 border border-slate-200"
+      ADMIN: "user-role-badge user-role-badge--admin",
+      PM: "user-role-badge user-role-badge--manager",
+      DEVELOPER: "user-role-badge user-role-badge--developer",
+      QA: "user-role-badge user-role-badge--qa",
+      BUSINESS_USER: "user-role-badge user-role-badge--business",
+    }[role] || "user-role-badge"
   );
 }
 
@@ -45,6 +45,35 @@ const ROLE_LABELS = {
   QA: "QA Engineer",
   BUSINESS_USER: "Business Client",
 };
+
+const formatDate = (value, includeTime = false) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(includeTime ? { hour: "numeric", minute: "2-digit" } : {}),
+  });
+};
+
+const normalizeApprovedUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  signupDate: formatDate(user.createdAt),
+  provider: user.provider,
+  approvalStatus: user.approvalStatus,
+  approvalSource: user.approvalSource,
+  approvalReason: user.approvalReason,
+  approvedBy: user.approvedBy,
+  approvedAt: user.approvedAt,
+  isEdited: user.isEdited,
+  editedBy: user.editedBy,
+  editedAt: user.editedAt,
+});
 
 const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-[13px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
@@ -84,7 +113,10 @@ function Field({ label, children }) {
 function ActionBtn({ onClick, disabled, title, colorCls, children }) {
   return (
     <button
-      onClick={onClick}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.(event);
+      }}
       disabled={disabled}
       title={title}
       className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all disabled:opacity-40 ${colorCls}`}
@@ -223,18 +255,7 @@ export default function EmployeesPage({ searchRequest }) {
     if (allRes.status === "fulfilled") {
       const approved = normalizeUsers(allRes.value.data)
         .filter((u) => u.approvalStatus === "Approved")
-        .map((u) => ({
-          id: u._id,
-          name: u.name,
-          email: u.email,
-          role: u.role,
-          signupDate: new Date(u.createdAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          }),
-          provider: u.provider,
-        }));
+        .map(normalizeApprovedUser);
       setApprovedUsers(approved);
     }
 
@@ -268,7 +289,31 @@ export default function EmployeesPage({ searchRequest }) {
     [pendingUsers, approvedUsers, rejectedUsers, editedUsers],
   );
 
-  const currentUsers = tabMap[activeTab] || [];
+  const globalUsers = useMemo(() => {
+    const uniqueUsers = new Map();
+    [
+      ...pendingUsers.map((user) => ({ ...user, userTab: "pending" })),
+      ...approvedUsers.map((user) => ({ ...user, userTab: "approved" })),
+      ...rejectedUsers.map((user) => ({ ...user, userTab: "rejected" })),
+      ...editedUsers.map((user) => ({ ...user, userTab: "edited" })),
+    ].forEach((user) => {
+      const id = String(user.id || user._id);
+      if (!uniqueUsers.has(id)) uniqueUsers.set(id, user);
+    });
+    return [...uniqueUsers.values()];
+  }, [pendingUsers, approvedUsers, rejectedUsers, editedUsers]);
+
+  const isGlobalSearch = Boolean(debouncedSearch.trim());
+  const currentUsers = useMemo(
+    () =>
+      isGlobalSearch
+        ? globalUsers
+        : (tabMap[activeTab] || []).map((user) => ({
+            ...user,
+            userTab: activeTab,
+          })),
+    [activeTab, globalUsers, isGlobalSearch, tabMap],
+  );
 
   const filteredUsers = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
@@ -435,18 +480,7 @@ export default function EmployeesPage({ searchRequest }) {
       setApprovedUsers(
         normalizeUsers(r.data)
           .filter((u) => u.approvalStatus === "Approved")
-          .map((u) => ({
-            id: u._id,
-            name: u.name,
-            email: u.email,
-            role: u.role,
-            signupDate: new Date(u.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            }),
-            provider: u.provider,
-          })),
+          .map(normalizeApprovedUser),
       );
     } catch {}
   };
@@ -706,7 +740,7 @@ export default function EmployeesPage({ searchRequest }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${activeTab} users…`}
+            placeholder="Search all users by name, email, or role…"
             className="w-full h-9 pl-7 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 placeholder-slate-400 transition"
           />
           {search && (
@@ -721,7 +755,7 @@ export default function EmployeesPage({ searchRequest }) {
 
         {search && (
           <span className="text-[12px] text-slate-400 whitespace-nowrap shrink-0">
-            {filteredUsers.length} of {currentUsers.length}
+            {filteredUsers.length} of {globalUsers.length} users
           </span>
         )}
       </div>
@@ -753,11 +787,13 @@ export default function EmployeesPage({ searchRequest }) {
                     "User",
                     "Email",
                     "Role",
-                    activeTab === "rejected"
-                      ? "Rejected By"
-                      : activeTab === "edited"
-                        ? "Edited By"
-                        : "Joined",
+                    isGlobalSearch
+                      ? "Activity"
+                      : activeTab === "rejected"
+                        ? "Rejected By"
+                        : activeTab === "edited"
+                          ? "Edited By"
+                          : "Joined",
                     "Status",
                     "",
                   ].map((h, i) => (
@@ -773,21 +809,24 @@ export default function EmployeesPage({ searchRequest }) {
               <tbody className="divide-y divide-slate-50">
                 {visibleUsers.map((u) => {
                   const uid = u.id || u._id;
+                  const rowTab = u.userTab || activeTab;
                   const isActing = actionLoading[uid];
-                  const isPending = activeTab === "pending";
-                  const isRejected = activeTab === "rejected";
-                  const isEdited = activeTab === "edited";
+                  const isPending = rowTab === "pending";
+                  const isRejected = rowTab === "rejected";
+                  const isEdited = rowTab === "edited";
 
-const col4 = isRejected
-  ? u.rejectedBy || u.rejectedByName || "Unknown"
-  : isEdited
-    ? u.editedBy || u.editedByName || "Unknown"
-    : u.signupDate || "—";
+                  const col4 = isRejected
+                    ? u.rejectedBy || u.rejectedByName || "Unknown"
+                    : isEdited
+                      ? u.editedBy || u.editedByName || "Unknown"
+                      : u.signupDate || "—";
 
                   return (
                     <tr
                       key={uid}
-                      className="hover:bg-slate-50/70 transition-colors group"
+                      onClick={() => handleView(uid)}
+                      className="group cursor-pointer transition-colors hover:bg-blue-50/50"
+                      title="View user details"
                     >
                       {/* User */}
                       <td className="px-4 py-2.5">
@@ -832,11 +871,10 @@ const col4 = isRejected
                       {/* Status */}
                       <td className="px-4 py-2.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${statusBadge[activeTab]}`}
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${statusBadge[rowTab]}`}
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
-                          {activeTab.charAt(0).toUpperCase() +
-                            activeTab.slice(1)}
+                          {rowTab.charAt(0).toUpperCase() + rowTab.slice(1)}
                         </span>
                       </td>
 
@@ -924,8 +962,15 @@ const col4 = isRejected
             </table>
             {visibleUserCount < filteredUsers.length && (
               <div className="flex justify-center border-t border-slate-100 px-4 py-4">
-                <button type="button" onClick={() => setVisibleUserCount((count) => count + USERS_PER_PAGE)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
-                  Load more ({filteredUsers.length - visibleUserCount} remaining)
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleUserCount((count) => count + USERS_PER_PAGE)
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                >
+                  Load more ({filteredUsers.length - visibleUserCount}{" "}
+                  remaining)
                 </button>
               </div>
             )}
@@ -936,12 +981,12 @@ const col4 = isRejected
       {/* ── View Modal ── */}
       {showViewModal && selectedUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowViewModal(false);
           }}
         >
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="user-detail-card flowtrack-success-card max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border shadow-[0_24px_70px_rgba(15,23,42,0.24)]">
             <div
               className="h-1 w-full"
               style={{
@@ -950,68 +995,136 @@ const col4 = isRejected
                   approved: "#10b981",
                   rejected: "#ef4444",
                   edited: "#6366f1",
-                }[activeTab],
+                }[selectedUser.userTab || activeTab],
               }}
             />
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+            <div className="user-detail-card__header flex items-center justify-between border-b px-5 py-3.5">
+              <div className="flex items-center gap-3">
                 <Avatar name={selectedUser.name} />
                 <div>
-                  <p className="text-[13px] font-bold text-slate-900">
+                  <p className="text-[13.5px] font-bold text-slate-900">
                     {selectedUser.name}
                   </p>
-                  <span
-                    className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full ${roleColor(selectedUser.role)}`}
-                  >
-                    {ROLE_LABELS[selectedUser.role] || selectedUser.role}
-                  </span>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className={roleColor(selectedUser.role)}>
+                      {ROLE_LABELS[selectedUser.role] || selectedUser.role}
+                    </span>
+                    {selectedUser.email
+                      ?.trim()
+                      .toLowerCase()
+                      .endsWith("@itradiant.com") && (
+                      <span className="system-approved-badge">
+                        <Icons.Check /> System Approved
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <button
                 onClick={() => setShowViewModal(false)}
-                className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-50 transition"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-700"
               >
                 <Icons.X />
               </button>
             </div>
-            <div className="p-5 space-y-2.5">
-              {[
-                { label: "Email", value: selectedUser.email },
-                {
-                  label: "Role",
-                  value: ROLE_LABELS[selectedUser.role] || selectedUser.role,
-                },
-                { label: "Joined", value: selectedUser.signupDate || "—" },
-                {
-                  label: "Status",
-                  value: activeTab.charAt(0).toUpperCase() + activeTab.slice(1),
-                },
-                ...(selectedUser.provider
-                  ? [
-                      {
-                        label: "Provider",
-                        value: selectedUser.provider.toUpperCase(),
-                      },
-                    ]
-                  : []),
-              ].map((row, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between py-2 border-b border-slate-50 last:border-0"
-                >
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                    {row.label}
-                  </span>
-                  <span className="text-[12.5px] font-semibold text-slate-700">
-                    {row.value}
-                  </span>
-                </div>
-              ))}
+            <div className="p-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {[
+                  { label: "Email", value: selectedUser.email },
+                  {
+                    label: "Role",
+                    value: ROLE_LABELS[selectedUser.role] || selectedUser.role,
+                  },
+                  {
+                    label: "Joined",
+                    value: formatDate(selectedUser.signupDate),
+                  },
+                  {
+                    label: "Status",
+                    value: (() => {
+                      const status = selectedUser.userTab || activeTab;
+                      return status.charAt(0).toUpperCase() + status.slice(1);
+                    })(),
+                  },
+                  ...(selectedUser.approvalStatus === "Approved" ||
+                  (selectedUser.userTab || activeTab) === "approved" ||
+                  (selectedUser.userTab || activeTab) === "edited"
+                    ? [
+                        {
+                          label: "Approval",
+                          value: selectedUser.email
+                            ?.trim()
+                            .toLowerCase()
+                            .endsWith("@itradiant.com")
+                            ? "Company trusted mail — auto approved"
+                            : selectedUser.approvalSource === "Automatic"
+                              ? "Automatically approved"
+                              : "Admin approved",
+                        },
+                        {
+                          label: "Approved By",
+                          value: selectedUser.email
+                            ?.trim()
+                            .toLowerCase()
+                            .endsWith("@itradiant.com")
+                            ? "System (trusted company domain)"
+                            : selectedUser.approvedBy?.name ||
+                              selectedUser.approvedByName ||
+                              "Legacy approval — admin unavailable",
+                        },
+                        {
+                          label: "Approved On",
+                          value: formatDate(selectedUser.approvedAt, true),
+                        },
+                      ]
+                    : []),
+                  ...(selectedUser.editedAt ||
+                  (selectedUser.userTab || activeTab) === "edited"
+                    ? [
+                        {
+                          label: "Edited By",
+                          value:
+                            selectedUser.editedByUser?.name ||
+                            selectedUser.editedBy?.name ||
+                            selectedUser.editedBy ||
+                            "Unknown",
+                        },
+                        {
+                          label: "Edited On",
+                          value: formatDate(
+                            selectedUser.editedAt || selectedUser.editedDate,
+                            true,
+                          ),
+                        },
+                      ]
+                    : []),
+                  ...(selectedUser.provider
+                    ? [
+                        {
+                          label: "Provider",
+                          value: selectedUser.provider.toUpperCase(),
+                        },
+                      ]
+                    : []),
+                ].map((row, i) => (
+                  <div
+                    key={i}
+                    className="user-detail-card__item min-w-0 rounded-lg border px-3 py-2.5 transition duration-200 hover:-translate-y-0.5"
+                  >
+                    <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                      {row.label}
+                    </span>
+                    <span className="block break-words text-[11.5px] font-semibold leading-5 text-slate-700">
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="px-5 pb-5">
+            <div className="user-detail-card__footer border-t px-4 py-3">
               <button
                 onClick={() => setShowViewModal(false)}
-                className="w-full h-9 rounded-lg bg-slate-100 text-slate-700 text-[13px] font-semibold hover:bg-slate-200 transition"
+                className="h-9 w-full rounded-lg bg-slate-900 text-[12px] font-semibold text-white transition duration-200 hover:bg-slate-800"
               >
                 Close
               </button>

@@ -58,8 +58,11 @@ export const getRejectedUsers = async (req, res) => {
 export const getEditedUsers = async (req, res) => {
   try {
     const editedUsers = await User.find({ isEdited: true })
-      .select("name email role editedBy editedAt")
-      .populate("editedBy", "name")
+      .select(
+        "name email role approvalStatus createdAt approvedBy approvedAt approvalReason approvalSource editedBy editedAt",
+      )
+      .populate("approvedBy", "name email")
+      .populate("editedBy", "name email")
       .sort({ editedAt: -1 })
       .lean();
 
@@ -70,7 +73,15 @@ export const getEditedUsers = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        approvalStatus: user.approvalStatus,
+        signupDate: user.createdAt,
+        approvedBy: user.approvedBy,
+        approvedAt: user.approvedAt,
+        approvalReason: user.approvalReason,
+        approvalSource: user.approvalSource,
         editedBy: user.editedBy?.name || "Unknown",
+        editedByUser: user.editedBy,
+        editedAt: user.editedAt,
         editedDate: user.editedAt
           ? new Date(user.editedAt).toLocaleDateString()
           : "N/A",
@@ -97,6 +108,8 @@ export const reApproveUser = async (req, res) => {
     user.approvalStatus = "Approved";
     user.approvedBy = req.user.id;
     user.approvedAt = new Date();
+    user.approvalSource = "Admin";
+    user.approvalReason = "Approved by administrator";
 
     // Reset rejected tracking
     user.rejectedBy = null;
@@ -144,6 +157,8 @@ export const approveUser = async (req, res) => {
     user.approvalStatus = "Approved";
     user.approvedBy = req.user.id;
     user.approvedAt = new Date();
+    user.approvalSource = "Admin";
+    user.approvalReason = "Approved by administrator";
 
     // Reset edit tracking
     user.isEdited = false;

@@ -1,11 +1,10 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-
 export default function ProtectedRoute({ children, allowedRoles }) {
   const { user, token, loading } = useAuth();
 
-// Show loading while checking authentication (safer timeout)
+  // Show loading while checking authentication (safer timeout)
   // Simplified: Trust AuthContext loading state
   if (loading) {
     return (

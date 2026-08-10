@@ -25,7 +25,6 @@ router.get("/:id", getStoryById);
 router.put("/:id", allowRoles("ADMIN", "PM", "QA", "DEVELOPER"), updateStory);
 router.delete("/:id", allowRoles("ADMIN", "PM"), deleteStory);
 
-
 // Story comments - All authenticated users in sprint project can comment/view
 router.route("/:id/comments").get(getStoryComments).post(addStoryComment);
 

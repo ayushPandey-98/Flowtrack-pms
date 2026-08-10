@@ -130,57 +130,57 @@ function NotificationItem({ notification, onMarkRead }) {
         </div>
 
         {/* Text */}
-    <div className="flex-1 min-w-0">
-  {/* Activity Badge */}
-  {notification.activityType && (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide mb-1.5 ${
-        getActivityClass?.(notification.activityType) || cfg.light
-      }`}
-    >
-      {getActivityLabel?.(notification.activityType) ||
-        notification.activityType}
-    </span>
-  )}
+        <div className="flex-1 min-w-0">
+          {/* Activity Badge */}
+          {notification.activityType && (
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide mb-1.5 ${
+                getActivityClass?.(notification.activityType) || cfg.light
+              }`}
+            >
+              {getActivityLabel?.(notification.activityType) ||
+                notification.activityType}
+            </span>
+          )}
 
-  {/* Title */}
-  <h4
-    className={`truncate text-[13px] font-semibold leading-5 ${
-      isUnread ? "text-slate-900" : "text-slate-700"
-    }`}
-  >
-    {notification.title}
-  </h4>
+          {/* Title */}
+          <h4
+            className={`truncate text-[13px] font-semibold leading-5 ${
+              isUnread ? "text-slate-900" : "text-slate-700"
+            }`}
+          >
+            {notification.title}
+          </h4>
 
-  {/* Summary */}
-  {(message || summary) && (
-    <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-500">
-      {message || summary}
-    </p>
-  )}
+          {/* Summary */}
+          {(message || summary) && (
+            <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-500">
+              {message || summary}
+            </p>
+          )}
 
-  {/* Footer */}
-  <div className="mt-2 flex items-center justify-between gap-2">
-    {actor ? (
-      <div className="flex items-center gap-1.5 min-w-0">
-        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-[9px] font-bold text-white shrink-0">
-          {actor.charAt(0).toUpperCase()}
+          {/* Footer */}
+          <div className="mt-2 flex items-center justify-between gap-2">
+            {actor ? (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-[9px] font-bold text-white shrink-0">
+                  {actor.charAt(0).toUpperCase()}
+                </div>
+
+                <span className="truncate text-[10px] font-semibold text-slate-600">
+                  {actor}
+                </span>
+              </div>
+            ) : (
+              <div />
+            )}
+
+            <div className="flex items-center gap-1 whitespace-nowrap text-[10px] text-slate-400">
+              <Icons.Clock className="h-3 w-3" />
+              <span>{formatTimeAgo(notification.createdAt)}</span>
+            </div>
+          </div>
         </div>
-
-        <span className="truncate text-[10px] font-semibold text-slate-600">
-          {actor}
-        </span>
-      </div>
-    ) : (
-      <div />
-    )}
-
-    <div className="flex items-center gap-1 whitespace-nowrap text-[10px] text-slate-400">
-      <Icons.Clock className="h-3 w-3" />
-      <span>{formatTimeAgo(notification.createdAt)}</span>
-    </div>
-  </div>
-</div>
 
         {/* Mark-read button */}
         {isUnread && (
@@ -240,10 +240,8 @@ const NotificationBell = () => {
     if (res.success) toast.success("All marked as read");
   };
 
-const handleClearAll = () => {
-  toast.warning(
-    "Are you sure you want to clear all unread notifications?",
-    {
+  const handleClearAll = () => {
+    toast.warning("Are you sure you want to clear all unread notifications?", {
       duration: 6000,
 
       action: {
@@ -266,9 +264,8 @@ const handleClearAll = () => {
       cancel: {
         label: "Cancel",
       },
-    },
-  );
-};
+    });
+  };
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -277,9 +274,12 @@ const handleClearAll = () => {
     toast.success("Refreshed", { duration: 1500 });
   }, [fetchUnreadCount, fetchNotifications]);
 
-  const handleMarkOneRead = useCallback(async (id) => {
-    await markAsRead({ notificationId: id });
-  }, [markAsRead]);
+  const handleMarkOneRead = useCallback(
+    async (id) => {
+      await markAsRead({ notificationId: id });
+    },
+    [markAsRead],
+  );
 
   // Apply filter
   const filtered = notifications

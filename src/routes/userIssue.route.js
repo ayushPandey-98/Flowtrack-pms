@@ -12,12 +12,6 @@ const router = express.Router();
 router.post("/", protect, createUserIssue);
 
 // GET /api/user-issues - list submitted issues (ADMIN only)
-router.get(
-  "/",
-  protect,
-  allowRoles("ADMIN"),
-  listUserIssuesForAdmin,
-);
+router.get("/", protect, allowRoles("ADMIN"), listUserIssuesForAdmin);
 
 export default router;
-

@@ -333,9 +333,7 @@ function computeTaskMetrics(tasks = []) {
   const onHold = tasks.filter((t) => t.status === "ON_HOLD").length;
   const overdue = tasks.filter((t) => {
     if (!t.dueDate) return false;
-    return (
-      isTaskOverdue(t)
-    );
+    return isTaskOverdue(t);
   }).length;
   const highPri = tasks.filter((t) => t.priority === "High").length;
   const medPri = tasks.filter((t) => t.priority === "Medium").length;
@@ -1906,9 +1904,8 @@ function AdminReport({
                 const onHoldT = empT.filter(
                   (task) => task.status === "ON_HOLD",
                 ).length;
-                const overdueT = empT.filter(
-                  (task) =>
-                    isTaskOverdue(task),
+                const overdueT = empT.filter((task) =>
+                  isTaskOverdue(task),
                 ).length;
                 const rate = empT.length
                   ? Math.round((doneT / empT.length) * 100)

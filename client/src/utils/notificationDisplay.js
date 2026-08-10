@@ -60,7 +60,9 @@ export function getEntityLabel(notification) {
 }
 
 export function getProjectName(notification) {
-  return notification?.projectId?.name || notification?.metadata?.projectName || "";
+  return (
+    notification?.projectId?.name || notification?.metadata?.projectName || ""
+  );
 }
 
 export function getEntityName(notification) {
@@ -85,7 +87,8 @@ export function getNotificationSummary(notification) {
   const projectName = getProjectName(notification);
 
   const subject = entityName ? `${entity} "${entityName}"` : entity;
-  const context = projectName && projectName !== entityName ? ` in "${projectName}"` : "";
+  const context =
+    projectName && projectName !== entityName ? ` in "${projectName}"` : "";
 
   return `${actor} ${action} ${subject}${context}`;
 }
@@ -115,7 +118,8 @@ export function getCompactNotificationText(notification) {
   if (type === "taskCreated") return `${actor} created ${subject}`;
   if (type === "taskAssigned") return `${actor} assigned ${subject}`;
   if (type === "taskDeleted") return `${actor} deleted ${subject}`;
-  if (type === "taskDeadlineUpdated") return `${actor} changed deadline for ${subject}`;
+  if (type === "taskDeadlineUpdated")
+    return `${actor} changed deadline for ${subject}`;
   if (type === "taskCommentAdded") return `${actor} commented on ${subject}`;
 
   const action = getActivityLabel(notification?.activityType).toLowerCase();

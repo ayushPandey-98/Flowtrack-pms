@@ -12,6 +12,7 @@ import TaskViewModal from "../components/TaskViewModal";
 import ImportTasksModal from "../components/ImportTasksModal";
 import Icons from "../components/Icons";
 import QaAssignModal from "../components/QaAssignModal";
+import { getTaskDueDateMinimum, isPastCalendarDate } from "../utils/taskDates";
 
 // ── SVG Icons ────────────────────────────────────────────────────────────────
 
@@ -101,10 +102,11 @@ function MultiStatusFilter({ value, onChange, overdue, onOverdueChange }) {
       : overdue
         ? `${value.length} Status${value.length === 1 ? "" : "es"} + Overdue`
         : value.length === 0
-      ? "All Status"
-      : value.length === 1
-        ? TASK_STATUS_OPTIONS.find((option) => option.value === value[0])?.label
-        : `${value.length} Statuses`;
+          ? "All Status"
+          : value.length === 1
+            ? TASK_STATUS_OPTIONS.find((option) => option.value === value[0])
+                ?.label
+            : `${value.length} Statuses`;
   return (
     <div ref={rootRef} className="relative shrink-0">
       <button
@@ -154,7 +156,12 @@ function MultiStatusFilter({ value, onChange, overdue, onOverdueChange }) {
           })}
           <div className="my-1 border-t border-slate-100" />
           <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-red-700 hover:bg-red-50">
-            <input type="checkbox" checked={overdue} onChange={(event) => onOverdueChange(event.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-red-600" />
+            <input
+              type="checkbox"
+              checked={overdue}
+              onChange={(event) => onOverdueChange(event.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 accent-red-600"
+            />
             Overdue
           </label>
         </div>
@@ -912,6 +919,11 @@ export default function TasksPage({ onTaskUpdated }) {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+
+    if (formData.dueDate && isPastCalendarDate(formData.dueDate)) {
+      toast.error("Due date cannot be before today");
+      return;
+    }
 
     // Validate due date vs project start date (startDate removed)
     if (selectedProject?.startDate && formData.dueDate) {
@@ -1828,7 +1840,7 @@ export default function TasksPage({ onTaskUpdated }) {
                     onChange={(e) =>
                       setFormData({ ...formData, dueDate: e.target.value })
                     }
-                    min={selectedProject?.startDate || undefined}
+                    min={getTaskDueDateMinimum(selectedProject?.startDate)}
                     required
                     className="absolute inset-0 z-20 w-full h-full opacity-0 cursor-pointer [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full"
                   />

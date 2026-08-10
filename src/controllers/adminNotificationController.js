@@ -11,17 +11,17 @@ const normalizeBooleanQuery = (val) => {
 // ===================== Existing: paginated admin notifications =====================
 export const getAdminNotifications = async (req, res) => {
   try {
-const {
-    page = 1,
-    limit = 20,
-    tab = "all",
-    employeeId,
-    performedById,
-    projectId,
-    unreadOnly = "false",
-    readOnly = "false",
-    q,
-} = req.query;
+    const {
+      page = 1,
+      limit = 20,
+      tab = "all",
+      employeeId,
+      performedById,
+      projectId,
+      unreadOnly = "false",
+      readOnly = "false",
+      q,
+    } = req.query;
 
     const pageNum = Math.max(1, parseInt(page));
     const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 20));
@@ -84,11 +84,7 @@ const {
 // ===================== Existing: admin unread count =====================
 export const getAdminUnreadCount = async (req, res) => {
   try {
-    const {
-      employeeId,
-      performedById,
-      projectId,
-    } = req.query;
+    const { employeeId, performedById, projectId } = req.query;
 
     const filter = { isRead: false };
     if (employeeId) filter.userId = employeeId;
@@ -146,7 +142,12 @@ export const getAdminSidebarTabCounts = async (req, res) => {
       "storyUpdated",
       "storyDeleted",
     ];
-    const bugTypes = ["bugCreated", "bugUpdated", "bugDeleted", "bugStatusChanged"];
+    const bugTypes = [
+      "bugCreated",
+      "bugUpdated",
+      "bugDeleted",
+      "bugStatusChanged",
+    ];
 
     // Calculate every badge in one indexed MongoDB scan.
     const [counts = {}] = await Notification.aggregate([
@@ -155,7 +156,9 @@ export const getAdminSidebarTabCounts = async (req, res) => {
         $group: {
           _id: null,
           notifications: { $sum: 1 },
-          projects: { $sum: { $cond: [{ $in: ["$type", projectTypes] }, 1, 0] } },
+          projects: {
+            $sum: { $cond: [{ $in: ["$type", projectTypes] }, 1, 0] },
+          },
           tasks: { $sum: { $cond: [{ $in: ["$type", taskTypes] }, 1, 0] } },
           sprints: { $sum: { $cond: [{ $in: ["$type", sprintTypes] }, 1, 0] } },
           bugs: { $sum: { $cond: [{ $in: ["$type", bugTypes] }, 1, 0] } },
@@ -254,5 +257,3 @@ export const markAdminSidebarTabRead = async (req, res) => {
     });
   }
 };
-
-

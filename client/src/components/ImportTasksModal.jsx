@@ -5,8 +5,6 @@ import { importTasks } from "../services/api";
 import { toast } from "sonner";
 import Icons from "./Icons";
 
-
-
 const inputCls =
   "w-full border border-slate-200 bg-white px-3 py-2 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent placeholder-slate-400 transition";
 
@@ -122,7 +120,8 @@ export default function ImportTasksModal({
       {
         Field: "Status",
         Required: "No",
-        Description: "TODO, IN_PROGRESS, ON_HOLD, QA_TESTING, or DONE. Defaults to TODO",
+        Description:
+          "TODO, IN_PROGRESS, ON_HOLD, QA_TESTING, or DONE. Defaults to TODO",
       },
       {
         Field: "Created Date",

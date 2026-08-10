@@ -34,18 +34,10 @@ router.delete("/clear", clearAll);
 
 // ================= Admin Notifications =================
 // GET /api/notifications/admin - admin paginated notifications with filters
-router.get(
-  "/admin",
-  allowRoles("ADMIN"),
-  getAdminNotifications,
-);
+router.get("/admin", allowRoles("ADMIN"), getAdminNotifications);
 
 // GET /api/notifications/admin/unread-count - admin unread count with filters
-router.get(
-  "/admin/unread-count",
-  allowRoles("ADMIN"),
-  getAdminUnreadCount,
-);
+router.get("/admin/unread-count", allowRoles("ADMIN"), getAdminUnreadCount);
 
 // GET /api/notifications/admin/tabs-counts - admin sidebar tab-wise unread counts
 router.get(
@@ -62,5 +54,3 @@ router.post(
 );
 
 export default router;
-
-

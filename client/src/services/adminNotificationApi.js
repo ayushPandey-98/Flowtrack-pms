@@ -26,11 +26,7 @@ export const adminNotificationAPI = {
     }),
 
   // GET /api/notifications/admin/unread-count
-  getAdminUnreadCount: ({
-    employeeId,
-    performedById,
-    projectId,
-  } = {}) =>
+  getAdminUnreadCount: ({ employeeId, performedById, projectId } = {}) =>
     API.get("/notifications/admin/unread-count", {
       params: {
         employeeId,
@@ -40,15 +36,13 @@ export const adminNotificationAPI = {
     }),
 
   // GET /api/notifications/admin/tabs-counts
-getAdminSidebarTabsCounts: ({
-  employeeId,
- performedById,
-  projectId,
-  noCache = false,
-} = {}) =>
-  API.get(
-    "/notifications/admin/tabs-counts",
-    {
+  getAdminSidebarTabsCounts: ({
+    employeeId,
+    performedById,
+    projectId,
+    noCache = false,
+  } = {}) =>
+    API.get("/notifications/admin/tabs-counts", {
       params: {
         employeeId,
         performedById,
@@ -56,8 +50,7 @@ getAdminSidebarTabsCounts: ({
       },
       cache: !noCache,
       noCache,
-    }
-  ),
+    }),
 
   // POST /api/notifications/admin/mark-tab-read
   markAdminTabRead: ({ tab, employeeId, performedById, projectId } = {}) =>
@@ -74,6 +67,3 @@ getAdminSidebarTabsCounts: ({
       { suppressNotify: true },
     ),
 };
-
-
-

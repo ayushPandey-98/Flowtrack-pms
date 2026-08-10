@@ -4,8 +4,6 @@ import { toast } from "sonner";
 import { checkUserStatus } from "../services/userApi.js";
 import Icons from "../components/Icons.jsx";
 
-
-
 // ─────────────────────────────────────────────
 // Clock
 // ─────────────────────────────────────────────
@@ -115,7 +113,10 @@ export default function WaitingApproval() {
 
   // Auto-check if already authenticated (approved)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("approvedRedirect") === "1") {
+    if (
+      new URLSearchParams(window.location.search).get("approvedRedirect") ===
+      "1"
+    ) {
       toast.success("✅ Account approved! Redirecting to dashboard...");
       navigate("/", { replace: true });
     }
@@ -202,8 +203,6 @@ export default function WaitingApproval() {
             <Step num="3" label="Workspace Access" done={false} />
           </div>
 
-      
-
           {/* Waiting */}
           <div className="mx-5 mt-3 rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-[11px] text-slate-500 flex items-center justify-center gap-2">
             <div className="flex gap-1">
@@ -232,13 +231,13 @@ export default function WaitingApproval() {
               {checkingStatus ? "Checking..." : "Check Status"}
             </button>
             <button
-    type="button"
-    onClick={() => navigate("/")}
-    className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition flex items-center justify-center gap-2"
-  >
-    <Icons.Back />
-    Back to Login
-  </button>
+              type="button"
+              onClick={() => navigate("/")}
+              className="w-full h-11 rounded-2xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition flex items-center justify-center gap-2"
+            >
+              <Icons.Back />
+              Back to Login
+            </button>
           </div>
         </div>
 

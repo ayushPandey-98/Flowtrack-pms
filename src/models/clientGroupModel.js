@@ -12,7 +12,11 @@ const clientGroupSchema = new mongoose.Schema(
     },
     projects: {
       type: [
-        { type: mongoose.Schema.Types.ObjectId, ref: "Project", required: true },
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Project",
+          required: true,
+        },
       ],
       required: true,
       validate: {

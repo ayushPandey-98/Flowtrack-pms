@@ -7,7 +7,7 @@ import {
   updateProject,
   updateTeamMembers,
   getProjectSprints,
-  deleteProject
+  deleteProject,
 } from "../controllers/projectController.js";
 import { uploadProjectAttachments } from "../controllers/project/projectAttachmentsController.js";
 
@@ -26,12 +26,16 @@ router.get("/", protect, getProjects);
 // search projects (filters)
 router.get("/search", protect, getProjects);
 
-
 // get project by id
 router.get("/:id", protect, getProjectById);
 
 // get project employees - for task assignment dropdown
-router.get("/:projectId/employees", protect, allowRoles("ADMIN", "PM", "DEVELOPER", "QA"), getProjectEmployees);
+router.get(
+  "/:projectId/employees",
+  protect,
+  allowRoles("ADMIN", "PM", "DEVELOPER", "QA"),
+  getProjectEmployees,
+);
 
 // update project details
 router.put("/:id", protect, allowRoles("ADMIN", "PM"), updateProject);
@@ -40,7 +44,12 @@ router.put("/:id", protect, allowRoles("ADMIN", "PM"), updateProject);
 router.get("/:id/sprints", protect, getProjectSprints);
 
 // update team members
-  router.patch("/:id/team-members", protect, allowRoles("ADMIN", "PM"), updateTeamMembers);
+router.patch(
+  "/:id/team-members",
+  protect,
+  allowRoles("ADMIN", "PM"),
+  updateTeamMembers,
+);
 
 // project attachments upload (ADMIN/PM)
 router.post(
@@ -49,7 +58,6 @@ router.post(
   allowRoles("ADMIN", "PM"),
   uploadProjectAttachments,
 );
-
 
 // clone project
 router.post("/:id/clone", protect, allowRoles("ADMIN", "PM"), cloneProject);

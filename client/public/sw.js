@@ -7,7 +7,9 @@ self.addEventListener("activate", (event) => {
     (async () => {
       if ("caches" in self) {
         const cacheNames = await caches.keys();
-        await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
+        await Promise.all(
+          cacheNames.map((cacheName) => caches.delete(cacheName)),
+        );
       }
 
       await self.clients.claim();

@@ -1,5 +1,10 @@
 import express from "express";
-import { createBug, getBugs, updateBug, deleteBug } from "../controllers/bugController.js";
+import {
+  createBug,
+  getBugs,
+  updateBug,
+  deleteBug,
+} from "../controllers/bugController.js";
 import { protect } from "../middleware/authmiddleware.js";
 import { allowRoles } from "../middleware/rolemiddleware.js";
 
@@ -20,11 +25,6 @@ router.get("/", protect, getBugs);
 router.put("/:id", protect, updateBug);
 
 // DELETE /api/bugs/:id - Delete bug (ADMIN any, PM assigned/created projects)
-router.delete(
-  "/:id",
-  protect,
-  allowRoles("ADMIN", "PM"),
-  deleteBug,
-);
+router.delete("/:id", protect, allowRoles("ADMIN", "PM"), deleteBug);
 
 export default router;

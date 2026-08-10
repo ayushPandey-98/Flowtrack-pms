@@ -5,8 +5,10 @@ import {
   getUserStatus,
 } from "../controllers/authController.js";
 
-import { validateLogin, validateRegister } from "../validators/authValidator.js";
-
+import {
+  validateLogin,
+  validateRegister,
+} from "../validators/authValidator.js";
 
 import {
   getPendingUsers,

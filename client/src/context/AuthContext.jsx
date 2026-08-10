@@ -172,7 +172,6 @@ export const AuthProvider = ({ children }) => {
     refreshUser({ force: true });
   }, [token, refreshUser]);
 
-
   // Listen for admin-triggered role updates so dashboard updates instantly
   useEffect(() => {
     const onRoleChanged = async (e) => {

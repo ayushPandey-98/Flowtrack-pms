@@ -541,18 +541,33 @@ export default function AdminDashboard() {
 
   // Mark only tabs with unread activity and clear the badge locally.
   useEffect(() => {
-    const shouldMark = ["projects", "tasks", "sprints", "bugs", "notifications"].includes(activeTab);
+    const shouldMark = [
+      "projects",
+      "tasks",
+      "sprints",
+      "bugs",
+      "notifications",
+    ].includes(activeTab);
     if (!shouldMark || (tabCounts[activeTab] || 0) === 0) return;
     setTabCounts((current) => ({ ...current, [activeTab]: 0 }));
-    adminNotificationAPI.markAdminTabRead({
-      tab: activeTab,
-      employeeId: adminEmployeeId || undefined,
-      projectId: adminProjectId || undefined,
-    }).catch((error) => {
-      console.error("Failed to mark admin tab notifications as read", error);
-      fetchTabCounts();
-    });
-  }, [activeTab, adminEmployeeId, adminProjectId, fetchTabCounts, setTabCounts, tabCounts]);
+    adminNotificationAPI
+      .markAdminTabRead({
+        tab: activeTab,
+        employeeId: adminEmployeeId || undefined,
+        projectId: adminProjectId || undefined,
+      })
+      .catch((error) => {
+        console.error("Failed to mark admin tab notifications as read", error);
+        fetchTabCounts();
+      });
+  }, [
+    activeTab,
+    adminEmployeeId,
+    adminProjectId,
+    fetchTabCounts,
+    setTabCounts,
+    tabCounts,
+  ]);
 
   const globalSearchResults = useMemo(() => {
     const query = globalQuery.trim().toLowerCase();
@@ -1592,7 +1607,11 @@ export default function AdminDashboard() {
               createRequest={projectCreateRequest}
               openProjectRequest={projectOpenRequest}
               onEditSprint={(sprintId, edit = true) => {
-                setPageSearchRequest({ type: edit ? "sprint-edit" : "sprint-view", sprintId, nonce: Date.now() });
+                setPageSearchRequest({
+                  type: edit ? "sprint-edit" : "sprint-view",
+                  sprintId,
+                  nonce: Date.now(),
+                });
                 setActiveTab("sprints");
               }}
               onProjectCreated={(project) => {
@@ -2181,7 +2200,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === "settings" && (
-            <div className="max-w-5xl space-y-5">
+            <div className="w-full min-w-0">
               <RoleSettingsView
                 user={user}
                 roleSettings={ROLE_SETTINGS_CONFIG["ADMIN"]}

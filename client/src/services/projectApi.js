@@ -1,7 +1,7 @@
 import { API } from "./api.js";
 import { fileToBlobPayload } from "../utils/fileToBlobPayload.js";
 
-  // Project-specific API calls
+// Project-specific API calls
 export const projectAPI = {
   // Get sprints for a specific project (for Timeline tab)
   getProjectSprints: async (projectId) => {
@@ -19,7 +19,6 @@ export const projectAPI = {
     const response = await API.get(`/projects/search?${query.toString()}`);
     return response.data;
   },
-
 
   // Get tasks for a specific project (for ProjectDetail Tasks tab)
   getProjectTasks: async (projectId, params = {}) => {
@@ -73,7 +72,3 @@ export const projectAPI = {
     return results;
   },
 };
-
-
-
-

@@ -28,4 +28,3 @@ const userIssueSchema = new mongoose.Schema(
 );
 
 export default mongoose.model("UserIssue", userIssueSchema);
-

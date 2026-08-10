@@ -71,7 +71,6 @@ export const createUserIssue = async (req, res) => {
   }
 };
 
-
 export const listUserIssuesForAdmin = async (req, res) => {
   try {
     // Admin-only due to route middleware (allowRoles) but keep filtering safe anyway.
@@ -91,4 +90,3 @@ export const listUserIssuesForAdmin = async (req, res) => {
     });
   }
 };
-

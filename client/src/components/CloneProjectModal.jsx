@@ -4,8 +4,6 @@ import { projectAPI } from "../services/projectApi";
 import { toast } from "sonner";
 import Icons from "./Icons";
 
-
-
 // ── Input style ───────────────────────────────────────────────────────────────
 const inputCls =
   "w-full border border-slate-200 bg-slate-50 px-3 py-2.5 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent focus:bg-white placeholder-slate-400 transition-all hover:border-slate-300 hover:bg-white";

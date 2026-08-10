@@ -282,14 +282,12 @@ export const getProjectEmployees = async (req, res) => {
       role: userRole,
     };
 
-    if (
-      !(
-        normalizedUser.role === "PM" ||
-        normalizedUser.role === "ADMIN" ||
-        normalizedUser.role === "DEVELOPER" ||
-        normalizedUser.role === "QA"
-      )
-    ) {
+    if (!(
+      normalizedUser.role === "PM" ||
+      normalizedUser.role === "ADMIN" ||
+      normalizedUser.role === "DEVELOPER" ||
+      normalizedUser.role === "QA"
+    )) {
       console.log(
         "[getProjectEmployees] Role rejected (normalized):",
         normalizedUser.role,
@@ -300,7 +298,7 @@ export const getProjectEmployees = async (req, res) => {
     const project = await Project.findById(projectId)
       .populate("projectLead", "name email role")
       .populate("teamMembers", "name email role")
-    .lean();
+      .lean();
 
     if (!project) {
       return res.status(404).json({ message: "Project not found" });
@@ -764,7 +762,7 @@ export const getProjects = async (req, res) => {
       projects = await Project.find()
         .populate("projectLead", "name email role")
         .populate("teamMembers", "name email role")
-    .lean();
+        .lean();
     } else if (isPM) {
       projects = await Project.find(baseFilter)
         .populate("projectLead", "name role")

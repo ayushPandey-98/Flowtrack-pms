@@ -349,7 +349,9 @@ export default function QADashboard() {
   const [globalQuery, setGlobalQuery] = useState("");
   const [globalSearchFocused, setGlobalSearchFocused] = useState(false);
   const [pageSearchRequest, setPageSearchRequest] = useState(null);
-  const { tabCounts, fetchTabCounts, setTabCounts } = useAdminSidebarTabCounts({});
+  const { tabCounts, fetchTabCounts, setTabCounts } = useAdminSidebarTabCounts(
+    {},
+  );
 
   useEffect(() => {
     if (!["projects", "tasks", "sprints", "bugs"].includes(activeTab)) return;
@@ -485,11 +487,14 @@ export default function QADashboard() {
       window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => {
         const url = event?.detail?.url || "";
-        const isTaskChange = event?.detail?.entity === "task" || url.includes("/tasks");
+        const isTaskChange =
+          event?.detail?.entity === "task" || url.includes("/tasks");
         if (activeTab === "tasks" && isTaskChange) fetchTasks();
         else if (activeTab === "bugs" && url.includes("/bugs")) fetchBugs();
-        else if (activeTab === "projects" && url.includes("/projects")) fetchProjects();
-        else if (activeTab === "sprints" && url.includes("/sprints")) fetchSprints();
+        else if (activeTab === "projects" && url.includes("/projects"))
+          fetchProjects();
+        else if (activeTab === "sprints" && url.includes("/sprints"))
+          fetchSprints();
         else if (activeTab === "dashboard") {
           if (isTaskChange) fetchTasks();
           if (url.includes("/bugs")) fetchBugs();
@@ -863,7 +868,9 @@ export default function QADashboard() {
               ? {
                   ...task,
                   ...updatedTask,
-                  status: normalizeStatus(updatedTask.status || normalizedStatus),
+                  status: normalizeStatus(
+                    updatedTask.status || normalizedStatus,
+                  ),
                 }
               : task,
           ),
@@ -1375,25 +1382,101 @@ export default function QADashboard() {
                 {/* Bug Analytics */}
                 <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden transition-shadow hover:shadow-md">
                   <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-                    <div className="flex items-center gap-2"><div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white"><Icons.Bug /></div><div><p className="text-sm font-bold text-slate-800">Bug Status</p><p className="text-[10px] text-slate-400">Current QA issue distribution</p></div></div>
-                    <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded-full">{counts.resolved} resolved</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                        <Icons.Bug />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-slate-800">
+                          Bug Status
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          Current QA issue distribution
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded-full">
+                      {counts.resolved} resolved
+                    </span>
                   </div>
-                  <div className="p-5"><DistributionDonut centerLabel="bugs" data={[
-                    { label: "Open", value: counts.open, color: "#dc2626" }, { label: "In Progress", value: counts.progress, color: "#3b82f6" },
-                    { label: "Resolved", value: counts.resolved, color: "#059669" }, { label: "Won't Fix", value: bugs.filter((b) => b.status === "WONT_FIX").length, color: "#94a3b8" },
-                  ]} /></div>
+                  <div className="p-5">
+                    <DistributionDonut
+                      centerLabel="bugs"
+                      data={[
+                        { label: "Open", value: counts.open, color: "#dc2626" },
+                        {
+                          label: "In Progress",
+                          value: counts.progress,
+                          color: "#3b82f6",
+                        },
+                        {
+                          label: "Resolved",
+                          value: counts.resolved,
+                          color: "#059669",
+                        },
+                        {
+                          label: "Won't Fix",
+                          value: bugs.filter((b) => b.status === "WONT_FIX")
+                            .length,
+                          color: "#94a3b8",
+                        },
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 {/* Task Analytics */}
                 <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden transition-shadow hover:shadow-md">
                   <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 bg-slate-50">
-                    <div className="flex items-center gap-2"><div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white"><Icons.Tasks /></div><div><p className="text-sm font-bold text-slate-800">Task Progress</p><p className="text-[10px] text-slate-400">Assigned QA workload</p></div></div>
-                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">{taskCounts.total ? Math.round((taskCounts.done / taskCounts.total) * 100) : 0}% done</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 bg-slate-900 rounded-lg flex items-center justify-center text-white">
+                        <Icons.Tasks />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-slate-800">
+                          Task Progress
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          Assigned QA workload
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">
+                      {taskCounts.total
+                        ? Math.round((taskCounts.done / taskCounts.total) * 100)
+                        : 0}
+                      % done
+                    </span>
                   </div>
-                  <div className="p-5"><DistributionDonut centerLabel="tasks" data={[
-                    { label: "Todo", value: taskCounts.todo, color: "#94a3b8" }, { label: "In Progress", value: taskCounts.inProgress, color: "#3b82f6" },
-                    { label: "QA Testing", value: tasks.filter((t) => normalizeStatus(t.status) === "QA_TESTING").length, color: "#7c3aed" }, { label: "Done", value: taskCounts.done, color: "#059669" },
-                  ]} /></div>
+                  <div className="p-5">
+                    <DistributionDonut
+                      centerLabel="tasks"
+                      data={[
+                        {
+                          label: "Todo",
+                          value: taskCounts.todo,
+                          color: "#94a3b8",
+                        },
+                        {
+                          label: "In Progress",
+                          value: taskCounts.inProgress,
+                          color: "#3b82f6",
+                        },
+                        {
+                          label: "QA Testing",
+                          value: tasks.filter(
+                            (t) => normalizeStatus(t.status) === "QA_TESTING",
+                          ).length,
+                          color: "#7c3aed",
+                        },
+                        {
+                          label: "Done",
+                          value: taskCounts.done,
+                          color: "#059669",
+                        },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
